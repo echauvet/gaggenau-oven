@@ -6,7 +6,11 @@ esphome:
   friendly_name: Four
 
 esp32:
+  board: esp32-s3-devkitc-1
   variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
 
 logger:
 
@@ -26,3 +30,53 @@ wifi:
     password: "2tQ9li4I1iQD"
 
 captive_portal:
+
+psram:
+  speed: 80MHZ
+  mode: octal
+
+power_supply:
+  - id: backlight
+    enable_on_boot: true
+    pin:
+      number: GPIO45
+      ignore_strapping_warning: true
+
+spi:
+  - type: octal
+    id: octal_spi
+    clk_pin: 47
+    data_pins:
+      - 9
+      - number: 46
+        ignore_strapping_warning: true
+      - number: 3
+        ignore_strapping_warning: true
+      - 8
+      - 18
+      - 17
+      - 16
+      - 15
+
+i2c:
+  sda: 6
+  scl: 5
+  frequency: 400kHz
+
+display:
+  - platform: mipi_spi
+    id: ecran
+    model: WT32-SC01-PLUS
+    data_rate: 10MHz
+    auto_clear_enabled: false
+    update_interval: never
+
+touchscreen:
+  - platform: ft63x6
+    interrupt_pin: 7
+    transform:
+      swap_xy: true
+      mirror_y: true
+
+lvgl:
+  rotation: 90
