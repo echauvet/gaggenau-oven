@@ -32,7 +32,7 @@ captive_portal:
 
 psram:
   speed: 80MHZ
-  mode: octal
+  mode: quad
 
 power_supply:
   - id: backlight
