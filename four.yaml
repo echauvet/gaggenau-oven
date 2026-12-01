@@ -261,6 +261,8 @@ esp32:
       # Wi-Fi static receive buffers, always in SRAM (~1.6 kB each): 10 -> 4.
       # The dynamic ones are allocated in PSRAM (TRY_ALLOCATE_WIFI_LWIP).
       CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM: "4"
+      # Block-ack receive window: at most twice the static buffers (IDF check)
+      CONFIG_ESP_WIFI_RX_BA_WIN: "8"
       CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL: "32768"
       # FreeRTOS run-time statistics: CPU load of each core (Réglages > Infos),
       # esp_timer clock (µs) on a 64-bit counter (no wrap after 71 min)
