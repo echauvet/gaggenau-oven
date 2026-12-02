@@ -9,7 +9,8 @@ Appareil réseau : `four-g` (`four-g.local`), friendly name « Gaggenau Oven ».
 - **Répondre en français.** Code, ids, variables et commentaires en **anglais US** (depuis le 2026-11-30).
   Textes affichés à l'écran en **français**, noms d'entités Home Assistant en **anglais**.
 - Commentaires du YAML soignés et explicites (« c'est pour vous »).
-- **Après chaque modification : compiler puis flasher en OTA**, sans attendre qu'on le demande.
+- **Après chaque modification : compiler puis flasher en OTA**, sans attendre qu'on le demande,
+  puis valider avec `validate.py` (voir plus bas).
   Faire une sauvegarde de `four.yaml` dans le scratchpad avant une modif importante.
 - **Pas de commit git.** Ne pas supprimer les venvs Python ni le cache ESPHome (`.esphome/`, `C:\esphb`).
 - **Seul l'utilisateur décide des broches et du matériel.** Proposer, ne pas câbler/coder sans accord.
@@ -40,7 +41,39 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
 - **RAM interne saturée** (LVGL, Wi-Fi, audio) : `CONFIG_SPIRAM_USE_MALLOC` activé (ESPHome imposait
   CAPS_ALLOC) avec 32 Ko réservés en interne. Le Bluetooth (Bluedroid) plantait au démarrage faute
   de RAM interne → `esp32_ble: enable_on_boot: false`, démarré seulement pour un scan puis arrêté.
-  PSRAM = 2 Mo (module N16R2).
+  PSRAM = 2 Mo (module N16R2). Depuis 1.1.19 : malloc > 1 Ko en PSRAM (`ALWAYSINTERNAL` 1024),
+  tableaux statiques `EXT_RAM_BSS_ATTR` (courbes, erreurs, neige, tampon OTA), 4 tampons RX Wi-Fi
+  fixes (`RX_BA_WIN` 8 imposé) → SRAM libre 16,7 → 33,3 Ko (plus grand bloc 8,5 → 19 Ko), sonde
+  BLE active. 1.1.20 : `ESP_WIFI_IRAM_OPT` / `RX_IRAM_OPT` coupés, pile mDNS en PSRAM, carillon /
+  clic / tampons des lambdas en PSRAM → **62 Ko libres**. Restent en SRAM : objets ESPHome
+  (`*_pstorage`, 21,5 Ko, ISR → ne pas déplacer), pile loop 8 Ko, `lv_global`, et très
+  le tampon de dessin LVGL (interne) : passé de 25 % (77 Ko) à **12,5 %** (38 Ko) en 1.1.23 →
+  **100 Ko libres** ; fluidité validée par l'utilisateur le 2026-12-02, on garde 12,5 %. Contrôleur BT en
+  flash déconseillé (BLE perturbé pendant les effacements flash). Toute donnée historisée → PSRAM.
+  Capteurs HA diagnostic « Free internal RAM », « Largest internal RAM block », « Free PSRAM »
+  (= instrumentation). **Interrupteur unique de toute l'instrumentation** : ligne
+  `instrumentation: !include instrumentation.yaml` de `packages:` en tête de `four.yaml` (entités HA
+  de diagnostic + `-DFW_INSTRUMENTED=1` ; défaut 0 dans `instrumentation.h`). Capteur HA
+  « CPU per task » : `[page]`, % par tâche, LVGL, kpx/s, rectangles les plus redessinés.
+  Mesures et pilotage de l'écran **sans entité HA** (l'utilisateur ne veut pas alourdir HA) : actions
+  API `diag_stats` (JSON : page, CPU par tâche, profil LVGL via `lv_prof_hooks.h`, temps par objet,
+  RAM) et `diag_ui` (`page` / `scroll`). **Après chaque flash : lancer `validate.py`** (Python du
+  Builder, `-I`) : firmware/rollback, santé, entités, toutes les pages ouvertes et défilées, actions
+  réversibles sans toucher à la cuisson (langue, thème, neige, transitions), journal ; compare à
+  `perf_baseline.json` (`--save-baseline` pour la mettre à jour, `--no-wait`, `--quick`).
+  **Réglages de compilation regroupés en tête de `four.yaml`** (substitutions `boot_splash`,
+  `lvgl_frame_ms`, `lvgl_buffer`, `log_level`, ligne `instrumentation`, `lvgl_dual_core`).
+  **`esphome_ext/font`** = copie locale du composant font d'ESPHome 2026.11.1 sans le cache d'une
+  lettre (`last_letter_`/`last_data_`), qui n'est pas sûr à 2 tâches de dessin (lettres tronquées,
+  chiffres qui clignotent) : **à revérifier à chaque mise à jour d'ESPHome**.
+  Neige : rotations pré-calculées (12 images par cristal, `gen_icons.py`), déplacement seulement si
+  le pixel change ; textes clignotants par fondu de couleur (`text_blink`, glyphes opaques).
+  LVGL : dessin sur 2 cœurs (`esphome_ext/lvgl_dual_core`, retirer `lvgl_dual_core:` pour revenir),
+  30 images/s (`LVGL_FRAME_MS` 33, `anim_step.h`), courbes d'Infos dans des canvas (`charts.h`).
+  Clignotements lissés (`anim_step.h`, `opa_step()`, `text_opa`, grille de 40 ms partagée) : un fondu continu redessine
+  à chaque image (~70/s) — mesuré 40 % du cœur 1 sur l'écran principal. Infos : tableau « CPU par tâche »
+  (`task_stats` dans `sysinfo.h`, compteurs FreeRTOS sur 2 s, loopTask scindé en temps de
+  rafraîchissement LVGL — `LV_EVENT_REFR_START/READY` — et reste d'ESPHome) ; aussi instrumentation.
 - Bouton HA diagnostic **« Simulate power loss »** (RTC_NOINIT, `resume.h`) pour tester la reprise.
 - Heredocs Bash : ils abîment antislashs et guillemets → écrire les scripts de patch Python avec Write.
 
@@ -56,13 +89,24 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   par colonne, caractères présents dans les glyphes de la police (états en majuscules : A-Z seulement).
   Vérif : `i18n_check.py` (scratchpad de la session du 2026-11-30, à recréer si besoin).
   Toute nouvelle page LVGL doit être ajoutée à la liste `pages[]` de `set_language`.
-- Headers inclus : `chime.h` (carillon synthétisé en direct, pas d'échantillons), `click.h` (clic clavier
+- Headers inclus : `beep.h` (son de fin de préchauffage « bip biiiiip » 2 kHz, synthétisé),
+  `chime.h` (ancien carillon, gardé mais inutilisé), `click.h` (clic clavier
   haptique), `energy.h` (kWh par cycle + total), `errors.h`,
   `gestures.h` (swipes), `charts.h` (courbe temp/consigne), `sysinfo.h`, `snow.h` (flocons en
   refroidissement), `pid_autotune.h`, `resume.h` (reprise après coupure), `ota_view.h` (tâche FreeRTOS
   de dessin de la progression OTA — **pile 16 Ko**, 4 Ko faisait planter).
+- `early_boot.h` : constructeur global (avant `app_main`) qui force à 0 les lignes I2S (35/36/37,
+  souffle de l'ampli) et le rétroéclairage (45). Rétroéclairage `ALWAYS_OFF`, allumé par le
+  `on_boot` priorité 370 (juste après LVGL) une fois une image noire propre envoyée à l'écran.
+  Heure au plus vite : `fast_connect`, `LWIP_SNTP_STARTUP_DELAY` coupé (attente aléatoire 0–5 s),
+  `DHCP_RESTORE_LAST_IP`. Pas de RTC sur la carte : l'heure ne survit qu'aux redémarrages logiciels.
+- `splash.h` : animation de démarrage 5 s (logo Gaggenau révélé, reflet acier sur les lettres,
+  « DEPUIS 1683 », version en bas à droite) + son synthétisé (souffle, accord, scintillement,
+  volume « carillon »), sur la couche top LVGL. **Désactivable : `BOOT_SPLASH_ENABLED 0`** en tête
+  de `splash.h` (le « toc » de démarrage revient). Script `play_splash`, image `ic_logo_stencil`.
 - `components/lvgl_simd_esp32s3` : routines de dessin SIMD d'Espressif branchées dans LVGL.
-- `gen_icons.py` → `icons/` ; `gen_chime.py` → carillon.
+- `gen_icons.py` → `icons/` ; `gen_logo.py` → `icons/logo_stencil.png` (pochoir du logo) ;
+  `gen_chime.py` → carillon.
 
 ## Points techniques à connaître
 
@@ -119,8 +163,13 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   interrupteur dans Infos, global `perf_overlay_on` mémorisé. Version firmware incrémentée à
   chaque compile par `bump_version.py` (lancer avant la compile).
 - Écran de mise à jour : « Version actuelle vers nouvelle ». La nouvelle est lue dans la marque
-  `"\x01FOURG-VERSION:x.y.z\x02"` (`ota_view.h`, ~390 Ko dans l'image) relue dans la partition
-  cible à 35 % (le champ version de `esp_app_desc` = version ESPHome, réécrit à chaque compile).
+  `"\x01FOURG-VERSION:x.y.z|__DATE__ __TIME__|instrumentation\x02"` (`ota_view.h`, ~390 Ko
+  dans l'image) relue dans la partition cible à 35 % (le champ version de `esp_app_desc` =
+  version ESPHome, réécrit à chaque compile). Puis **pause de 5 s** : versions + dates de
+  compilation, mention d'instrumentation, décompte, bouton ANNULER (abort du backend OTA par
+  accès au membre privé `backend_` → on_error « annulée », pas de redémarrage). Pendant la pause,
+  tactile (`touch_panel->loop()`) et `lv_timer_handler()` sont appelés à la main.
+  **Prévenir l'utilisateur** quand un firmware contient de l'instrumentation (`FW_INSTRUMENTED`).
 - Icône autotune : jaune + pastille = rapport non lu ; coche grise = rapport lu.
 - Valeurs par défaut sans sauvegarde : 20 °C, pulsée 2200 W, sole 1200 W, grill 0 W.
 

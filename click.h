@@ -4,6 +4,7 @@
 // Computed once at startup (16 kHz, mono, 16-bit, 30 ms including a silent
 // tail that lets I2S drain cleanly).
 #pragma once
+#include "esp_attr.h"
 #include <cmath>
 #include <cstdint>
 #include <cstddef>
@@ -48,4 +49,5 @@ class Click {
   bool ready_ = false;
 };
 
-static Click CLICK;
+// In PSRAM: the speaker copies the samples (play()), no DMA on this buffer
+EXT_RAM_BSS_ATTR static Click CLICK;

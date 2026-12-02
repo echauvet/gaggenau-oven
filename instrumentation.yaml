@@ -1,0 +1,141 @@
+# =============================================================================
+# Diagnostic instrumentation (package of four.yaml)
+# =============================================================================
+# Included by the "instrumentation" line of packages: in four.yaml: comment
+# that line out to build a firmware without any instrumentation.
+# See instrumentation.h for everything this switches.
+#
+# Nothing here adds entities to Home Assistant: the measurements (RAM
+# included) and the screen control used by validate.py go through two API
+# actions (called by the script, answered in JSON). While they are used, a
+# "test running" pill is shown (diag_pill.h): drag it away, or tap it to
+# cancel the run and get the screen back.
+
+esphome:
+  build_flags:
+    # Read by the C++ code (instrumentation.h, sysinfo.h, ota_view.h)
+    - -DFW_INSTRUMENTED=1
+    # LVGL profile: LVGL's own measuring points (refresh, layout, drawing
+    # dispatch) routed to lv_prof_hooks.h -> sysinfo.h (lvprof). STYLE stays
+    # off (called for every style lookup: far too frequent).
+    - -DLV_USE_PROFILER=1
+    - -DLV_PROFILER_INCLUDE=\"C:/Users/Eric/esphome/lv_prof_hooks.h\"
+    - -DLV_PROFILER_REFR=1
+    - -DLV_PROFILER_LAYOUT=1
+    - -DLV_PROFILER_DRAW=1
+    - -DLV_PROFILER_STYLE=0
+
+api:
+  actions:
+    # Measurements of the last 2 s window (sysinfo.h), in JSON:
+    #  page   page shown during the window ("mixed" if it changed)
+    #  cpu    CPU per task: "loopTask 19.2 (LVGL 17.8, 192 kpx/s) | swdraw 7.2
+    #         | ... | x,y wxh *n" (most redrawn rectangles last)
+    #  lvgl   LVGL functions in the loop task: "name %core@calls/s | ..."
+    #  objs   drawing time per object of the main screen and top layer
+    #  sram / sram_block / psram (kB), uptime (s)
+    #  cancelled  true if the test was cancelled from the pill
+    - action: diag_stats
+      supports_response: only
+      then:
+        - api.respond:
+            data: !lambda |-
+              root["cancelled"] = diag_pill::keepalive(id(txt_12)->get_lv_font());
+              static bool attached = false;
+              if (!attached) {   // first call, LVGL long set up
+                attached = true;
+                objprof::attach(id(page_main)->obj);
+                objprof::attach(lv_layer_top());   // CPU / RAM overlay
+              }
+              lv_obj_t *s = task_stats::window_screen();
+              const char *pg = "mixed";
+              if (s != nullptr) {
+                pg = "other";
+                const std::pair<lv_obj_t *, const char *> pages[] = {
+                    {id(page_sleep)->obj, "sleep"},       {id(page_main)->obj, "main"},
+                    {id(page_ota)->obj, "ota"},           {id(page_alert)->obj, "alert"},
+                    {id(page_autotune)->obj, "autotune"}, {id(page_setpoint)->obj, "setpoint"},
+                    {id(page_timer)->obj, "timer"},       {id(page_settings)->obj, "settings"},
+                    {id(page_sound)->obj, "sound"},       {id(page_theme)->obj, "theme"},
+                    {id(page_powers)->obj, "powers"},     {id(page_probe)->obj, "probe"},
+                    {id(page_info)->obj, "info"}};
+                for (auto &p : pages)
+                  if (p.first == s) pg = p.second;
+              }
+              char b[256];
+              root["page"] = pg;
+              task_stats::summary(b, sizeof(b));
+              root["cpu"] = b;
+              lvprof::summary(b, sizeof(b));
+              root["lvgl"] = b;
+              objprof::summary(b, sizeof(b));
+              root["objs"] = b;
+              root["sram"] = heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024.0f;
+              root["sram_block"] = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024.0f;
+              root["psram"] = heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024.0f;
+              root["uptime"] = (uint32_t) (millis() / 1000);
+
+    # Screen control for measurement / validation runs (validate.py):
+    #  cmd "page", arg = main | settings | info | probe | sound | theme |
+    #      powers | setpoint | timer | autotune | alert  (slide transition)
+    #  cmd "scroll", arg = down | up: every scrollable container of the page
+    #      shown, smoothly to its end / back to its start
+    #  cmd "done", arg = pass | warn | fail: end of the run, the pill takes
+    #      the verdict's color and stays until tapped
+    # Answer: {"ok": bool, "scrollables": n, "page": arg, "cancelled": bool}
+    # (nothing is done once the test has been cancelled from the pill)
+    - action: diag_ui
+      supports_response: only
+      variables:
+        cmd: string
+        arg: string
+      then:
+        - api.respond:
+            data: !lambda |-
+              bool ok = false;
+              int n_scroll = 0;
+              bool cancelled = diag_pill::keepalive(id(txt_12)->get_lv_font());
+              root["cancelled"] = cancelled;
+              if (cancelled) {
+                // cancelled by the user: the screen is theirs again
+              } else if (cmd == "page") {
+                const std::pair<lv_obj_t *, const char *> pages[] = {
+                    {id(page_main)->obj, "main"},         {id(page_settings)->obj, "settings"},
+                    {id(page_info)->obj, "info"},         {id(page_probe)->obj, "probe"},
+                    {id(page_sound)->obj, "sound"},       {id(page_theme)->obj, "theme"},
+                    {id(page_powers)->obj, "powers"},     {id(page_setpoint)->obj, "setpoint"},
+                    {id(page_timer)->obj, "timer"},       {id(page_autotune)->obj, "autotune"},
+                    {id(page_alert)->obj, "alert"}};
+                for (auto &p : pages)
+                  if (arg == p.second) {
+                    if (p.first == id(page_info)->obj) id(update_info).execute();
+                    gesture_go(p.first, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
+                    ok = true;
+                  }
+              } else if (cmd == "done") {
+                diag_pill::finish(arg);
+                ok = true;
+              } else if (cmd == "scroll") {
+                bool down = arg == "down";
+                // Depth-first walk of the screen shown: every container
+                // that can scroll (content larger than itself)
+                std::function<void(lv_obj_t *)> walk = [&](lv_obj_t *o) {
+                  if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) && !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) {
+                    int32_t top = lv_obj_get_scroll_top(o), bottom = lv_obj_get_scroll_bottom(o);
+                    int32_t left = lv_obj_get_scroll_left(o), right = lv_obj_get_scroll_right(o);
+                    if (top + bottom > 0) {
+                      n_scroll++;
+                      lv_obj_scroll_by(o, 0, down ? -bottom : top, LV_ANIM_ON);
+                    } else if (left + right > 0) {
+                      n_scroll++;
+                      lv_obj_scroll_by(o, down ? -right : left, 0, LV_ANIM_ON);
+                    }
+                  }
+                  for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) walk(lv_obj_get_child(o, i));
+                };
+                walk(lv_screen_active());
+                ok = true;
+              }
+              root["ok"] = ok;
+              root["scrollables"] = n_scroll;
+              root["page"] = arg.c_str();

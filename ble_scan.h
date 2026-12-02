@@ -239,7 +239,7 @@ struct LifeSaved {
   uint16_t cv[LIFE_N];          // voltage of the step, in 1/100 V
   uint32_t t[LIFE_N];           // epoch when the step was first reached
 };
-static LifeSaved life{};
+EXT_RAM_BSS_ATTR static LifeSaved life{};   // in PSRAM
 static esphome::ESPPreferenceObject life_pref;
 
 static inline uint32_t epoch_now() {

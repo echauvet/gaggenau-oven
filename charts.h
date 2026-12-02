@@ -1,5 +1,10 @@
 // History and charts for the Settings > Info page (four.yaml).
-// 120 points, one every 5 s = 10 minutes. Drawn with "line" widgets.
+// 120 points, one every 5 s = 10 minutes.
+// Drawn into a canvas (an image) per chart, only when the data changes:
+// with "line" widgets, LVGL rebuilt ~250 line segments at EVERY frame while
+// the Info page scrolled (measured 2026-12-02: 50-68 % CPU while scrolling).
+// The hidden "line" widgets of four.yaml are kept as style holders (color,
+// width, rounded ends) and as point buffers.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -15,10 +20,51 @@ EXT_RAM_BSS_ATTR static float g_relay[G_N];            // fraction of time the r
 static int g_n = 0, g_head = 0;
 static int g_relay_on = 0, g_relay_total = 0;   // relay ON seconds / seconds counted since the last point
 
+// Power switched to the heating elements, one value per second (W), 10 min.
+// The relays are ON/OFF: drawn as a square wave (steps), not as a curve.
+#define G_SEC 600
+EXT_RAM_BSS_ATTR static uint16_t g_pw[G_SEC];   // in PSRAM
+static int g_pw_n = 0, g_pw_head = 0;
+
 // Called every second with the heating relay state
 static inline void charts_relay(bool on) {
   g_relay_total++;
   if (on) g_relay_on++;
+}
+
+// Called every second with the power switched on by the relays (W)
+static inline void charts_power(float w) {
+  g_pw[g_pw_head] = (uint16_t) std::fmax(0.0f, std::fmin(65535.0f, w));
+  g_pw_head = (g_pw_head + 1) % G_SEC;
+  if (g_pw_n < G_SEC) g_pw_n++;
+}
+
+// Square wave of the switched power: one vertical step at each change
+static inline int g_plot_steps(lv_point_precise_t *pts, int w, int h, float vmax) {
+  auto px = [&](int k) { return (lv_value_precise_t) ((G_SEC - g_pw_n + k) * (w - 1) / (float) (G_SEC - 1)); };
+  auto py = [&](uint16_t v) {
+    float y = h - 1 - v * (h - 1) / vmax;
+    return (lv_value_precise_t) std::fmax(0.0f, std::fmin((float) (h - 1), y));
+  };
+  int cnt = 0;
+  if (g_pw_n >= 2) {
+    uint16_t prev = g_pw[(g_pw_head - g_pw_n + G_SEC) % G_SEC];
+    pts[cnt++] = {px(0), py(prev)};
+    for (int k = 1; k < g_pw_n; k++) {
+      uint16_t v = g_pw[(g_pw_head - g_pw_n + k + G_SEC) % G_SEC];
+      if (v != prev) {
+        pts[cnt++] = {px(k), py(prev)};   // horizontal up to the change...
+        pts[cnt++] = {px(k), py(v)};      // ...then vertical
+        prev = v;
+      }
+    }
+    pts[cnt++] = {px(g_pw_n - 1), py(prev)};
+  } else {
+    pts[0] = {0, (lv_value_precise_t) (h - 1)};
+    pts[1] = {0, (lv_value_precise_t) (h - 1)};
+    cnt = 2;
+  }
+  return cnt;
 }
 
 // t: temperature, c: setpoint (NAN if the oven is off), d: requested power (W)
@@ -37,8 +83,8 @@ static inline float g_val(const float *series, int k) { return series[(g_head - 
 
 // Plots a series in a w x h frame (most recent on the right).
 // NAN values break the curve: only the last continuous segment is drawn.
-static inline void g_plot(lv_obj_t *line, lv_point_precise_t *pts, const float *series, int w, int h,
-                            float vmin, float vmax) {
+static inline int g_plot(lv_point_precise_t *pts, const float *series, int w, int h, float vmin,
+                         float vmax) {
   int start = 0;
   for (int k = 0; k < g_n; k++)
     if (std::isnan(g_val(series, k))) start = k + 1;
@@ -55,50 +101,52 @@ static inline void g_plot(lv_obj_t *line, lv_point_precise_t *pts, const float *
     pts[1].x = 0; pts[1].y = h - 1;
     cnt = 2;
   }
-  lv_line_set_points(line, pts, cnt);
+  return cnt;
+}
+
+// Draws a polyline into a canvas layer with the style of a (hidden) line widget
+static inline void g_draw_poly(lv_layer_t *layer, lv_obj_t *style, const lv_point_precise_t *pts, int cnt) {
+  lv_draw_line_dsc_t d;
+  lv_draw_line_dsc_init(&d);
+  lv_obj_init_draw_line_dsc(style, LV_PART_MAIN, &d);
+  for (int i = 0; i + 1 < cnt; i++) {
+    d.p1 = pts[i];
+    d.p2 = pts[i + 1];
+    lv_draw_line(layer, &d);
+  }
 }
 
 // Dimmed orange background on the temperature chart over the periods when the
-// relay was heating: one band per continuous run of "relay ON" points, taken
-// from a pool of rectangles created once, behind the curves.
-#define G_BANDS 60
-static inline void g_bands(lv_obj_t *frame, int w, int h) {
-  static lv_obj_t *bands[G_BANDS];
-  static bool created = false;
-  if (!created) {
-    created = true;
-    for (auto &b : bands) {
-      b = lv_obj_create(frame);
-      lv_obj_remove_style_all(b);
-      lv_obj_set_style_bg_color(b, lv_color_hex(0xFF6A1A), LV_PART_MAIN);   // icon orange
-      lv_obj_set_style_bg_opa(b, LV_OPA_30, LV_PART_MAIN);                  // dimmed
-      lv_obj_set_clickable(b, false);
-      lv_obj_set_hidden(b, true);
-      lv_obj_move_background(b);
-    }
-  }
+// relay was heating: one rectangle per continuous run of "relay ON" points.
+static inline void g_bands(lv_layer_t *layer, int w, int h) {
+  lv_draw_rect_dsc_t r;
+  lv_draw_rect_dsc_init(&r);
+  r.bg_color = lv_color_hex(0xFF6A1A);   // icon orange
+  r.bg_opa = LV_OPA_30;                  // dimmed
+  r.radius = 0;
   const float step = (w - 1) / (float) (G_N - 1);
-  int used = 0, k = 0;
-  while (k < g_n && used < G_BANDS) {
+  int k = 0;
+  while (k < g_n) {
     if (g_val(g_relay, k) <= 0.0f) { k++; continue; }
     int start = k;
     while (k < g_n && g_val(g_relay, k) > 0.0f) k++;
     // a point covers the 5 s before it: from x(point) - step to x(point)
-    int x0 = (int) std::fmax(0.0f, (G_N - g_n + start) * step - step);
-    int x1 = (int) std::ceil((G_N - g_n + k - 1) * step);
-    lv_obj_set_pos(bands[used], x0, 0);
-    lv_obj_set_size(bands[used], std::max(1, x1 - x0 + 1), h);
-    lv_obj_set_hidden(bands[used], false);
-    used++;
+    lv_area_t a;
+    a.x1 = (int32_t) std::fmax(0.0f, (G_N - g_n + start) * step - step);
+    a.x2 = (int32_t) std::ceil((G_N - g_n + k - 1) * step);
+    a.y1 = 0;
+    a.y2 = h - 1;
+    lv_draw_rect(layer, &r, &a);
   }
-  for (int i = used; i < G_BANDS; i++)
-    if (!lv_obj_is_hidden(bands[i])) lv_obj_set_hidden(bands[i], true);
 }
 
-// Updates the curves and their displayed axis bounds
-static inline void charts_update(lv_obj_t *l_temp, lv_obj_t *l_sp, lv_obj_t *l_demand, lv_obj_t *lbl_tmax,
-                               lv_obj_t *lbl_tmin, lv_obj_t *lbl_pmax, float p_total, int w, int h_t, int h_d) {
+// Updates the charts (canvases cv_t / cv_d) and their displayed axis bounds.
+// The canvases are only redrawn when something changed (new point, scale).
+static inline void charts_update(lv_obj_t *cv_t, lv_obj_t *cv_d, lv_obj_t *l_temp, lv_obj_t *l_sp,
+                                 lv_obj_t *l_demand, lv_obj_t *l_power, lv_obj_t *lbl_tmax, lv_obj_t *lbl_tmin,
+                                 lv_obj_t *lbl_pmax, float p_total, int w, int h_t, int h_d) {
   EXT_RAM_BSS_ATTR static lv_point_precise_t p_temp[G_N], p_sp[G_N], p_demand[G_N];
+  EXT_RAM_BSS_ATTR static lv_point_precise_t p_pw[2 * G_SEC + 2];   // in PSRAM
   if (g_n == 0) return;
   // Temperature scale: data min/max (including setpoint), rounded to 10 °C
   float mn = 1e9f, mx = -1e9f;
@@ -110,13 +158,40 @@ static inline void charts_update(lv_obj_t *l_temp, lv_obj_t *l_sp, lv_obj_t *l_d
   float vmin = std::floor((mn - 5.0f) / 10.0f) * 10.0f;
   float vmax = std::ceil((mx + 5.0f) / 10.0f) * 10.0f;
   if (vmax - vmin < 20.0f) vmax = vmin + 20.0f;
-  g_bands(lv_obj_get_parent(l_temp), w, h_t);
-  g_plot(l_sp, p_sp, g_sp, w, h_t, vmin, vmax);
-  g_plot(l_temp, p_temp, g_temp, w, h_t, vmin, vmax);
   // Power scale: total installed power (or the highest measured value)
   float pmax = std::fmax(p_total, 100.0f);
   for (int k = 0; k < g_n; k++) pmax = std::fmax(pmax, g_val(g_demand, k));
-  g_plot(l_demand, p_demand, g_demand, w, h_d, 0.0f, pmax);
+  for (int k = 0; k < g_pw_n; k++) pmax = std::fmax(pmax, (float) g_pw[k]);
+
+  // Temperature chart: new 5 s point or new scale
+  static int t_head = -1, t_n = -1;
+  static float t_min = 0, t_max = 0;
+  if (g_head != t_head || g_n != t_n || vmin != t_min || vmax != t_max) {
+    t_head = g_head; t_n = g_n; t_min = vmin; t_max = vmax;
+    int n_sp = g_plot(p_sp, g_sp, w, h_t, vmin, vmax);
+    int n_t = g_plot(p_temp, g_temp, w, h_t, vmin, vmax);
+    lv_canvas_fill_bg(cv_t, lv_color_black(), LV_OPA_TRANSP);
+    lv_layer_t layer;
+    lv_canvas_init_layer(cv_t, &layer);
+    g_bands(&layer, w, h_t);
+    g_draw_poly(&layer, l_sp, p_sp, n_sp);
+    g_draw_poly(&layer, l_temp, p_temp, n_t);
+    lv_canvas_finish_layer(cv_t, &layer);
+  }
+  // Power chart: new 1 s value or new scale
+  static int d_head = -1, d_pw = -1, d_n = -1;
+  static float d_max = 0;
+  if (g_head != d_head || g_pw_head != d_pw || g_pw_n != d_n || pmax != d_max) {
+    d_head = g_head; d_pw = g_pw_head; d_n = g_pw_n; d_max = pmax;
+    int n_d = g_plot(p_demand, g_demand, w, h_d, 0.0f, pmax);
+    int n_p = g_plot_steps(p_pw, w, h_d, pmax);
+    lv_canvas_fill_bg(cv_d, lv_color_black(), LV_OPA_TRANSP);
+    lv_layer_t layer;
+    lv_canvas_init_layer(cv_d, &layer);
+    g_draw_poly(&layer, l_demand, p_demand, n_d);   // PID demand (gray, behind)
+    g_draw_poly(&layer, l_power, p_pw, n_p);        // relays: square wave
+    lv_canvas_finish_layer(cv_d, &layer);
+  }
   char b[12];
   snprintf(b, sizeof(b), "%.0f°", vmax);
   lv_label_set_text(lbl_tmax, b);

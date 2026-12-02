@@ -1,0 +1,98 @@
+// Cheap but smooth blinking.
+// A continuous LVGL fade restyles (hence redraws) its object at every LVGL
+// frame, ~60-70/s here. Measured on 2026-12-02: the paused timer (56 px
+// digits) and the setpoint blinking in the gauge took ~35 % of core 1, with
+// the object opacity (an intermediate layer per frame).
+// Now: text / image opacity (no layer) and opa_step(), which caps each
+// object's fade at 25 updates per second (40 ms) with fine opacity levels
+// (steps of 8): still smooth to the eye, ~2.5x fewer redraws than LVGL's
+// frame rate. (5 coarse levels was cheaper but visibly stepped.)
+#pragma once
+#include <cstdint>
+#include "esphome/core/hal.h"
+#include "lvgl.h"
+
+static constexpr uint32_t OPA_STEP_MS = 40;   // max 25 updates/s per object
+
+// LVGL frame period (refresh + animation timers), set at boot (four.yaml,
+// on_boot 370): 33 ms = 30 frames/s instead of ESPHome's 16 ms (60/s).
+// All animations then fall into the same frames (one refresh for all);
+// measured page transitions and scrolling already ran at ~20-25 frames/s.
+// Set in four.yaml, BUILD SETTINGS at the top (lvgl_frame_ms; 16 = 60/s).
+#ifndef LVGL_FRAME_MS
+#define LVGL_FRAME_MS 33
+#endif
+
+// Text blinking by COLOR (text_blink): the text's own color is mixed with
+// the screen background instead of making the text transparent. The glyphs
+// stay opaque, so what is behind them (the Christmas snow) stays hidden:
+// with text_opa, the snow showed through the dimmed text, as if on top.
+// The text's color is taken at the first call and again whenever someone
+// else changed it (theme, state color) while blinking.
+struct TextBlink { void *o; lv_color_t base, last; lv_opa_t q; };
+static TextBlink text_blink_[4] = {};
+
+static inline TextBlink *text_blink_slot_(void *o) {
+  for (auto &t : text_blink_)
+    if (t.o == o) return &t;
+  for (auto &t : text_blink_)
+    if (t.o == nullptr) {
+      t.o = o;
+      t.base = t.last = lv_obj_get_style_text_color((lv_obj_t *) o, LV_PART_MAIN);
+      t.q = LV_OPA_COVER;
+      return &t;
+    }
+  return nullptr;
+}
+
+static inline lv_opa_t opa_step(void *obj, int32_t v, lv_opa_t cur);
+
+// Animation callback body: v = opacity-like value from the animation
+static inline void text_blink(void *o, int32_t v) {
+  TextBlink *t = text_blink_slot_(o);
+  if (t == nullptr) return;
+  lv_obj_t *obj = (lv_obj_t *) o;
+  lv_color_t cur = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
+  if (!lv_color_eq(cur, t->last)) t->base = cur;   // recolored meanwhile
+  lv_opa_t q = opa_step(o, v, t->q);
+  if (q == t->q && lv_color_eq(cur, t->last)) return;
+  t->q = q;
+  lv_color_t bg = lv_obj_get_style_bg_color(lv_obj_get_screen(obj), LV_PART_MAIN);
+  t->last = lv_color_mix(t->base, bg, q);
+  lv_obj_set_style_text_color(obj, t->last, LV_PART_MAIN);
+}
+
+// Blinking over: the text's own color back
+static inline void text_blink_stop(lv_obj_t *o) {
+  for (auto &t : text_blink_)
+    if (t.o == o) {
+      if (lv_color_eq(lv_obj_get_style_text_color(o, LV_PART_MAIN), t.last))
+        lv_obj_set_style_text_color(o, t.base, LV_PART_MAIN);
+      t.o = nullptr;
+    }
+}
+
+// New opacity for an animated object: `v` from the animation, `cur` the
+// current one. Returns `cur` (nothing to redraw) when the last update of
+// this object is less than OPA_STEP_MS old, except at the ends of the fade.
+// All objects share the same 40 ms time grid: those blinking together (the
+// setpoint and the paused timer) change in the SAME LVGL frame, so one
+// refresh (fixed cost ~0.4 ms in the loop task) redraws both.
+static inline lv_opa_t opa_step(void *obj, int32_t v, lv_opa_t cur) {
+  static struct { void *o; uint32_t tick; } last[8] = {};
+  int32_t q = (v + 4) / 8 * 8;
+  if (v >= 252) q = 255;
+  q = q > 255 ? 255 : (q < 0 ? 0 : q);
+  if (q == cur) return cur;
+  uint32_t tick = esphome::millis() / OPA_STEP_MS;   // shared time slot
+  int slot = -1, free_slot = 0;
+  for (int i = 0; i < 8; i++) {
+    if (last[i].o == obj) { slot = i; break; }
+    if (last[i].tick < last[free_slot].tick) free_slot = i;   // oldest
+  }
+  bool end = (v >= 252 || v <= 52);   // reach the extremes exactly
+  if (slot >= 0 && !end && last[slot].tick == tick) return cur;   // already updated in this slot
+  if (slot < 0) { slot = free_slot; last[slot].o = obj; }
+  last[slot].tick = tick;
+  return (lv_opa_t) q;
+}

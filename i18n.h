@@ -359,7 +359,18 @@
   X(S_INFO_HW_PROBE,    "Sonde de température réelle", "Real temperature probe") \
   X(S_INFO_HW_RELAYS,   "Relais réels (résistances)",  "Real relays (heating elements)") \
   X(S_INFO_PERF,        "Moniteur CPU et RAM à l'écran", "On-screen CPU and RAM monitor") \
+  X(S_DIAG_TEST_PASS,  "TEST TERMINÉ : OK - TOUCHER POUR FERMER", "TEST DONE: OK - TAP TO CLOSE") \
+  X(S_DIAG_TEST_WARN,  "TEST TERMINÉ : AVERTISSEMENTS - TOUCHER POUR FERMER", "TEST DONE: WARNINGS - TAP TO CLOSE") \
+  X(S_DIAG_TEST_FAIL,  "TEST TERMINÉ : ÉCHEC - TOUCHER POUR FERMER", "TEST DONE: FAILED - TAP TO CLOSE") \
+  X(S_DIAG_TEST_RUNNING, "TEST EN COURS - TOUCHER POUR ANNULER", "TEST RUNNING - TAP TO CANCEL") \
+  X(S_INFO_TASKS_TITLE, "CPU PAR TÂCHE, EN % D'UN CŒUR (2 S)", "CPU PER TASK, IN % OF ONE CORE (2 S)") \
+  X(S_INFO_TASK_COL_NAME, "Tâche", "Task") \
+  X(S_INFO_TASK_COL_CORE, "Cœur", "Core") \
+  X(S_INFO_TASK_COL_CPU,  "Charge", "Load") \
+  X(S_INFO_TASK_LVGL,   "dont affichage LVGL", "of which LVGL display") \
+  X(S_INFO_TASK_REST,   "dont reste d'ESPHome", "of which rest of ESPHome") \
   X(S_INFO_PERF_DESC,   "En bas à gauche, sur toutes les pages", "Bottom left, on every page") \
+  X(S_SPLASH_TAGLINE,   "DEPUIS 1683", "SINCE 1683") \
   X(S_FMT_PERF_OVERLAY, "CPU %d %% / %d %%   SRAM libre %s", "CPU %d%% / %d%%   free SRAM %s") \
   X(S_HW_PROBE_EMULATED_SIM, "Émulée (simulation)", "Emulated (simulation)") \
   X(S_HW_PROBE_NONE,    "Émulée : aucune sonde réelle installée", "Emulated: no real probe installed") \
@@ -371,9 +382,11 @@
   X(S_HW_RELAYS_EMULATED,       "Émulés : aucune résistance alimentée", "Emulated: no element powered") \
   X(S_HW_RELAYS_PROBE_FAULT,    "Émulés : sonde réelle en défaut", "Emulated: real probe faulty") \
   X(S_INFO_CHART_TEMP,  "TEMPÉRATURE ET CONSIGNE (10 MIN)", "TEMPERATURE AND TARGET (10 MIN)") \
+  X(S_INFO_CHART_RELAYS, "Relais",      "Relays") \
+  X(S_INFO_CHART_PID,    "Demande PID", "PID demand") \
   X(S_INFO_CHART_HEATING, "Chauffe", "Heating") \
   X(S_FMT_CHART_SETPOINT, "Consigne %d°", "Target %d°") \
-  X(S_INFO_CHART_POWER, "PUISSANCE DEMANDÉE PAR LE PID, EN W (10 MIN)", "POWER REQUESTED BY THE PID, IN W (10 MIN)") \
+  X(S_INFO_CHART_POWER, "PUISSANCE DES RÉSISTANCES, EN W (10 MIN)", "HEATING ELEMENT POWER, IN W (10 MIN)") \
   X(S_INFO_ENERGY,      "CONSOMMATION",     "ENERGY USE") \
   X(S_ENERGY_RESET,     "REMETTRE À ZÉRO",  "RESET TO ZERO") \
   X(S_ENERGY_RESET_CONFIRM, "CONFIRMER ?",  "CONFIRM?") \

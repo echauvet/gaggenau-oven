@@ -8,7 +8,7 @@
   icons/bottom_v*.png  : bottom element heating, animated heat waves (top bar)
   icons/grill_v*.png   : grill heating, animated heat waves (top bar)
   icons/fan_r*.png     : rotating fan, 8 positions (top bar)
-  icons/flake_*.png    : snowflakes (soft and crystal) for the Christmas theme
+  icons/flake_*.png    : snowflakes (soft and crystal, + 12 rotation frames) for the Christmas theme
   icons/autotune_s.png : PID autotune, sparkles (top bar, 18 px)
 
 Drawn at 8x then downscaled (antialiasing). LVGL recolors them
@@ -146,6 +146,12 @@ def flakes():
                            fill=(255, 255), width=max(1, th - 2))
         d.ellipse([c - th, c - th, c + th, c + th], fill=(255, 255))
         img.resize((size, size), Image.LANCZOS).save(os.path.join(FOLDER, f"flake_crystal_{size}.png"))
+        # Rotation frames: 12 positions over 60 deg (6-fold symmetry), rotated
+        # before downscaling. The snow (snow.h) swaps images instead of
+        # asking LVGL to rotate them at every frame (costly transform).
+        for k in range(12):
+            r = img.rotate(-5 * k, resample=Image.BICUBIC, center=(c, c))
+            r.resize((size, size), Image.LANCZOS).save(os.path.join(FOLDER, f"flake_crystal_{size}_r{k}.png"))
 
 
 def bottom_waves(n_frames=3):

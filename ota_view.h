@@ -40,11 +40,10 @@
 #include "lvgl.h"
 #include "i18n.h"
 
-// Diagnostic instrumentation built into THIS firmware: 1 while temporary
-// diagnostics are present (announced on the confirmation screen when this
-// firmware is the one being installed). Currently: Home Assistant sensors
-// "Free internal RAM", "Largest internal RAM block", "Free PSRAM".
-#define FW_INSTRUMENTED 1
+// Diagnostic instrumentation built into THIS firmware (FW_INSTRUMENTED,
+// instrumentation.h: one switch in four.yaml), announced on the confirmation
+// screen when this firmware is the one being installed.
+#include "instrumentation.h"
 #define FW_STR2(x) #x
 #define FW_STR(x) FW_STR2(x)
 
@@ -122,8 +121,14 @@ static inline void parse(const char *p, size_t len, FwInfo &f) {
 
 static inline void show_versions() {
   if (ver_ == nullptr) return;
+  // Nothing until the new version is read back (35 % received): no
+  // "Version x to ?" in the meantime
+  if (!new_known_) {
+    lv_label_set_text(ver_, "");
+    return;
+  }
   char b[80];
-  snprintf(b, sizeof(b), tr(S_FMT_OTA_VERSIONS), cur_.ver, new_known_ ? new_.ver : "?");
+  snprintf(b, sizeof(b), tr(S_FMT_OTA_VERSIONS), cur_.ver, new_.ver);
   lv_label_set_text(ver_, b);
 }
 

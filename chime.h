@@ -4,6 +4,7 @@
 // No stored samples: the sound is synthesized live by damped
 // oscillators (complex rotation), 16 kHz, mono, 16-bit.
 #pragma once
+#include "esp_attr.h"
 #include <cmath>
 #include <cstdint>
 #include <cstddef>
@@ -115,4 +116,5 @@ class Chime {
   size_t off_{0}, len_{0};   // in bytes, within buffer_
 };
 
-static Chime CHIME;
+// In PSRAM: the speaker copies the samples (play()), no DMA on this buffer
+EXT_RAM_BSS_ATTR static Chime CHIME;
