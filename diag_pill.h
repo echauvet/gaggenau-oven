@@ -16,7 +16,9 @@
 #if FW_INSTRUMENTED
 #include <algorithm>
 #include <cstdlib>
+#include <cstdio>
 #include <cstring>
+#include <string>
 #include "esphome/core/hal.h"
 #include "lvgl.h"
 #include "i18n.h"
@@ -33,6 +35,10 @@ static bool moved_ = false;
 static lv_point_t press_{};
 static int32_t x0_ = 0, y0_ = 0;
 static StrId text_ = S_DIAG_TEST_RUNNING;
+static std::string label_;   // nature of the test in progress, given by validate.py
+
+// Nature of the test in progress, shown in the pill ("" = generic text)
+static inline void set_label(const std::string &label) { label_ = label; }
 
 static void hide_() {
   if (pill_ != nullptr && !lv_obj_has_flag(pill_, LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(pill_, LV_OBJ_FLAG_HIDDEN);
@@ -45,7 +51,10 @@ static void look_(uint32_t bg, uint32_t border, uint32_t txt, StrId text) {
   lv_obj_t *l = lv_obj_get_child(pill_, 0);
   lv_obj_set_style_text_color(l, lv_color_hex(txt), LV_PART_MAIN);
   text_ = text;
-  if (strcmp(lv_label_get_text(l), tr(text)) != 0) lv_label_set_text(l, tr(text));
+  char b[96];
+  if (text == S_DIAG_TEST_RUNNING && !label_.empty()) snprintf(b, sizeof(b), tr(S_FMT_DIAG_TEST), label_.c_str());
+  else snprintf(b, sizeof(b), "%s", tr(text));
+  if (strcmp(lv_label_get_text(l), b) != 0) lv_label_set_text(l, b);
 }
 
 static void event_(lv_event_t *e) {
@@ -125,6 +134,9 @@ static inline bool keepalive(const lv_font_t *font) {
   font_ = font;
   if (pill_ == nullptr) build_();
   last_ms_ = esphome::millis();
+  // Counts as a touch: no sleep screen in the middle of a test (the oven
+  // goes to sleep after 1 min without touch when it is off)
+  lv_display_trigger_activity(nullptr);
   if (cancelled_) return true;
   state_ = RUNNING;
   look_(0x3A1418, 0xFF5A5A, 0xFF8A8A, S_DIAG_TEST_RUNNING);   // also follows the language
@@ -136,6 +148,7 @@ static inline bool keepalive(const lv_font_t *font) {
 // verdict: "pass", "warn" or "fail"
 static inline void finish(const std::string &verdict) {
   if (pill_ == nullptr || cancelled_) return;
+  label_.clear();
   state_ = DONE;
   if (verdict == "pass") look_(0x12301E, 0x5BD69A, 0x8AF0BC, S_DIAG_TEST_PASS);
   else if (verdict == "warn") look_(0x3A2A10, 0xFFB020, 0xFFD27A, S_DIAG_TEST_WARN);

@@ -103,20 +103,40 @@ static uint64_t lv_busy_ = 0, lv_busy_prev_ = 0;
 static lv_obj_t *scr_ = nullptr, *win_scr_ = nullptr;
 static bool scr_mixed_ = false;
 static inline lv_obj_t *window_screen() { return win_scr_; }
+// Pixels invalidated (to be redrawn), before LVGL joins the areas
+static uint64_t lv_px_ = 0, lv_px_prev_ = 0;
+static uint32_t lv_px_s_ = 0;   // last window, pixels per second
+// Smoothness: frames that really drew something, the longest of them and
+// the longest gap between two of them (a "hitch" in an animation)
+static uint64_t frame_px_mark_ = 0;     // lv_px_ at the previous refresh
+static bool frame_draws_ = false;        // the refresh in progress draws
+static int64_t frame_last_start_ = 0;    // start of the previous drawn frame
+static uint32_t frames_ = 0, frame_max_us_ = 0, gap_max_us_ = 0;
+struct Smooth { float fps; float frame_max_ms; float gap_max_ms; };
+static Smooth smooth_{0, 0, 0};
 static void lv_event_(lv_event_t *e) {
   if (lv_event_get_code(e) == LV_EVENT_REFR_START) {
     lv_t0_ = esp_timer_get_time();
     lv_obj_t *s = lv_screen_active();
     if (scr_ == nullptr) scr_ = s;
     else if (s != scr_) scr_mixed_ = true;
+    frame_draws_ = lv_px_ != frame_px_mark_;   // something invalidated since the last refresh
+    frame_px_mark_ = lv_px_;
+    if (frame_draws_) {
+      if (frame_last_start_ != 0) {
+        uint32_t gap = (uint32_t) (lv_t0_ - frame_last_start_);
+        if (gap < 1000000 && gap > gap_max_us_) gap_max_us_ = gap;   // > 1 s: animation idle, not a hitch
+      }
+      frame_last_start_ = lv_t0_;
+      frames_++;
+    }
   } else if (lv_t0_ != 0) {
-    lv_busy_ += (uint64_t) (esp_timer_get_time() - lv_t0_);
+    uint32_t d = (uint32_t) (esp_timer_get_time() - lv_t0_);
+    lv_busy_ += d;
+    if (frame_draws_ && d > frame_max_us_) frame_max_us_ = d;
     lv_t0_ = 0;
   }
 }
-// Pixels invalidated (to be redrawn), before LVGL joins the areas
-static uint64_t lv_px_ = 0, lv_px_prev_ = 0;
-static uint32_t lv_px_s_ = 0;   // last window, pixels per second
 // Most redrawn areas (same rectangle invalidated again and again), to find
 // which widget makes LVGL redraw: 8 slots, the least used one is recycled
 struct Hot { lv_area_t a; uint32_t n; };
@@ -182,7 +202,9 @@ static inline void sample() {
   if (valid) {
     lvgl_pct_ = 100.0f * (float) (lv_busy_ - lv_busy_prev_) / dt;
     lv_px_s_ = (uint32_t) ((double) (lv_px_ - lv_px_prev_) * 1e6 / dt);
+    smooth_ = {frames_ * 1e6f / dt, frame_max_us_ / 1000.0f, gap_max_us_ / 1000.0f};
   }
+  frames_ = frame_max_us_ = gap_max_us_ = 0;
   lv_busy_prev_ = lv_busy_;
   lv_px_prev_ = lv_px_;
   hot_roll_();

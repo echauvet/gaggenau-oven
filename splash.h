@@ -20,7 +20,8 @@
 //   1000       chord strike (logo revealed)     600-1900  light line opens
 //   1600-2700  shimmer                         1600-2650  shine on the letters
 //   4100-4800  sound fades out                 2100-2900  tagline, version
-//                                               4000-4550  fade to black
+//                                               4000-4300  backlight down (bl_fade.h)
+//                                               4300-4650  page shown, backlight up
 //                                               4550-5000  page fades in
 //
 // Layers: the letters are a steel plate (logo_box background) seen through
@@ -38,6 +39,7 @@
 #include "esphome/core/defines.h"
 #include "lvgl.h"
 #include "i18n.h"
+#include "bl_fade.h"
 
 namespace splash {
 
@@ -195,6 +197,23 @@ static void black_cb_(lv_anim_t *) {
   anim_(root_, bg_opa_cb_, LV_OPA_COVER, LV_OPA_TRANSP, 0, 450, lv_anim_path_ease_in, end_cb_);
 }
 
+// End with the backlight (bl_fade.h): a pixel fade of the whole screen took
+// ~110 ms per frame (measured), the backlight costs nothing. Dark: the
+// splash is removed at once, then the backlight comes back up.
+static float bl_level_ = 1.0f;
+static void one_shot_(lv_timer_cb_t cb, uint32_t ms) {
+  lv_timer_t *t = lv_timer_create(cb, ms, nullptr);
+  lv_timer_set_repeat_count(t, 1);
+}
+static void bl_down_(lv_timer_t *) {
+  bl_level_ = bl_fade::take_level();
+  bl_fade::set_(bl_fade::DARK, 300);
+  one_shot_([](lv_timer_t *) {
+    end_cb_(nullptr);
+    bl_fade::set_(bl_level_, 350);
+  }, 320);
+}
+
 // Starts the animation (once the speaker runs, so picture and sound match)
 static inline void run() {
   if (root_ == nullptr || running_) return;
@@ -205,7 +224,8 @@ static inline void run() {
   anim_(tag_, opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 2100, 800, lv_anim_path_ease_out);
   anim_(ver_, opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 2300, 600, lv_anim_path_ease_out);
   anim_(model_, opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 2300, 600, lv_anim_path_ease_out);
-  anim_(fade_, bg_opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 4000, 550, lv_anim_path_ease_in, black_cb_);
+  if (bl_fade::ready()) one_shot_(bl_down_, 4000);   // end with the backlight
+  else anim_(fade_, bg_opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 4000, 550, lv_anim_path_ease_in, black_cb_);
 }
 
 static inline bool active() { return root_ != nullptr; }

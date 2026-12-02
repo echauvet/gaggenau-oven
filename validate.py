@@ -27,7 +27,14 @@ Checks, each PASS / WARN / FAIL, exit code 1 if any FAIL:
     FR -> EN -> FR (relabels every page), theme changed and restored,
     Christmas snow on / off on the main screen (load measured), a burst of
     page transitions. Original language, theme and snow are restored.
- 6. Log: warnings and errors received during the whole run; no reboot.
+ 6. Smoothness, 3 times each: the boot animation (replayed silently) and
+    the sleep screen (clock, without dimming): frames drawn per second and,
+    above all, the longest gap between two frames (a hitch / freeze).
+ 7. "Mode fou" (stress), 30 s: random pages with random transitions
+    (slides of every direction, covers, fades), the sleep screen, the boot
+    animation replayed, scrolls, every 0.3 to 1 s. Checked: the device keeps
+    answering, back on the main page, no internal RAM lost, no error.
+ 8. Log: warnings and errors received during the whole run; no reboot.
 While the run drives the screen, a "test running" pill is shown on it:
 drag it out of the way, or tap it to cancel. The run then restores the
 settings it changed (language, theme, snow), stops and leaves the screen
@@ -65,7 +72,7 @@ REGRESSION_POINTS = 5.0
 # renders as fast as it can: high load expected, only big regressions)
 # (The autotune and alert pages are not in the tour: they close themselves
 # at once when no autotune / alert is running.)
-PAGES = ["main", "settings", "sound", "theme", "powers", "probe", "info", "setpoint", "timer"]
+PAGES = ["main", "settings", "sound", "theme", "powers", "probe", "info", "setpoint", "timer", "settime"]
 LIMITS = {"main/idle": (35, 20), "*/idle": (12, 8), "*/scroll": (60, 45), "snow/idle": (50, 30),
           "transitions": (60, 45)}
 
@@ -223,6 +230,7 @@ def num(dev, oid):
 
 async def check_health(dev):
     print("2. Health", flush=True)
+    await show_label(dev, "SANTE ET ENTITES")
     i = await dev.c.device_info()
     report("PASS", "firmware version", f"{i.project_version} ({i.compilation_time})")
     await asyncio.sleep(2)
@@ -249,6 +257,22 @@ def check_entities(dev):
             report("WARN", f"entity {oid}", "no state")
         else:
             report("PASS", f"entity {oid}", str(dev.states.get(oid)))
+
+
+async def wait_state(dev, oid, value, timeout=6.0):
+    """Waits until an entity reports `value` (selects are polled every 2 s)"""
+    end = time.time() + timeout
+    while time.time() < end:
+        if dev.states.get(oid) == value:
+            return True
+        await asyncio.sleep(0.3)
+    return dev.states.get(oid) == value
+
+
+async def show_label(dev, text):
+    """Nature of the test in progress, shown on the screen's pill"""
+    if "diag_ui" in dev.services:
+        await dev.ui("label", text)
 
 
 def limit(key):
@@ -284,6 +308,7 @@ async def window(dev, n=2):
 
 async def screens(dev, base):
     print("4. Screens (open, idle load, scroll)", flush=True)
+    await show_label(dev, "PAGES ET DEFILEMENTS")
     for page in PAGES:
         r = await dev.ui("page", page)
         if not r.get("ok"):
@@ -309,6 +334,7 @@ async def screens(dev, base):
 
 async def actions(dev, base):
     print("5. Actions (reversible, cooking untouched)", flush=True)
+    await show_label(dev, "LANGUE, THEME, NEIGE, TRANSITIONS")
     await asyncio.sleep(1.5)
     # Language FR -> EN -> FR
     if "display_language" in dev.ents:
@@ -320,11 +346,9 @@ async def actions(dev, base):
             dev.restore["display_language"] = ("select", cur)
             dev.select("display_language", other)
             await dev.stats()   # cancellation check
-            await asyncio.sleep(2.5)
-            ok1 = dev.states.get("display_language") == other
+            ok1 = await wait_state(dev, "display_language", other)
             dev.select("display_language", cur)
-            await asyncio.sleep(2.5)
-            ok2 = dev.states.get("display_language") == cur
+            ok2 = await wait_state(dev, "display_language", cur)
             dev.restore.pop("display_language", None)
             report("PASS" if ok1 and ok2 else "FAIL", "language switched and restored",
                    f"{cur} -> {other} -> {dev.states.get('display_language')}")
@@ -339,12 +363,11 @@ async def actions(dev, base):
             dev.restore["theme"] = ("select", cur)
             dev.select("theme", other)
             await dev.stats()   # cancellation check
-            await asyncio.sleep(2.0)
-            ok1 = dev.states.get("theme") == other
+            ok1 = await wait_state(dev, "theme", other)
             dev.select("theme", cur)
-            await asyncio.sleep(2.0)
+            ok2 = await wait_state(dev, "theme", cur)
             dev.restore.pop("theme", None)
-            report("PASS" if ok1 and dev.states.get("theme") == cur else "FAIL", "theme changed and restored",
+            report("PASS" if ok1 and ok2 else "FAIL", "theme changed and restored",
                    f"{cur} -> {other} -> {dev.states.get('theme')}")
     # Christmas snow on the main screen: load measured, then restored
     if "christmas_snow" in dev.ents:
@@ -369,6 +392,124 @@ async def actions(dev, base):
     lo, dr = parse_cpu(s.get("cpu"))
     judge("transitions", lo, dr, "6 page transitions", base)
     await dev.ui("page", "main")
+
+
+# Smoothness limits: min frames/s, max gap between two frames (ms).
+# Sleep screen: the second hand slides 0.9 s out of each second, hence a
+# natural ~100 ms pause every second.
+SMOOTH = {"splash": (20, 100), "sleep": (15, 200)}
+
+
+async def smooth_windows(dev, n):
+    """n measurement windows: (min fps, max frame ms, max gap ms, mean loop %, mean draw %)"""
+    fps, fmax, gmax, loops, draws = [], [], [], [], []
+    for _ in range(n):
+        await asyncio.sleep(2.2)
+        s = await dev.stats()
+        fps.append(s.get("fps", 0))
+        fmax.append(s.get("frame_max_ms", 0))
+        gmax.append(s.get("gap_max_ms", 0))
+        lo, dr = parse_cpu(s.get("cpu"))
+        loops.append(lo)
+        draws.append(dr)
+    return min(fps), max(fmax), max(gmax), sum(loops) / n, sum(draws) / n
+
+
+def judge_smooth(kind, i, fps, fmax, gmax, loop, draw):
+    min_fps, max_gap = SMOOTH[kind]
+    status = "PASS" if fps >= min_fps and gmax <= max_gap else ("WARN" if gmax <= 2 * max_gap else "FAIL")
+    report(status, f"{kind} smoothness #{i}",
+           f"{fps:.0f} frames/s (min {min_fps}), longest frame {fmax:.0f} ms, "
+           f"longest gap {gmax:.0f} ms (max {max_gap}), loop {loop:.0f} % + draw {draw:.0f} %")
+    measured[f"{STATE[0]}:{kind}/smooth#{i}"] = {"loop": round(loop, 1), "draw": round(draw, 1),
+                                                   "fps": round(fps, 1), "gap_ms": round(gmax, 1)}
+
+
+async def smoothness(dev):
+    print("6. Smoothness (boot animation and sleep screen, 3 times each)", flush=True)
+    await show_label(dev, "FLUIDITE DEMARRAGE")
+    for i in range(1, 4):
+        r = await dev.ui("splash", "")
+        if not r.get("ok"):
+            report("WARN", "boot animation", "not replayed (disabled, or still running)")
+            break
+        await asyncio.sleep(0.2)
+        judge_smooth("splash", i, *await smooth_windows(dev, 2))
+        await asyncio.sleep(1.5)   # end of the 5 s animation
+    await show_label(dev, "FLUIDITE VEILLE")
+    for i in range(1, 4):
+        await dev.ui("sleep_screen", "")
+        await asyncio.sleep(1.5)
+        judge_smooth("sleep", i, *await smooth_windows(dev, 2))
+        await dev.ui("go", "main/fade")   # like a real wake-up: fade
+        await asyncio.sleep(1.0)
+
+
+CRAZY_SECONDS = 30
+CRAZY_PAGES = ["main", "settings", "info", "probe", "sound", "theme", "powers", "setpoint", "timer", "sleep",
+               "settime"]
+CRAZY_ANIMS = ["left", "right", "top", "bottom", "over_top", "over_bottom", "out_top", "out_bottom", "fade"]
+MAX_SRAM_LOSS_KB = 4
+
+
+async def crazy(dev):
+    import random
+    print(f"7. Mode fou ({CRAZY_SECONDS} s of random navigation)", flush=True)
+    await show_label(dev, "MODE FOU")
+    await dev.ui("page", "main")
+    await asyncio.sleep(2.5)
+    sram0 = (await dev.stats())["sram"]
+    n_logs0 = len(dev.logs)
+    counts = {"go": 0, "splash": 0, "scroll": 0}
+    gaps, frames = [], []
+    stop = [False]
+
+    async def sampler():   # smoothness all along
+        while not stop[0]:
+            await asyncio.sleep(2.2)
+            try:
+                st = await dev.stats()
+                gaps.append(st.get("gap_max_ms", 0))
+                frames.append(st.get("frame_max_ms", 0))
+            except Cancelled:
+                raise
+            except Exception:
+                pass
+
+    task = asyncio.create_task(sampler())
+    end = time.time() + CRAZY_SECONDS
+    last_splash = 0.0
+    try:
+        while time.time() < end:
+            r = random.random()
+            if r < 0.08 and time.time() - last_splash > 6:
+                await dev.ui("splash", "")
+                last_splash = time.time()
+                counts["splash"] += 1
+            elif r < 0.25:
+                await dev.ui("scroll", random.choice(["down", "up"]))
+                counts["scroll"] += 1
+            else:
+                await dev.ui("go", f"{random.choice(CRAZY_PAGES)}/{random.choice(CRAZY_ANIMS)}")
+                counts["go"] += 1
+            await asyncio.sleep(random.uniform(0.3, 1.0))
+    finally:
+        stop[0] = True
+        await task
+    report("PASS", "mode fou actions",
+           f"{counts['go']} page changes, {counts['splash']} boot animations, {counts['scroll']} scrolls")
+    await asyncio.sleep(6)   # last boot animation over
+    await dev.ui("page", "main")
+    await asyncio.sleep(3)
+    st = await dev.stats()
+    report("PASS" if st.get("page") == "main" else "FAIL", "back on the main page", st.get("page"))
+    loss = sram0 - st["sram"]
+    report("PASS" if loss <= MAX_SRAM_LOSS_KB else "WARN", "internal RAM after the mode fou",
+           f"{st['sram']:.1f} kB ({-loss:+.1f} kB)")
+    blocks = [int(m.group(1)) for l in dev.logs[n_logs0:]
+              for m in [re.search(r"lvgl took a long time for an operation \((\d+) ms\)", l)] if m]
+    report("PASS" if not blocks or max(blocks) < 300 else "WARN", "longest LVGL block during the mode fou",
+           f"{max(blocks) if blocks else '< 50'} ms (from the log), longest frame {max(frames) if frames else 0:.0f} ms")
 
 
 async def main():
@@ -399,11 +540,13 @@ async def main():
                 try:
                     await screens(dev, base)
                     await actions(dev, base)
+                    await smoothness(dev)
+                    await crazy(dev)
                 except Cancelled:
                     report("WARN", "run cancelled from the screen", "settings restored, screen left as it is")
                     dev.undo()
         await asyncio.sleep(1)
-        print("6. Log and stability", flush=True)
+        print("8. Log and stability", flush=True)
         errs = [l for l in dev.logs if "[E]" in l]
         warns = [l for l in dev.logs if "[W]" in l]
         report("FAIL" if errs else "PASS", "no error in the log", f"{len(errs)} error(s)" if errs else "")

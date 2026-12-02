@@ -33,6 +33,8 @@ api:
     #         | ... | x,y wxh *n" (most redrawn rectangles last)
     #  lvgl   LVGL functions in the loop task: "name %core@calls/s | ..."
     #  objs   drawing time per object of the main screen and top layer
+    #  fps / frame_max_ms / gap_max_ms  smoothness: frames really drawn per
+    #         second, the longest one, the longest gap between two (hitch)
     #  sram / sram_block / psram (kB), uptime (s)
     #  cancelled  true if the test was cancelled from the pill
     - action: diag_stats
@@ -58,7 +60,7 @@ api:
                     {id(page_timer)->obj, "timer"},       {id(page_settings)->obj, "settings"},
                     {id(page_sound)->obj, "sound"},       {id(page_theme)->obj, "theme"},
                     {id(page_powers)->obj, "powers"},     {id(page_probe)->obj, "probe"},
-                    {id(page_info)->obj, "info"}};
+                    {id(page_info)->obj, "info"},         {id(page_settime)->obj, "settime"}};
                 for (auto &p : pages)
                   if (p.first == s) pg = p.second;
               }
@@ -70,6 +72,9 @@ api:
               root["lvgl"] = b;
               objprof::summary(b, sizeof(b));
               root["objs"] = b;
+              root["fps"] = task_stats::smooth_.fps;
+              root["frame_max_ms"] = task_stats::smooth_.frame_max_ms;
+              root["gap_max_ms"] = task_stats::smooth_.gap_max_ms;
               root["sram"] = heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024.0f;
               root["sram_block"] = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024.0f;
               root["psram"] = heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024.0f;
@@ -80,6 +85,14 @@ api:
     #      powers | setpoint | timer | autotune | alert  (slide transition)
     #  cmd "scroll", arg = down | up: every scrollable container of the page
     #      shown, smoothly to its end / back to its start
+    #  cmd "sleep_screen": the sleep screen (clock), WITHOUT the dimming of a
+    #      real sleep (smoothness test); "page main" brings the main back
+    #  cmd "splash": replays the boot animation with its sound (smoothness test)
+    #  cmd "go", arg = "page/anim": page with a given transition, anim =
+    #      left | right | top | bottom | over_top | over_bottom | out_top |
+    #      out_bottom | fade | none   (stress test "mode fou")
+    #  (a real sleep in progress is left like a touch would: brightness back)
+    #  cmd "label", arg = nature of the test in progress, shown in the pill
     #  cmd "done", arg = pass | warn | fail: end of the run, the pill takes
     #      the verdict's color and stays until tapped
     # Answer: {"ok": bool, "scrollables": n, "page": arg, "cancelled": bool}
@@ -96,8 +109,54 @@ api:
               int n_scroll = 0;
               bool cancelled = diag_pill::keepalive(id(txt_12)->get_lv_font());
               root["cancelled"] = cancelled;
+              if (!cancelled && id(sleeping)) {
+                // The oven was asleep (dimmed screen): woken like by a touch,
+                // brightness back to its value before sleep
+                id(sleeping) = false;
+                auto call = id(backlight).turn_on();
+                call.set_brightness(id(bright_before));
+                call.set_transition_length(200);
+                call.perform();
+              }
               if (cancelled) {
                 // cancelled by the user: the screen is theirs again
+              } else if (cmd == "sleep_screen") {
+                gesture_go(id(page_sleep)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN);
+                ok = true;
+              } else if (cmd == "splash") {
+                if (splash::ENABLED && !splash::active()) {
+                  splash::build(id(ic_logo_stencil)->get_lv_image_dsc(), id(txt_12)->get_lv_font(),
+                                (uint8_t) id(language));
+                  // with its sound, like at boot (sound still playing: picture only)
+                  if (id(play_splash).is_running()) splash::run();
+                  else id(play_splash).execute();
+                  ok = true;
+                }
+              } else if (cmd == "go") {
+                size_t slash = arg.find('/');
+                std::string pg = arg.substr(0, slash), an = slash == std::string::npos ? "left" : arg.substr(slash + 1);
+                const std::pair<const char *, lv_screen_load_anim_t> anims[] = {
+                    {"left", LV_SCREEN_LOAD_ANIM_MOVE_LEFT},      {"right", LV_SCREEN_LOAD_ANIM_MOVE_RIGHT},
+                    {"top", LV_SCREEN_LOAD_ANIM_MOVE_TOP},        {"bottom", LV_SCREEN_LOAD_ANIM_MOVE_BOTTOM},
+                    {"over_top", LV_SCREEN_LOAD_ANIM_OVER_TOP},   {"over_bottom", LV_SCREEN_LOAD_ANIM_OVER_BOTTOM},
+                    {"out_top", LV_SCREEN_LOAD_ANIM_OUT_TOP},     {"out_bottom", LV_SCREEN_LOAD_ANIM_OUT_BOTTOM},
+                    {"fade", LV_SCREEN_LOAD_ANIM_FADE_IN},        {"none", LV_SCREEN_LOAD_ANIM_NONE}};
+                lv_screen_load_anim_t anim = LV_SCREEN_LOAD_ANIM_MOVE_LEFT;
+                for (auto &a : anims)
+                  if (an == a.first) anim = a.second;
+                const std::pair<lv_obj_t *, const char *> pages[] = {
+                    {id(page_main)->obj, "main"},         {id(page_settings)->obj, "settings"},
+                    {id(page_info)->obj, "info"},         {id(page_probe)->obj, "probe"},
+                    {id(page_sound)->obj, "sound"},       {id(page_theme)->obj, "theme"},
+                    {id(page_powers)->obj, "powers"},     {id(page_setpoint)->obj, "setpoint"},
+                    {id(page_timer)->obj, "timer"},       {id(page_sleep)->obj, "sleep"},
+                    {id(page_settime)->obj, "settime"}};
+                for (auto &p : pages)
+                  if (pg == p.second) {
+                    if (p.first == id(page_info)->obj) id(update_info).execute();
+                    gesture_go(p.first, anim);
+                    ok = true;
+                  }
               } else if (cmd == "page") {
                 const std::pair<lv_obj_t *, const char *> pages[] = {
                     {id(page_main)->obj, "main"},         {id(page_settings)->obj, "settings"},
@@ -105,13 +164,17 @@ api:
                     {id(page_sound)->obj, "sound"},       {id(page_theme)->obj, "theme"},
                     {id(page_powers)->obj, "powers"},     {id(page_setpoint)->obj, "setpoint"},
                     {id(page_timer)->obj, "timer"},       {id(page_autotune)->obj, "autotune"},
-                    {id(page_alert)->obj, "alert"}};
+                    {id(page_alert)->obj, "alert"},       {id(page_settime)->obj, "settime"}};
                 for (auto &p : pages)
                   if (arg == p.second) {
                     if (p.first == id(page_info)->obj) id(update_info).execute();
                     gesture_go(p.first, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
                     ok = true;
                   }
+              } else if (cmd == "label") {
+                diag_pill::set_label(arg);
+                diag_pill::keepalive(id(txt_12)->get_lv_font());   // shown at once
+                ok = true;
               } else if (cmd == "done") {
                 diag_pill::finish(arg);
                 ok = true;

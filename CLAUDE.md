@@ -66,6 +66,9 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   **`esphome_ext/font`** = copie locale du composant font d'ESPHome 2026.11.1 sans le cache d'une
   lettre (`last_letter_`/`last_data_`), qui n'est pas sûr à 2 tâches de dessin (lettres tronquées,
   chiffres qui clignotent) : **à revérifier à chaque mise à jour d'ESPHome**.
+  Glissements par photo (`fast_slide.h`, réglage `fast_slide`) : `-Wl,--wrap=lv_screen_load_anim`,
+  2 snapshots 480×320 RGB565 en PSRAM puis écran temporaire ; ~150–200 ms de calcul au départ du
+  glissement (2 rendus complets). Pages « affichées » : `screen_shown()` (et pas `lv_screen_active()`).
   Neige : rotations pré-calculées (12 images par cristal, `gen_icons.py`), déplacement seulement si
   le pixel change ; textes clignotants par fondu de couleur (`text_blink`, glyphes opaques).
   LVGL : dessin sur 2 cœurs (`esphome_ext/lvgl_dual_core`, retirer `lvgl_dual_core:` pour revenir),

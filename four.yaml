@@ -115,7 +115,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.1.47"
+    version: "1.1.53"
   friendly_name: Gaggenau Oven
   includes:
     - i18n.h   # on-screen text, first: used by the other headers
@@ -135,6 +135,7 @@ esphome:
     - pid_autotune.h
     - ota_view.h
     - perf_overlay.h
+    - bl_fade.h   # fades with the backlight (splash end, FADE page loads)
     - splash.h
     - early_boot.h
     - click.h
@@ -160,6 +161,10 @@ esphome:
   # resume. No snapshot on power loss (nothing is running).
   on_shutdown:
     - lambda: id(snapshot_write).execute();
+    # Last known time (proposed by the time page if NTP doesn't come back)
+    - lambda: |-
+        auto now = id(sntp_time).now();
+        if (now.is_valid()) id(last_epoch) = (uint32_t) now.timestamp;
   on_boot:
     # ---- Right after LVGL's setup (PROCESSOR = 400), before Wi-Fi (250) ----
     # The panel RAM holds random pixels at power-up: the backlight stays off
@@ -168,6 +173,15 @@ esphome:
     - priority: 370
       then:
         - lambda: |-
+            // Fades done with the backlight (bl_fade.h): how to drive it
+            bl_fade::setup(
+                [](float b, uint32_t ms) {
+                  auto call = id(backlight).turn_on();
+                  call.set_brightness(b);
+                  call.set_transition_length(ms);
+                  call.perform();
+                },
+                []() { return id(backlight).remote_values.get_brightness(); });   // target level
             if (splash::ENABLED) {
               splash::build(id(ic_logo_stencil)->get_lv_image_dsc(), id(txt_12)->get_lv_font(),
                             (uint8_t) id(language));
@@ -204,6 +218,15 @@ esphome:
             id: backlight
             brightness: 100%
     # ---- End of setup: everything else --------------------------------------
+    # ---- 20 s after boot: still no NTP time -> time setting page ----------
+    - priority: -200
+      then:
+        - delay: 20s
+        - if:
+            condition:
+              lambda: return !id(ntp_ok) && !id(sntp_time).now().is_valid();
+            then:
+              - script.execute: settime_open
     - priority: -100
       then:
       # At boot: maximum brightness, stored sensitivity
@@ -795,6 +818,12 @@ time:
     timezone: Europe/Paris
     on_time_sync:
       - script.execute: update_clock
+      # NTP time acquired: remembered; the manual time page closes itself
+      - lambda: |-
+          id(ntp_ok) = true;
+          auto now = id(sntp_time).now();
+          if (now.is_valid()) id(last_epoch) = (uint32_t) now.timestamp;
+          if (screen_shown() == id(page_settime)->obj) id(settime_close).execute();
       # Virtual probe: cooling during the outage (time constant
       # capacity / losses = 7000 / 7.9 = ~886 s), then resume decision
       - lambda: |-
@@ -1231,6 +1260,24 @@ globals:
     restore_value: true
     initial_value: "true"
   # On-screen CPU / free SRAM monitor (Settings > Info, perf_overlay.h). Saved.
+  # Manual time (page_settime): last time known (NTP or set by hand), saved
+  # every 10 min and at a software reboot, proposed when no NTP time comes
+  - id: last_epoch
+    type: uint32_t
+    restore_value: true
+    initial_value: "0"
+  - id: ntp_ok          # NTP time received since boot
+    type: bool
+    initial_value: "false"
+  - id: settime_h
+    type: int
+    initial_value: "12"
+  - id: settime_m
+    type: int
+    initial_value: "0"
+  - id: settime_prev    # page to come back to
+    type: lv_obj_t *
+    initial_value: "nullptr"
   - id: perf_overlay_on
     type: bool
     restore_value: true
@@ -1512,6 +1559,14 @@ interval:
             if (id(remaining_s) == 0) id(cooking_done).execute();
           }
 
+  # Last known time, saved every 10 min (proposed by the time page after a
+  # power loss without network; flash written 144 times a day at most)
+  - interval: 600s
+    then:
+      - lambda: |-
+          auto now = id(sntp_time).now();
+          if (now.is_valid()) id(last_epoch) = (uint32_t) now.timestamp;
+
   # Sleep: oven stopped, cooled below 50 °C, and no touch for 1 min
   # (never while the Bluetooth probe page is displayed).
   # (A cooling oven stays displayed; sleep starts once it drops below 50°.)
@@ -1521,6 +1576,7 @@ interval:
           if (id(heating) || id(sleeping)) return;
           // No sleep on the Bluetooth probe page (pairing, temperature checks)
           if (screen_shown() == id(page_probe)->obj) return;
+          if (screen_shown() == id(page_settime)->obj) return;   // time being set
           float t = id(oven_temp).state;
           if (std::isnan(t) || t >= 50.0f) return;
           if (lv_display_get_inactive_time(nullptr) < 60000) return;
@@ -2449,7 +2505,8 @@ script:
           lv_obj_t *pages[] = {id(page_sleep)->obj, id(page_main)->obj, id(page_ota)->obj, id(page_alert)->obj,
                                id(page_autotune)->obj, id(page_setpoint)->obj, id(page_timer)->obj,
                                id(page_settings)->obj, id(page_sound)->obj, id(page_theme)->obj,
-                               id(page_powers)->obj, id(page_info)->obj, id(page_probe)->obj};
+                               id(page_powers)->obj, id(page_info)->obj, id(page_probe)->obj,
+                               id(page_settime)->obj};
           for (lv_obj_t *p : pages) i18n_relabel(p, from, to);
           if (changed) id(flash_commit).execute();
       - script.execute: update_lang_buttons
@@ -3066,29 +3123,35 @@ script:
             float b = id(backlight).current_values.get_brightness();
             id(bright_before) = b > 0.2f ? b : 1.0f;
           }
-      # Gradual dimming to 20 % over 30 s
-      - light.turn_on:
-          id: backlight
-          brightness: 20%
-          transition_length: 30s
+      # Sleep screen (fade done with the backlight, fast_slide.h), then the
+      # gradual dimming to 20 % over 30 s once the fade is over
       - lvgl.page.show:
           id: page_sleep
           animation: FADE_IN
           time: 200ms
+      - delay: 300ms
+      - light.turn_on:
+          id: backlight
+          brightness: 20%
+          transition_length: 30s
 
   # Wake-up (first touch): brightness restored, main screen
   - id: exit_sleep
     then:
       - lambda: |-
           id(sleeping) = false;
-      - light.turn_on:
-          id: backlight
-          brightness: !lambda return id(bright_before);
-          transition_length: 200ms
+          // the backlight fade comes back to the brightness before sleep
+          bl_fade::restore_to(id(bright_before));
       - lvgl.page.show:
           id: page_main
           animation: FADE_IN
           time: 200ms
+      # (without the backlight fade: brightness restored here)
+      - delay: 300ms
+      - light.turn_on:
+          id: backlight
+          brightness: !lambda return id(bright_before);
+          transition_length: 200ms
 
   # ---- Infos page ------------------------------------------------------------
   - id: update_info
@@ -3661,6 +3724,68 @@ script:
                 minutes: !lambda return minutes;
 
   # Back to the main screen (Setpoint and Timer pages)
+  # ---- Manual time (no NTP 20 s after boot) ---------------------------------
+  # Proposed time: last known time + time since boot (at least that much
+  # has passed), else 12:00. Fade in / out (backlight, fast_slide.h).
+  - id: settime_open
+    then:
+      - lambda: |-
+          if (screen_shown() == id(page_settime)->obj) return;
+          int h = 12, m = 0;
+          if (id(last_epoch) != 0) {
+            time_t t = (time_t) id(last_epoch) + (time_t) (millis() / 1000);
+            struct tm lt;
+            localtime_r(&t, &lt);
+            h = lt.tm_hour;
+            m = lt.tm_min;
+          }
+          id(settime_h) = h;
+          id(settime_m) = m;
+          id(settime_show).execute();
+          id(settime_prev) = screen_shown();
+          gesture_go(id(page_settime)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN);
+  - id: settime_show
+    then:
+      - lambda: |-
+          char b[4];
+          snprintf(b, sizeof(b), "%02d", id(settime_h));
+          lv_label_set_text(id(lbl_st_h), b);
+          snprintf(b, sizeof(b), "%02d", id(settime_m));
+          lv_label_set_text(id(lbl_st_m), b);
+  - id: settime_close
+    then:
+      - lambda: |-
+          lv_obj_t *p = id(settime_prev);
+          if (p == nullptr || p == id(page_settime)->obj) p = id(page_main)->obj;
+          gesture_go(p, LV_SCREEN_LOAD_ANIM_FADE_IN);
+  # VALIDER: system time set (date of the last known time, or of the
+  # firmware build if none), then back to the previous page
+  - id: settime_apply
+    then:
+      - lambda: |-
+          time_t base = id(last_epoch) != 0 ? (time_t) id(last_epoch) + (time_t) (millis() / 1000) : 0;
+          struct tm lt = {};
+          if (base != 0) {
+            localtime_r(&base, &lt);
+          } else {
+            // "Mmm dd yyyy" of the build
+            static const char *mon = "JanFebMarAprMayJunJulAugSepOctNovDec";
+            char mm[4] = {__DATE__[0], __DATE__[1], __DATE__[2], 0};
+            lt.tm_mon = (int) ((strstr(mon, mm) - mon) / 3);
+            lt.tm_mday = atoi(__DATE__ + 4);
+            lt.tm_year = atoi(__DATE__ + 7) - 1900;
+          }
+          lt.tm_hour = id(settime_h);
+          lt.tm_min = id(settime_m);
+          lt.tm_sec = 0;
+          lt.tm_isdst = -1;   // local time, summer time worked out
+          struct timeval tv = {mktime(&lt), 0};
+          settimeofday(&tv, nullptr);
+          id(last_epoch) = (uint32_t) tv.tv_sec;
+          ESP_LOGW("heure", "Heure réglée à la main : %02d:%02d", id(settime_h), id(settime_m));
+      - script.execute: update_clock
+      - script.execute: settime_close
+
   - id: close_subpage
     then:
       - lvgl.page.show:
@@ -4482,6 +4607,14 @@ font:
     size: 16
     bpp: 8   # 256 gray levels: maximum anti-aliasing
     glyphs: "0123456789:-"
+  # Bluetooth probe line under the gauge ("Pointe 63.2°  Ambiance 41.0°"):
+  # Roboto, whose digits all have the same width (values don't shift as they
+  # change), like the gauge and the timer; letters of both languages
+  - id: probe_14
+    file: "gfonts://Roboto@500"
+    size: 14
+    bpp: 4
+    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:-<>%°()éèàç"
   - id: txt_16
     file: "gfonts://Inter@500"
     size: 16
@@ -5100,12 +5233,12 @@ lvgl:
               - label:
                   id: lbl_main_tip
                   text: ""
-                  text_font: txt_14
+                  text_font: probe_14
                   text_color: 0xE8EAF0
               - label:
                   id: lbl_main_amb
                   text: ""
-                  text_font: txt_14
+                  text_font: probe_14
                   text_color: 0x9AA0AD
             on_click:
               - lambda: lv_obj_add_flag(id(ble_list), LV_OBJ_FLAG_HIDDEN);
@@ -6485,6 +6618,204 @@ lvgl:
     # =======================================================================
     # Settings page
     # =======================================================================
+    # =======================================================================
+    # Manual time: shown 20 s after boot if no NTP time came (no network),
+    # closes itself when NTP arrives. 24 h, hours and minutes each with a
+    # big up / down button (hold to repeat), proposed time = last known.
+    # =======================================================================
+    - id: page_settime
+      bg_color: 0x000000
+      bg_grad_dir: NONE
+      text_color: 0xE8EAF0
+      text_font: txt_14
+      scrollable: false
+      widgets:
+        - label:
+            align: TOP_MID
+            y: 12
+            text: !lambda "return std::string(tr(S_SETTIME_TITLE));"
+            text_font: txt_16
+            text_color: 0xE8EAF0
+            text_letter_space: 2
+        - label:
+            align: TOP_MID
+            y: 34
+            text: !lambda "return std::string(tr(S_SETTIME_NOTE));"
+            text_font: txt_12
+            text_color: 0x7D8391
+        # Hours +
+        - button:
+            x: 90
+            y: 58
+            width: 120
+            height: 54
+            radius: 16
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF077"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - lambda: |-
+                  id(settime_h) = (id(settime_h) + 1) % 24;
+              - script.execute: settime_show
+            on_long_press_repeat:
+              - lambda: |-
+                  id(settime_h) = (id(settime_h) + 1) % 24;
+              - script.execute: settime_show
+        # Minutes +
+        - button:
+            x: 270
+            y: 58
+            width: 120
+            height: 54
+            radius: 16
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF077"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - lambda: |-
+                  id(settime_m) = (id(settime_m) + 1) % 60;
+              - script.execute: settime_show
+            on_long_press_repeat:
+              - lambda: |-
+                  id(settime_m) = (id(settime_m) + 1) % 60;
+              - script.execute: settime_show
+        # Time: hours, colon, minutes (Roboto digits, constant width)
+        - label:
+            id: lbl_st_h
+            x: 90
+            y: 116
+            width: 120
+            text: "12"
+            text_font: timer_56
+            text_color: 0xFFFFFF
+            text_align: CENTER
+        - label:
+            align: TOP_MID
+            y: 114
+            text: ":"
+            text_font: timer_56
+            text_color: 0x7D8391
+        - label:
+            id: lbl_st_m
+            x: 270
+            y: 116
+            width: 120
+            text: "00"
+            text_font: timer_56
+            text_color: 0xFFFFFF
+            text_align: CENTER
+        # Hours -
+        - button:
+            x: 90
+            y: 186
+            width: 120
+            height: 54
+            radius: 16
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF078"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - lambda: |-
+                  id(settime_h) = (id(settime_h) + 23) % 24;
+              - script.execute: settime_show
+            on_long_press_repeat:
+              - lambda: |-
+                  id(settime_h) = (id(settime_h) + 23) % 24;
+              - script.execute: settime_show
+        # Minutes -
+        - button:
+            x: 270
+            y: 186
+            width: 120
+            height: 54
+            radius: 16
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF078"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - lambda: |-
+                  id(settime_m) = (id(settime_m) + 59) % 60;
+              - script.execute: settime_show
+            on_long_press_repeat:
+              - lambda: |-
+                  id(settime_m) = (id(settime_m) + 59) % 60;
+              - script.execute: settime_show
+        # Later (keeps the clock unset) / Set
+        - button:
+            x: 16
+            y: 254
+            width: 212
+            height: 54
+            radius: 27
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x3A3F4A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  align: CENTER
+                  text: !lambda "return std::string(tr(S_SETTIME_LATER));"
+                  text_font: txt_b16
+                  text_color: 0xC9CDD6
+                  text_letter_space: 2
+            on_click:
+              - script.execute: settime_close
+        - button:
+            id: btn_st_ok
+            x: 252
+            y: 254
+            width: 212
+            height: 54
+            radius: 27
+            bg_color: 0xFF6A1A
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0xC9521A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: !lambda "return std::string(tr(S_SETTIME_OK));"
+                  text_font: txt_b16
+                  text_color: 0xFFFFFF
+                  text_letter_space: 2
+            on_click:
+              - script.execute: settime_apply
+
     - id: page_settings
       # Swipe: right = previous tab, left = next (slide),
       # up = back to the main screen (the shutter slides up)
