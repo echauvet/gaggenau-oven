@@ -3,635 +3,3 @@ INFO Reading configuration four.yaml...
 INFO External components are overriding built-in components:
   source: C:\Users\Eric\esphome\esphome_ext
   components: font
-WARNING The 'image:' configuration format is deprecated and will be removed in ESPHome 2027.1.0. Images are now platforms of the 'image' component. Replace your 'image:' block with:
-
-image:
-  - platform: file
-    file: icons/fan.png
-    id: ic_fan
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/grill.png
-    id: ic_grill
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/bottom.png
-    id: ic_bottom
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_s.png
-    id: ic_fan_s
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/grill_s.png
-    id: ic_grill_s
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/bottom_s.png
-    id: ic_bottom_s
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/autotune_s.png
-    id: ic_autotune_s
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r0.png
-    id: ic_fan_r0
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r1.png
-    id: ic_fan_r1
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r2.png
-    id: ic_fan_r2
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r3.png
-    id: ic_fan_r3
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r4.png
-    id: ic_fan_r4
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r5.png
-    id: ic_fan_r5
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r6.png
-    id: ic_fan_r6
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r7.png
-    id: ic_fan_r7
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/grill_v0.png
-    id: ic_grill_v0
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/grill_v1.png
-    id: ic_grill_v1
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/grill_v2.png
-    id: ic_grill_v2
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/bottom_v0.png
-    id: ic_bottom_v0
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/bottom_v1.png
-    id: ic_bottom_v1
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/bottom_v2.png
-    id: ic_bottom_v2
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_soft_5.png
-    id: ic_flake_s5
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_soft_8.png
-    id: ic_flake_s8
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r0.png
-    id: ic_flake_c12_r0
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r1.png
-    id: ic_flake_c12_r1
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r2.png
-    id: ic_flake_c12_r2
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r3.png
-    id: ic_flake_c12_r3
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r4.png
-    id: ic_flake_c12_r4
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r5.png
-    id: ic_flake_c12_r5
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r6.png
-    id: ic_flake_c12_r6
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r7.png
-    id: ic_flake_c12_r7
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r8.png
-    id: ic_flake_c12_r8
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r9.png
-    id: ic_flake_c12_r9
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r10.png
-    id: ic_flake_c12_r10
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r11.png
-    id: ic_flake_c12_r11
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r0.png
-    id: ic_flake_c17_r0
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r1.png
-    id: ic_flake_c17_r1
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r2.png
-    id: ic_flake_c17_r2
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r3.png
-    id: ic_flake_c17_r3
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r4.png
-    id: ic_flake_c17_r4
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r5.png
-    id: ic_flake_c17_r5
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r6.png
-    id: ic_flake_c17_r6
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r7.png
-    id: ic_flake_c17_r7
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r8.png
-    id: ic_flake_c17_r8
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r9.png
-    id: ic_flake_c17_r9
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r10.png
-    id: ic_flake_c17_r10
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r11.png
-    id: ic_flake_c17_r11
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/spectrum.png
-    id: ic_spectrum
-    type: RGB565
-    transparency: alpha_channel
-  - platform: file
-    file: icons/logo_stencil.png
-    id: ic_logo_stencil
-    type: GRAYSCALE
-    transparency: alpha_channel
-
-INFO Generating C++ source...
-INFO Setting CONFIG_LWIP_MAX_SOCKETS to 14 (TCP=6 [api=3, captive_portal=3], UDP=5 [captive_portal=1, mdns=2, web_server_idf=2], TCP_LISTEN=3 [api=1, ota=1, web_server_base=1])
-INFO LVGL will use hardware rotation via display driver
-INFO Compiling app... Build path: C:\esphb\RjadVoik\build\four-g
-INFO Checking ESP-IDF 5.5.6 framework ...
-INFO Checking ESP-IDF 5.5.6 framework installation ...
-INFO Checking ESP-IDF 5.5.6 Python environment ...
-INFO Serving IDF components from the local mirror at C:\esphb\idf\component_mirror
-INFO Build configuration is up to date
-[0/2] Re-checking globbed directories...[1/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_buffer.cpp.obj[2/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/audio/audio.cpp.obj[3/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_overflow_buffer.cpp.obj[4/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/audio/audio_decoder.cpp.obj[5/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/proto.cpp.obj[6/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_frame_helper.cpp.obj[7/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_frame_helper_plaintext.cpp.obj[8/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/subscribe_state.cpp.obj[9/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_pb2.cpp.obj[10/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_pb2_service.cpp.obj[11/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ble_device_base/scan_response_merger.cpp.obj[12/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_server.cpp.obj[13/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/user_services.cpp.obj[14/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/list_entities.cpp.obj[15/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/audio/audio_resampler.cpp.obj[16/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/audio/audio_transfer_buffer.cpp.obj[17/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_connection.cpp.obj[18/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/audio/audio_reader.cpp.obj[19/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/atexit_stubs.cpp.obj[20/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/binary_sensor/binary_sensor.cpp.obj[21/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/crash_handler.cpp.obj[22/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ble_client/automation.cpp.obj[23/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/climate/climate_mode.cpp.obj[24/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ble_client/ble_client.cpp.obj[25/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ble_client/sensor/ble_rssi_sensor.cpp.obj[26/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/vasprintf_stubs.cpp.obj[27/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/gpio.cpp.obj[28/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/button/button.cpp.obj[29/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ble_client/sensor/ble_sensor.cpp.obj[30/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ble_device_base/ble_device.cpp.obj[31/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/display/display_buffer.cpp.obj[32/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/hal.cpp.obj[33/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/helpers.cpp.obj[34/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/climate/climate.cpp.obj[35/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/core.cpp.obj[36/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/captive_portal/captive_portal.cpp.obj[37/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/display/display.cpp.obj[38/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/preferences.cpp.obj[39/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble/bluedroid_gattc_order.cpp.obj[40/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble_tracker/bluedroid_stubs.cpp.obj[41/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble/bluedroid_hex_wraps.cpp.obj[42/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble/ble.cpp.obj[43/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble_client/ble_characteristic.cpp.obj[44/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble_client/ble_service.cpp.obj[45/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble_client/ble_client_base.cpp.obj[46/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/gpio/output/gpio_binary_output.cpp.obj[47/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/i2c/i2c.cpp.obj[48/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/font/font.cpp.obj[49/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble_tracker/esp32_ble_tracker.cpp.obj[50/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ft63x6/ft63x6.cpp.obj[51/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esphome/ota/ota_esphome_inflate_session.cpp.obj[52/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esphome/ota/ota_esphome_udp.cpp.obj[53/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esphome/ota/ota_esphome.cpp.obj[54/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/i2s_audio/speaker/i2s_audio_speaker_standard.cpp.obj[55/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/i2c/i2c_bus_esp_idf.cpp.obj[56/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/i2s_audio/speaker/i2s_audio_speaker.cpp.obj[57/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/integration/integration_sensor.cpp.obj[58/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ledc/ledc_output.cpp.obj[59/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/image/image.cpp.obj[60/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/key_provider/key_provider.cpp.obj[61/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/esp_color_view.cpp.obj[62/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/esp_color_correction.cpp.obj[63/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/esp_hsv_color.cpp.obj[64/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/json/json_util.cpp.obj[65/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/esp_range_view.cpp.obj[66/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/light_color_values.cpp.obj[67/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/automation.cpp.obj[68/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/addressable_light.cpp.obj[69/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/light_call.cpp.obj[70/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/light_effect.cpp.obj[71/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/logger/task_log_buffer_esp32.cpp.obj[72/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/md5/md5.cpp.obj[73/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/light_output.cpp.obj[74/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/logger/logger_esp32.cpp.obj[75/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/network/network_component.cpp.obj[76/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/light_state.cpp.obj[77/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/logger/logger.cpp.obj[78/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/max31865/max31865.cpp.obj[79/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/mdns/mdns_esp32.cpp.obj[80/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/lvgl/lvgl_esphome.cpp.obj[81/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/mdns/mdns_component.cpp.obj[82/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/mipi_spi/mipi_spi.cpp.obj[83/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/number/automation.cpp.obj[84/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/network/util.cpp.obj[85/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ota/ota_backend.cpp.obj[86/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ota/ota_backend_esp_idf.cpp.obj[87/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/output/float_output.cpp.obj[88/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/pid/pid_autotuner.cpp.obj[89/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/number/number_call.cpp.obj[90/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/number/number.cpp.obj[91/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/pid/pid_controller.cpp.obj[92/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/psram/psram.cpp.obj[93/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/rtttl/rtttl.cpp.obj[94/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/pid/pid_climate.cpp.obj[95/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/restart/restart.cpp.obj[96/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/safe_mode/safe_mode.cpp.obj[97/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/script/script.cpp.obj[98/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/select/select.cpp.obj[99/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/sha256/sha256.cpp.obj[100/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/select/select_call.cpp.obj[101/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/sensor/sensor.cpp.obj[102/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/sensor/filter.cpp.obj[103/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/sntp/sntp_component.cpp.obj[104/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/socket/bsd_sockets_impl.cpp.obj[105/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/socket/socket.cpp.obj[106/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/time/posix_tz.cpp.obj[107/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/spi/spi.cpp.obj[108/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/switch/switch.cpp.obj[109/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/spi/spi_esp_idf.cpp.obj[110/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/template/binary_sensor/template_binary_sensor.cpp.obj[111/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/template/number/template_number.cpp.obj[112/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/template/select/template_select.cpp.obj[113/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/template/sensor/template_sensor.cpp.obj[114/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/template/switch/template_switch.cpp.obj[115/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/template/text_sensor/template_text_sensor.cpp.obj[116/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/text_sensor/text_sensor.cpp.obj[117/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/time/automation.cpp.obj[118/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/web_server_base/dns_server_esp32_idf.cpp.obj[119/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/time/real_time_clock.cpp.obj[120/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/uptime/sensor/uptime_seconds_sensor.cpp.obj[121/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/touchscreen/touchscreen.cpp.obj[122/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/watchdog/watchdog.cpp.obj[123/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/web_server_idf/multipart.cpp.obj[124/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/web_server_base/origin.cpp.obj[125/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/web_server/ota/ota_web_server.cpp.obj[126/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/web_server_base/web_server_base.cpp.obj[127/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/web_server_idf/web_server_idf.cpp.obj[128/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/build_info_data.cpp.obj[129/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/wifi/wifi_component_esp_idf.cpp.obj[130/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/color.cpp.obj[131/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/wifi/wifi_component.cpp.obj[132/153] Performing build step for 'bootloader'[1/1] C:\WINDOWS\system32\cmd.exe /C "cd /D C:\esphb\RjadVoik\build\four-g\build\bootloader\esp-idf\esptool_py && C:\esphb\idf\penvs\5.5.6\Scripts\python.EXE C:/esphb/idf/frameworks/5.5.6/components/partition_table/check_sizes.py --offset 0x8000 bootloader 0x0 C:/esphb/RjadVoik/build/four-g/build/bootloader/bootloader.bin"
-Bootloader binary size 0x55b0 bytes. 0x2a50 bytes (33%) free.[133/153] No install step for 'bootloader'[134/153] Completed 'bootloader'[135/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/wifi_signal/wifi_signal_sensor.cpp.obj[136/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/wifi_info/wifi_info_text_sensor.cpp.obj[137/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/gpio.cpp.obj[138/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/application.cpp.obj[139/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/component.cpp.obj[140/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/entity_base.cpp.obj[141/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/time.cpp.obj[142/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/log.cpp.obj[143/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/helpers.cpp.obj[144/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/wake/wake_freertos.cpp.obj[145/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/component_iterator.cpp.obj[146/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/scheduler.cpp.obj[147/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/main.cpp.obj
-In file included from C:/esphb/RjadVoik/build/four-g/src/main.cpp:2738:
-C:/esphb/RjadVoik/build/four-g/src/diag_pill.h: In function 'void diag_pill::hide_()':
-C:/esphb/RjadVoik/build/four-g/src/diag_pill.h:38:43: warning: 'bool lv_obj_has_flag(const lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_is_<flag>() functions instead, e.g. lv_obj_is_hidden(obj). [-Wdeprecated-declarations]
-   38 |   if (pill_ != nullptr && !lv_obj_has_flag(pill_, LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(pill_, LV_OBJ_FLAG_HIDDEN);
-      |                            ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
-In file included from C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/lvgl.h:21,
-                 from C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/lvgl.h:1,
-                 from C:/esphb/RjadVoik/build/four-g/src/esphome/components/lvgl/lvgl_proxy.h:13,
-                 from C:/esphb/RjadVoik/build/four-g/src/esphome/core/color.h:8,
-                 from C:/esphb/RjadVoik/build/four-g/src/esphome/components/light/esp_color_correction.h:3,
-                 from C:/esphb/RjadVoik/build/four-g/src/esphome/components/light/light_state.h:9,
-                 from C:/esphb/RjadVoik/build/four-g/src/esphome/core/entity_includes.h:18,
-                 from C:/esphb/RjadVoik/build/four-g/src/esphome/core/application.h:39,
-                 from C:/esphb/RjadVoik/build/four-g/src/esphome\components\api\api_frame_helper.h:14,
-                 from C:/esphb/RjadVoik/build/four-g/src/esphome\components\api\api_connection.h:6,
-                 from C:/esphb/RjadVoik/build/four-g/src/esphome.h:4,
-                 from C:/esphb/RjadVoik/build/four-g/src/main.cpp:3:
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:545:6: note: declared here
-  545 | bool lv_obj_has_flag(const lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/diag_pill.h:38:87: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-   38 |   if (pill_ != nullptr && !lv_obj_has_flag(pill_, LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(pill_, LV_OBJ_FLAG_HIDDEN);
-      |                                                                        ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/diag_pill.h: In function 'void diag_pill::build_()':
-C:/esphb/RjadVoik/build/four-g/src/diag_pill.h:89:18: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-   89 |   lv_obj_add_flag(pill_, LV_OBJ_FLAG_CLICKABLE);
-      |   ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/diag_pill.h:90:21: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-   90 |   lv_obj_remove_flag(pill_, LV_OBJ_FLAG_SCROLLABLE);
-      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/diag_pill.h:91:21: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-   91 |   lv_obj_remove_flag(pill_, LV_OBJ_FLAG_GESTURE_BUBBLE);   // a drag is not a page swipe
-      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/diag_pill.h:97:21: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-   97 |   lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
-      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/diag_pill.h:99:18: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-   99 |   lv_obj_add_flag(pill_, LV_OBJ_FLAG_HIDDEN);
-      |   ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/diag_pill.h: In function 'void diag_pill::show_()':
-C:/esphb/RjadVoik/build/four-g/src/diag_pill.h:117:22: warning: 'bool lv_obj_has_flag(const lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_is_<flag>() functions instead, e.g. lv_obj_is_hidden(obj). [-Wdeprecated-declarations]
-  117 |   if (lv_obj_has_flag(pill_, LV_OBJ_FLAG_HIDDEN)) lv_obj_remove_flag(pill_, LV_OBJ_FLAG_HIDDEN);
-      |       ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:545:6: note: declared here
-  545 | bool lv_obj_has_flag(const lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/diag_pill.h:117:69: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-  117 |   if (lv_obj_has_flag(pill_, LV_OBJ_FLAG_HIDDEN)) lv_obj_remove_flag(pill_, LV_OBJ_FLAG_HIDDEN);
-      |                                                   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-In file included from C:/esphb/RjadVoik/build/four-g/src/main.cpp:2740:
-C:/esphb/RjadVoik/build/four-g/src/ble_scan.h: In function 'void ble_probe::row_clicked(lv_event_t*)':
-C:/esphb/RjadVoik/build/four-g/src/ble_scan.h:476:41: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-  476 |   if (panel_ != nullptr) lv_obj_add_flag(panel_, LV_OBJ_FLAG_HIDDEN);   // back to the probe page
-      |                          ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/ble_scan.h: In function 'ble_probe::Row& ble_probe::row_add()':
-C:/esphb/RjadVoik/build/four-g/src/ble_scan.h:508:18: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-  508 |   lv_obj_add_flag(r.btn, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
-      |   ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/ble_scan.h: In function 'void ble_probe::rows_update(uint32_t)':
-C:/esphb/RjadVoik/build/four-g/src/ble_scan.h:546:25: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-  546 |       lv_obj_remove_flag(r.btn, LV_OBJ_FLAG_HIDDEN);
-      |       ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/ble_scan.h:549:22: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-  549 |       lv_obj_add_flag(r.btn, LV_OBJ_FLAG_HIDDEN);
-      |       ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-In file included from C:/esphb/RjadVoik/build/four-g/src/main.cpp:2750:
-C:/esphb/RjadVoik/build/four-g/src/ota_view.h: In function 'void ota_view::confirm()':
-C:/esphb/RjadVoik/build/four-g/src/ota_view.h:188:51: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-  188 |   if (new_known_ && new_.instr) lv_obj_remove_flag(c_instr_, LV_OBJ_FLAG_HIDDEN);
-      |                                 ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/ota_view.h:189:48: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-  189 |   else                          lv_obj_add_flag(c_instr_, LV_OBJ_FLAG_HIDDEN);
-      |                                 ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/ota_view.h:190:21: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-  190 |   lv_obj_remove_flag(c_panel_, LV_OBJ_FLAG_HIDDEN);
-      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/ota_view.h:210:18: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-  210 |   lv_obj_add_flag(c_panel_, LV_OBJ_FLAG_HIDDEN);
-      |   ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-In file included from C:/esphb/RjadVoik/build/four-g/src/main.cpp:2751:
-C:/esphb/RjadVoik/build/four-g/src/perf_overlay.h: In function 'void perf_overlay::build(const lv_font_t*)':
-C:/esphb/RjadVoik/build/four-g/src/perf_overlay.h:24:21: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-   24 |   lv_obj_remove_flag(top, LV_OBJ_FLAG_CLICKABLE);   // already LVGL's default
-      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/perf_overlay.h:26:21: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-   26 |   lv_obj_remove_flag(label_, LV_OBJ_FLAG_CLICKABLE);
-      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/perf_overlay.h:27:21: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-   27 |   lv_obj_remove_flag(label_, LV_OBJ_FLAG_CLICK_FOCUSABLE);
-      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/perf_overlay.h:28:21: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-   28 |   lv_obj_remove_flag(label_, LV_OBJ_FLAG_SCROLLABLE);
-      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/perf_overlay.h:29:21: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-   29 |   lv_obj_remove_flag(label_, LV_OBJ_FLAG_GESTURE_BUBBLE);
-      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/perf_overlay.h:30:18: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-   30 |   lv_obj_add_flag(label_, LV_OBJ_FLAG_IGNORE_LAYOUT);
-      |   ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/perf_overlay.h:40:18: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-   40 |   lv_obj_add_flag(label_, LV_OBJ_FLAG_HIDDEN);
-      |   ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/perf_overlay.h: In function 'void perf_overlay::update(bool)':
-C:/esphb/RjadVoik/build/four-g/src/perf_overlay.h:47:25: warning: 'bool lv_obj_has_flag(const lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_is_<flag>() functions instead, e.g. lv_obj_is_hidden(obj). [-Wdeprecated-declarations]
-   47 |     if (!lv_obj_has_flag(label_, LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(label_, LV_OBJ_FLAG_HIDDEN);
-      |          ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:545:6: note: declared here
-  545 | bool lv_obj_has_flag(const lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/perf_overlay.h:47:70: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-   47 |     if (!lv_obj_has_flag(label_, LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(label_, LV_OBJ_FLAG_HIDDEN);
-      |                                                       ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/perf_overlay.h:55:22: warning: 'bool lv_obj_has_flag(const lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_is_<flag>() functions instead, e.g. lv_obj_is_hidden(obj). [-Wdeprecated-declarations]
-   55 |   if (lv_obj_has_flag(label_, LV_OBJ_FLAG_HIDDEN)) lv_obj_remove_flag(label_, LV_OBJ_FLAG_HIDDEN);
-      |       ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:545:6: note: declared here
-  545 | bool lv_obj_has_flag(const lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/perf_overlay.h:55:70: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-   55 |   if (lv_obj_has_flag(label_, LV_OBJ_FLAG_HIDDEN)) lv_obj_remove_flag(label_, LV_OBJ_FLAG_HIDDEN);
-      |                                                    ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-In file included from C:/esphb/RjadVoik/build/four-g/src/main.cpp:2752:
-C:/esphb/RjadVoik/build/four-g/src/splash.h: In function 'void splash::no_input_(lv_obj_t*)':
-C:/esphb/RjadVoik/build/four-g/src/splash.h:58:21: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-   58 |   lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
-      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/splash.h:59:21: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-   59 |   lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/splash.h: In function 'void splash::build(const lv_image_dsc_t*, const lv_font_t*, uint8_t)':
-C:/esphb/RjadVoik/build/four-g/src/splash.h:90:18: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-   90 |   lv_obj_add_flag(root_, LV_OBJ_FLAG_CLICKABLE);   // swallows touches meanwhile
-      |   ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/splash.h:91:21: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-   91 |   lv_obj_remove_flag(root_, LV_OBJ_FLAG_GESTURE_BUBBLE);
-      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/splash.h: In function 'void splash::black_cb_(lv_anim_t*)':
-C:/esphb/RjadVoik/build/four-g/src/splash.h:194:79: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-  194 |   for (lv_obj_t *o : {box_, line_, tag_, ver_, model_, fade_}) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
-      |                                                                ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-four.yaml: In lambda function:
-four.yaml:4891:20: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-four.yaml: In lambda function:
-four.yaml:5101:20: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-four.yaml: In lambda function:
-four.yaml:1448:52: warning: 'bool lv_obj_has_flag(const lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_is_<flag>() functions instead, e.g. lv_obj_is_hidden(obj). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:545:6: note: declared here
-  545 | bool lv_obj_has_flag(const lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-four.yaml: In lambda function:
-four.yaml:3381:23: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-four.yaml: In lambda function:
-four.yaml:186:22: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-four.yaml:187:22: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-instrumentation.yaml: In lambda function:
-instrumentation.yaml:123:30: warning: 'bool lv_obj_has_flag(const lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_is_<flag>() functions instead, e.g. lv_obj_is_hidden(obj). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:545:6: note: declared here
-  545 | bool lv_obj_has_flag(const lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-instrumentation.yaml:123:77: warning: 'bool lv_obj_has_flag(const lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_is_<flag>() functions instead, e.g. lv_obj_is_hidden(obj). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:545:6: note: declared here
-  545 | bool lv_obj_has_flag(const lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-four.yaml: In lambda function:
-four.yaml:3236:49: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-four.yaml:3237:51: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-four.yaml: In lambda function:
-four.yaml:3326:38: warning: 'bool lv_obj_has_flag(const lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_is_<flag>() functions instead, e.g. lv_obj_is_hidden(obj). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:545:6: note: declared here
-  545 | bool lv_obj_has_flag(const lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-four.yaml:3327:46: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-four.yaml:3328:44: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-four.yaml:3332:40: warning: 'bool lv_obj_has_flag(const lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_is_<flag>() functions instead, e.g. lv_obj_is_hidden(obj). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:545:6: note: declared here
-  545 | bool lv_obj_has_flag(const lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-four.yaml:3333:50: warning: 'void lv_obj_remove_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, false). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:248:6: note: declared here
-  248 | void lv_obj_remove_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~~~~
-four.yaml:3334:48: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-four.yaml: In lambda function:
-four.yaml:8157:22: warning: 'void lv_obj_add_flag(lv_obj_t*, lv_obj_flag_t)' is deprecated: Use the dedicated lv_obj_set_<flag>() setters instead, e.g. lv_obj_set_hidden(obj, true). [-Wdeprecated-declarations]
-C:/esphb/RjadVoik/build/four-g/managed_components/lvgl__lvgl/include/lvgl/core/lv_obj.h:239:6: note: declared here
-  239 | void lv_obj_add_flag(lv_obj_t * obj, lv_obj_flag_t f);
-      |      ^~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/ota_view.h: In function 'void ota_view::parse(const char*, size_t, FwInfo&)':
-C:/esphb/RjadVoik/build/four-g/src/ota_view.h:108:34: warning: '%s' directive output may be truncated writing up to 63 bytes into a region of size 16 [-Wformat-truncation=]
-  108 |   snprintf(f.ver, sizeof(f.ver), "%s", tmp[0] ? tmp : "?");
-      |                                  ^~~~           ~~~
-C:/esphb/RjadVoik/build/four-g/src/ota_view.h:108:11: note: 'snprintf' output between 1 and 64 bytes into a destination of size 16
-  108 |   snprintf(f.ver, sizeof(f.ver), "%s", tmp[0] ? tmp : "?");
-      |   ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-C:/esphb/RjadVoik/build/four-g/src/ota_view.h:108:34: warning: '%s' directive output may be truncated writing up to 63 bytes into a region of size 16 [-Wformat-truncation=]
-  108 |   snprintf(f.ver, sizeof(f.ver), "%s", tmp[0] ? tmp : "?");
-      |                                  ^~~~           ~~~
-C:/esphb/RjadVoik/build/four-g/src/ota_view.h:108:11: note: 'snprintf' output between 1 and 64 bytes into a destination of size 16
-  108 |   snprintf(f.ver, sizeof(f.ver), "%s", tmp[0] ? tmp : "?");
-      |   ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-In file included from C:/esphb/RjadVoik/build/four-g/src/main.cpp:2743:
-In lambda function,
-    inlined from 'void task_stats::text(char*, size_t, char*, size_t, char*, size_t, int)' at C:/esphb/RjadVoik/build/four-g/src/sysinfo.h:217:8,
-    inlined from 'setup()::<lambda()>' at four.yaml:3113:25:
-C:/esphb/RjadVoik/build/four-g/src/sysinfo.h:213:35: warning: '%s' directive output may be truncated writing up to 1535 bytes into a region of size 639 [-Wformat-truncation=]
-  213 |       snprintf(names + a, nn - a, "\n%s", nm);
-      |                                   ^~~~~~
-C:/esphb/RjadVoik/build/four-g/src/sysinfo.h:213:15: note: 'snprintf' output between 2 and 1537 bytes into a destination of size 640
-  213 |       snprintf(names + a, nn - a, "\n%s", nm);
-      |       ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-[148/153] Linking C static library esp-idf\src\libsrc.a[149/153] Linking CXX executable four-g.elf[149/153] C:\WINDOWS\system32\cmd.exe /C "cd /D C:\esphb\RjadVoik\build\four-g\build && C:\esphb\idf\tools\cmake\3.30.2\bin\cmake.exe -D IDF_SIZE_TOOL=C:/esphb/idf/penvs/5.5.6/Scripts/python.EXE;-m;esp_idf_size -D MAP_FILE=C:/esphb/RjadVoik/build/four-g/build/four-g.map -D OUTPUT_JSON= -P C:/esphb/idf/frameworks/5.5.6/tools/cmake/run_size_tool.cmake"
-+--------------------------------------------------------------------------------+
-| Memory Type/Section | Used [bytes] | Used [%] | Remain [bytes] | Total [bytes] |
-|---------------------+--------------+----------+----------------+---------------|
-| Flash Code          |      1660792 |          |                |               |
-|    .text            |      1660792 |          |                |               |
-| Flash Data          |       630988 |          |                |               |
-|    .rodata          |       581044 |          |                |               |
-|    .bss             |        49688 |          |                |               |
-|    .appdesc         |          256 |          |                |               |
-| DIRAM               |       147064 |    43.03 |         194696 |        341760 |
-|    .text            |        75151 |    21.99 |                |               |
-|    .bss             |        51472 |    15.06 |                |               |
-|    .data            |        19253 |     5.63 |                |               |
-|    .vectors         |         1028 |      0.3 |                |               |
-|    .noinit          |          160 |     0.05 |                |               |
-| RTC SLOW            |           40 |     0.49 |           8152 |          8192 |
-|    .force_slow      |           32 |     0.39 |                |               |
-|    .rtc_noinit      |            8 |      0.1 |                |               |
-| RTC FAST            |           24 |     0.29 |           8168 |          8192 |
-|    .rtc_reserved    |           24 |     0.29 |                |               |
-+--------------------------------------------------------------------------------+
-Total image size: 2337556 bytes (.bin may be padded larger)
-[150/153] Generating binary image from built executable
-esptool.py v4.14.0Creating esp32s3 image...Merged 2 ELF sectionsSuccessfully created esp32s3 image.Generated C:/esphb/RjadVoik/build/four-g/build/four-g.bin
-[152/153] C:\WINDOWS\system32\cmd.exe /C "cd /D C:\esphb\RjadVoik\build\four-g\build\esp-idf\esptool_py && C:\esphb\idf\penvs\5.5.6\Scripts\python.EXE C:/esphb/idf/frameworks/5.5.6/components/partition_table/check_sizes.py --offset 0x8000 partition --type app C:/esphb/RjadVoik/build/four-g/build/partition_table/partition-table.bin C:/esphb/RjadVoik/build/four-g/build/four-g.bin"
-four-g.bin binary size 0x23ab90 bytes. Smallest app partition is 0x7c0000 bytes. 0x585470 bytes (71%) free.RAM:   [====      ]  43.0% (used 147064 bytes from 341760 bytes)
-Flash: [===       ]  28.8% (used 2337556 bytes from 8126464 bytes)
-INFO Creating factory.bin...
-INFO Created: C:\esphb\RjadVoik\build\four-g\build\firmware.factory.bin
-INFO Created: C:\esphb\RjadVoik\build\four-g\build\firmware.ota.bin
-INFO Created: C:\esphb\RjadVoik\build\four-g\build\firmware.elf
-INFO Build Info: config_hash=0xe2046a88 build_time_str=2026-12-02 13:48:34 +0100
-INFO Successfully compiled program.
-INFO Connecting to 192.168.68.74 port 3232...
-INFO Connected to 192.168.68.74
-INFO Uploading C:\esphb\RjadVoik\build\four-g\build\four-g.bin (2337680 bytes)
-INFO Connection established; device supports OTA version 2
-INFO Compressed to 1438935 bytes (deflate)
-INFO Handshake complete
-INFO Preparing for upload took 0.19 seconds
-INFO Upload took 31.33 seconds, waiting for result...
-INFO Update took 31.89 seconds (prepare 0.19, upload 31.33, commit 0.37)
-INFO OTA successful
-INFO Successfully uploaded program.

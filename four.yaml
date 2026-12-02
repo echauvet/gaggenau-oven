@@ -78,6 +78,10 @@ substitutions:
   # LVGL render buffer in internal RAM, share of the screen: 12.5% (38 kB)
   # frees SRAM; 25% (77 kB) draws in half as many strips.
   lvgl_buffer: "12.5%"
+  # Page slides with snapshots (fast_slide.h): each page rendered once into an
+  # image at the start of a slide, then only the images move (fluid, no
+  # screen "filling up"). 0: LVGL's own slide, redrawing all widgets.
+  fast_slide: "1"
   # Log level compiled in: WARN for normal use (less CPU / USB load);
   # DEBUG / VERBOSE to investigate (more flash, slower).
   log_level: WARN
@@ -111,12 +115,13 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.1.46"
+    version: "1.1.47"
   friendly_name: Gaggenau Oven
   includes:
     - i18n.h   # on-screen text, first: used by the other headers
     - instrumentation.h   # FW_INSTRUMENTED (0 without the instrumentation package)
     - diag_pill.h   # "test running" pill (instrumentation, validate.py)
+    - fast_slide.h   # page slides with snapshots, screen_shown()
     - anim_step.h   # opa_step(): smooth blinking capped at 25 updates/s
     - ble_scan.h
     - chime.h
@@ -138,6 +143,11 @@ esphome:
     # BUILD SETTINGS (substitutions at the top) passed to the C++ code
     - -DBOOT_SPLASH_ENABLED=${boot_splash}
     - -DLVGL_FRAME_MS=${lvgl_frame_ms}
+    - -DFAST_SLIDE_ENABLED=${fast_slide}
+    # Snapshots (LVGL option off by default) and every lv_screen_load_anim()
+    # call of the ESPHome code redirected to fast_slide.h
+    - -DLV_USE_SNAPSHOT=1
+    - -Wl,--wrap=lv_screen_load_anim
     # LVGL drawing caches: blurred shadows (slider knobs, start button)
     # and circles (arcs, round buttons) computed once instead of every frame.
     - -DLV_DRAW_SW_SHADOW_CACHE_SIZE=64
@@ -1275,7 +1285,7 @@ interval:
   - interval: 1s
     then:
       - lambda: |-
-          bool on_sleep_screen = lv_screen_active() == id(page_sleep)->obj;
+          bool on_sleep_screen = screen_shown() == id(page_sleep)->obj;
           snow::enable(1, id(snow_on) && on_sleep_screen);
           if (!on_sleep_screen) return;
           auto now = id(sntp_time).now();
@@ -1285,7 +1295,7 @@ interval:
   - interval: 20s
     then:
       - lambda: |-
-          if (lv_screen_active() != id(page_sleep)->obj) return;
+          if (screen_shown() != id(page_sleep)->obj) return;
           lv_obj_t *g = id(sleep_group);
           int dx = (int) (esp_random() % 21) - 10;    // ±10 px (460 px group)
           int dy = (int) (esp_random() % 51) - 25;    // ±25 px (264 px group)
@@ -1400,7 +1410,7 @@ interval:
     then:
       - if:
           condition:
-            lambda: return lv_screen_active() == id(page_alert)->obj;
+            lambda: return screen_shown() == id(page_alert)->obj;
           then:
             - script.execute: update_alert
             - if:
@@ -1414,7 +1424,7 @@ interval:
     then:
       - if:
           condition:
-            lambda: return lv_screen_active() == id(page_autotune)->obj;
+            lambda: return screen_shown() == id(page_autotune)->obj;
           then:
             - script.execute: update_autotune
             - if:
@@ -1437,14 +1447,14 @@ interval:
       - script.execute: update_probe_icon
       - if:
           condition:
-            lambda: return lv_screen_active() == id(page_probe)->obj;
+            lambda: return screen_shown() == id(page_probe)->obj;
           then:
             - script.execute: update_probe
       # SCANNER scan stopped: device chosen or list closed (panel hidden), or page left
       - if:
           condition:
             lambda: |-
-              return ble_scan::running && (lv_screen_active() != id(page_probe)->obj
+              return ble_scan::running && (screen_shown() != id(page_probe)->obj
                                            || lv_obj_has_flag(id(ble_list), LV_OBJ_FLAG_HIDDEN));
           then:
             - script.execute: ble_scan_finish
@@ -1488,7 +1498,7 @@ interval:
     then:
       - if:
           condition:
-            lambda: return lv_screen_active() == id(page_info)->obj;
+            lambda: return screen_shown() == id(page_info)->obj;
           then:
             - script.execute: update_info
   # Timer countdown and cooking time (once preheat is done)
@@ -1510,7 +1520,7 @@ interval:
       - lambda: |-
           if (id(heating) || id(sleeping)) return;
           // No sleep on the Bluetooth probe page (pairing, temperature checks)
-          if (lv_screen_active() == id(page_probe)->obj) return;
+          if (screen_shown() == id(page_probe)->obj) return;
           float t = id(oven_temp).state;
           if (std::isnan(t) || t >= 50.0f) return;
           if (lv_display_get_inactive_time(nullptr) < 60000) return;
@@ -4175,7 +4185,7 @@ script:
           if (id(heating)) ph = (id(reached) && !id(reheating)) ? 2 : (t > id(setpoint) + 8.0f ? 3 : 1);
           else             ph = (t > 50.0f) ? 3 : 0;
           // Christmas edition: snow during cooling, main screen shown
-          snow::enable(0, id(snow_on) && ph == 3 && lv_screen_active() == id(page_main)->obj);
+          snow::enable(0, id(snow_on) && ph == 3 && screen_shown() == id(page_main)->obj);
           static const StrId upper[] = {S_STATE_OFF, S_STATE_PREHEAT, S_STATE_COOKING, S_STATE_COOLING};
           static const uint32_t colors[] = {0x7D8391, 0xFF9A3C, 0x5BD69A, 0x6FA8FF};
           // Lean updates: LVGL only redraws what really changes
