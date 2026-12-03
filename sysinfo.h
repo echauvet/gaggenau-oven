@@ -114,6 +114,18 @@ static int64_t frame_last_start_ = 0;    // start of the previous drawn frame
 static uint32_t frames_ = 0, frame_max_us_ = 0, gap_max_us_ = 0;
 struct Smooth { float fps; float frame_max_ms; float gap_max_ms; };
 static Smooth smooth_{0, 0, 0};
+// Same, since a mark (diag_ui "mark"): measures exactly one animation
+static int64_t mark_t0_ = 0;
+static uint32_t m_frames_ = 0, m_frame_max_us_ = 0, m_gap_max_us_ = 0;
+static inline void mark() {
+  mark_t0_ = esp_timer_get_time();
+  m_frames_ = m_frame_max_us_ = m_gap_max_us_ = 0;
+  frame_last_start_ = 0;   // no gap counted across the mark
+}
+static inline Smooth since_mark() {
+  float dt = (float) (esp_timer_get_time() - mark_t0_);
+  return {dt > 0 ? m_frames_ * 1e6f / dt : 0.0f, m_frame_max_us_ / 1000.0f, m_gap_max_us_ / 1000.0f};
+}
 static void lv_event_(lv_event_t *e) {
   if (lv_event_get_code(e) == LV_EVENT_REFR_START) {
     lv_t0_ = esp_timer_get_time();
@@ -126,14 +138,17 @@ static void lv_event_(lv_event_t *e) {
       if (frame_last_start_ != 0) {
         uint32_t gap = (uint32_t) (lv_t0_ - frame_last_start_);
         if (gap < 1000000 && gap > gap_max_us_) gap_max_us_ = gap;   // > 1 s: animation idle, not a hitch
+        if (gap > m_gap_max_us_) m_gap_max_us_ = gap;
       }
       frame_last_start_ = lv_t0_;
       frames_++;
+      m_frames_++;
     }
   } else if (lv_t0_ != 0) {
     uint32_t d = (uint32_t) (esp_timer_get_time() - lv_t0_);
     lv_busy_ += d;
     if (frame_draws_ && d > frame_max_us_) frame_max_us_ = d;
+    if (frame_draws_ && d > m_frame_max_us_) m_frame_max_us_ = d;
     lv_t0_ = 0;
   }
 }
@@ -350,9 +365,20 @@ static void cb_(lv_event_t *e) {
     if (e_[i].o == o) { e_[i].us += dt; e_[i].n++; return; }
   if (n_ < MAX) e_[n_++] = {o, dt, 1};
 }
+// An object deleted (boot animation...) leaves the tables: no pointer to
+// freed memory is read afterwards
+static void deleted_(lv_event_t *e) {
+  lv_obj_t *o = (lv_obj_t *) lv_event_get_current_target(e);
+  for (int i = 0; i < n_; i++)
+    if (e_[i].o == o) e_[i] = e_[--n_];
+  for (int i = 0; i < n_last_; i++)
+    if (last_[i].o == o) last_[i].o = nullptr;
+  if (cur_ == o) cur_ = nullptr;
+}
 static inline void attach(lv_obj_t *root) {
   lv_obj_add_event_cb(root, cb_, LV_EVENT_DRAW_MAIN_BEGIN, nullptr);
   lv_obj_add_event_cb(root, cb_, LV_EVENT_DRAW_MAIN_END, nullptr);
+  lv_obj_add_event_cb(root, deleted_, LV_EVENT_DELETE, nullptr);
   for (uint32_t i = 0; i < lv_obj_get_child_count(root); i++) attach(lv_obj_get_child(root, i));
 }
 static inline void roll() {
@@ -373,6 +399,7 @@ static inline void summary(char *b, size_t n) {
   for (int i = 0; i < n_last_ && len + 56 < n; i++) {
     if (last_[i].pct < 0.1f) break;
     lv_obj_t *o = last_[i].o;
+    if (o == nullptr) continue;   // deleted since
     lv_area_t a;
     lv_obj_get_coords(o, &a);
     // (lv_obj_class_t is private in LVGL 9: known classes compared instead)

@@ -69,6 +69,45 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   Glissements par photo (`fast_slide.h`, réglage `fast_slide`) : `-Wl,--wrap=lv_screen_load_anim`,
   2 snapshots 480×320 RGB565 en PSRAM puis écran temporaire ; ~150–200 ms de calcul au départ du
   glissement (2 rendus complets). Pages « affichées » : `screen_shown()` (et pas `lv_screen_active()`).
+  Fondus = rétroéclairage (`bl_fade.h`, via le wrapper de `fast_slide.h` + fin du splash) ; veille
+  et réveil en fondu (`exit_sleep` : `bl_fade::restore_to(bright_before)`).
+  **Page `page_settime`** : ouverte `settime_delay_s` (45 s) après le boot si pas de NTP (`ntp_ok`), se ferme à la
+  synchro NTP ; heure proposée = `last_epoch` (mémorisé toutes les 10 min + à l'arrêt) + uptime ;
+  VALIDER → `settimeofday` (date de `last_epoch`, sinon date de compilation).
+  **Démarrage** : le splash reste affiché (étape en cours : recherche / connexion Wi-Fi « réseau »,
+  synchro de l'heure) jusqu'au NTP, Wi-Fi coupé ou `settime_delay_s` (45 s) ; sans heure, la page
+  d'heure remplace l'écran principal (`splash::on_end_`, `fast_slide::redirect_` : **jamais
+  l'écran principal tant que l'heure est inconnue**). PLUS TARD → splash figé « Heure non
+  définie » (`splash::show_idle`), un appui → page d'heure ; NTP → tout se referme.
+  Durées des fondus (`fade_ms`, `slide_ms`, `fade_sleep_in_ms`, `fade_sleep_out_ms`,
+  `fade_settime_ms`) en tête de `four.yaml`. Ne jamais toucher `i18n_lang` avant `set_language`
+  (sinon les pages ne sont pas traduites) ; les placeholders ne sont pas relabellisés.
+  Capture d'écran : `diag_ui shot` (2 lignes par appel, réponses API ≤ ~5 Ko), script
+  `shot.py` du scratchpad. Clavier LVGL aligné en bas par défaut → `align: TOP_LEFT`.
+  Lancement des tests : `validate.py` affiche d'abord une pastille bleue « toucher pour lancer » (`diag_ui arm`),
+  départ à l'appui ou seul après 60 s (`START_AFTER_S`).
+  **Menu Réglages** (`page_settings_menu`, 1.1.80) : balayage depuis l'écran principal → grille de 7
+  tuiles (Écran, Son, Thème, Four, Wi-Fi, Sonde BT, Infos), icônes Montserrat 28 couleur d'accent,
+  ligne d'état sous chaque tuile (`menu_refresh`, 1/s), fondu `fade_ms` vers la page ; les pages
+  gardent onglets et balayages, leur flèche retour (et balayage droite de Écran) revient au menu ;
+  Wi-Fi / sonde ouverts depuis le menu y reviennent (`sub_return`, script `close_hub`).
+  1.1.85+ : plus d'onglets en haut des pages (titre = nom de la page, bouton « page suivante › » à
+  droite, largeur auto), ordre Écran → Son → Thème → Four → Wi-Fi → Sonde BT → Infos (balayage
+  gauche = suivante, droite = retour au menu ; scripts `next_to_wifi/probe/info`). Icônes de la
+  barre du haut (réglages, HA, BT, Wi-Fi, heure) → menu (`open_menu`). Menu sans toucher
+  `menu_idle_s` (10 s) → écran principal en fondu `fade_menu_idle_ms`.
+  **Batterie sonde lissée** (`ble_scan.h`, `level_filter_`) : max par minute → 3ᵉ plus haute des
+  10 dernières minutes (`level_peak`, paliers d'autonomie) → moyenne exponentielle 20 min
+  (`level_smooth`) ; remontée ≥ 4 sur 10 lectures = recharge. **Rien publié avant 10 min de
+  mesures** (`level_ready()`). % affiché/HA = `pct_update_()` : dans un palier, le % baisse avec
+  le temps depuis l'arrivée sur le palier (historique horodaté, survit au reboot) à 100 %/41 h,
+  borné au palier ; jamais en hausse (sauf recharge), baisse ≤ 0,25 %/min.
+  **Page Wi-Fi** (`wifi_ui.h`, `page_wifi` + `page_wifi_pass`, ouverte par l'icône Wi-Fi de la barre
+  du haut) : scan, jusqu'à 5 réseaux mémorisés (`oven_wifi_v1`) + celui de `secrets.yaml` (non
+  oubliable), liste ESPHome réallouée au boot (accès membre privé `sta_`), `fast_connect: false`.
+  « SE DÉCONNECTER » = Wi-Fi coupé **mémorisé au redémarrage** (plus d'OTA ni d'API : réactiver
+  à l'écran ou flasher par câble). Clavier AZERTY (`wifi_ui::azerty`).
+  Son du splash synthétisé dans une tâche sur le cœur 0 (`splash_snd`), paramètres lents à 2 ms.
   Neige : rotations pré-calculées (12 images par cristal, `gen_icons.py`), déplacement seulement si
   le pixel change ; textes clignotants par fondu de couleur (`text_blink`, glyphes opaques).
   LVGL : dessin sur 2 cœurs (`esphome_ext/lvgl_dual_core`, retirer `lvgl_dual_core:` pour revenir),
@@ -146,16 +185,28 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   (`probe_installed = true`) mais **module pas encore relié** ; vérifier les ponts 3 fils
   (« 2/3 Wire » fermé, « 2-4 » coupé, « 3-4 » soudé). Revêtement du câble à vérifier (PTFE ok, pas PVC).
 - `real_mode` et `probe_real_selected` (Infos) sont mémorisés.
+- **2 sondes Bluetooth max** (1.1.94+) : `ble_probe::P[2]` (struct `Probe`, ble_scan.h), clients
+  `probe_client` / `probe_client2`, `max_connections: 2`. Slot 1 garde les clés d'origine
+  (`oven_bleprobe_v1`), slot 2 : `oven_bleprobe2_v1`. Page sonde : pastilles « BT 1 / BT 2 » en tête
+  (`ble_probe::sel` = slot affiché et associé). Écran principal : 2 lignes empilées (y 190/216) si
+  les 2 sont connectées. Entités HA « Probe 2 … ». **Identité = MAC** (noms non uniques).
+  **Base de temps de la batterie = temps connecté** (`act_s()`, sauvegardé) : sonde inactive
+  quand le four est coupé → ni % ni autonomie ne baissent. État (% / autonomie / niveau / temps
+  connecté) sauvé toutes les 10 min + à l'arrêt (`oven_blestate_v2`), historique des paliers
+  `oven_blelife_v3`. % publié après 10 trames ; autonomie après 3 paliers (sinon « Estimation... »),
+  lissée (τ 30 min). « Vu maintenant » si dernière trame < 5 s.
 - **Sonde Bluetooth K1-BTS** (Shenzhen Kuki, adresse 20:22:07:22:05:E1) : rien dans ses annonces,
   il faut s'y **connecter** (`ble_client` `probe_client`), service 0xFFF0, caractéristique 0xFFF1
   (read + notify, 20 octets). Trame : octets 0–1 pointe (cœur) et 2–3 ambiance (côté manche),
-  int16 LE en 1/10 °C ; octets 4–5 = tension du supercondensateur, uint16 LE en 1/100 V
-  (1,79–2,56 V ; charge % = (V − 1,75) / 0,81, bornée 0–100) ; octets 6–19 = bourrage 0x00
+  int16 LE en 1/10 °C ; octets 4–5 = **niveau de charge brut** uint16 LE 0x00–0xFF (unité inconnue,
+  **ce n'est pas une tension**) ; % = courbe de décharge mesurée (`CHARGE_CURVE`, `ble_scan.h`,
+  % du temps restant, 0xFC = 100 %, 0xC3 = 0 %), sur le niveau sans ses creux brefs (max sur
+  1–2 min) ; entité HA « Probe charge raw » = valeur brute ; octets 6–19 = bourrage 0x00
   (masqué dans « Données reçues »). Pointe = 995 (E3 03) : code « hors plage » du firmware de la
   sonde (sous ~0 °C **ou** au-dessus de ~99 °C) → affiché « <0° » / « >99° » selon la dernière
-  mesure valide ; ambiance ≤ 16,0 °C = plancher, « <16° ». Autonomie estimée par les **paliers** de
-  tension : chaque nouveau minimum (0,01 V) horodaté NTP, débit = ΔV / Δt entre paliers, revu
-  à la baisse si un palier dure plus que la moyenne ; remontée ≥ 0,04 V = recharge (remise à
+  mesure valide ; ambiance ≤ 16,0 °C = plancher, « <16° ». Autonomie estimée par les **paliers** du
+  niveau : chaque nouveau minimum horodaté NTP, débit en % de la courbe entre paliers, revu
+  à la baisse si un palier dure plus que la moyenne ; remontée ≥ 4 = recharge (remise à
   zéro). 48 paliers / 6 h mémorisés (`oven_blelife_v2`).
   Écran principal : ligne sonde sous la jauge (icône BT + batterie verticale + 2 temp., clic →
   page sonde), visible seulement sonde connectée. Une seule connexion
@@ -178,4 +229,9 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
 
 ## En cours / à faire
 
+- « Tic » à la mise sous tension : **ampli NS4168**, au premier démarrage de l'I2S après sa mise
+  sous tension (prouvé le 2026-12-02 : bip marqueur → tic au démarrage I2S, pas dans les données ;
+  reset EN par COM4 sans coupure → pas de tic ; effacement RAM inutile). Pas de solution logicielle ;
+  piste matérielle (à décider par l'utilisateur) : condensateur sur le +5 V de l'ampli.
+- Neige sur l'écran principal : loop 55 % (> 50) mesuré en 1.1.69.
 - Câbler IO21 (CH2) puis valider ; câbler le MAX31865 puis passer « Sonde réelle » dans Infos (~20 °C attendus).

@@ -31,6 +31,8 @@
 // Everything lives on LVGL's top layer, above every page; the splash is
 // clickable so a touch during the animation can't press anything below.
 #pragma once
+#include <functional>
+#include <string>
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -54,6 +56,33 @@ static lv_obj_t *root_ = nullptr, *box_ = nullptr, *cover_ = nullptr, *shine_l_ 
                 *shine_r_ = nullptr, *line_ = nullptr, *tag_ = nullptr, *ver_ = nullptr, *model_ = nullptr,
                 *fade_ = nullptr;
 static int logo_w_ = 0, line_w_ = 0;
+// Boot hold: the splash stays (logo shown) until boot_ready_() says the
+// device is ready (network time, or no hope of it); meanwhile a line under
+// the logo tells the current step (boot_status_()). Both set by four.yaml;
+// unset: the splash ends after its 5 s as before.
+static std::function<bool()> boot_ready_;
+static std::function<std::string()> boot_status_;
+// Called in the dark, just before the splash is removed (first page choice)
+static std::function<void()> on_end_;
+static lv_obj_t *status_ = nullptr;
+// Called once the first frame of the animation is on the panel (four.yaml:
+// the backlight goes on then, never on an older picture)
+static std::function<void()> on_first_frame_;
+static void first_frame_cb_(lv_event_t *e) {
+  lv_display_remove_event_cb_with_user_data(lv_display_get_default(), first_frame_cb_, nullptr);
+  if (on_first_frame_) {
+    auto f = on_first_frame_;
+    on_first_frame_ = nullptr;
+    f();
+  }
+}
+// Idle splash ("time not set"): the finished splash shown again, still, with
+// a message; a touch fades it out (on_end_ then picks the page)
+static bool idle_ = false;
+static std::string idle_text_;
+static const lv_image_dsc_t *stencil_ = nullptr;
+static const lv_font_t *font_ = nullptr;
+static lv_timer_t *hold_timer_ = nullptr;
 static bool running_ = false;
 
 static void no_input_(lv_obj_t *o) {
@@ -85,7 +114,12 @@ static void hgrad_(lv_obj_t *o, uint32_t color, lv_opa_t a, lv_opa_t b, uint8_t 
 // once (show_first_frame) before the backlight is switched on.
 static inline void build(const lv_image_dsc_t *stencil, const lv_font_t *font, uint8_t lang) {
   if (!ENABLED || root_ != nullptr) return;
-  i18n_lang = lang;   // saved language, before set_language has run
+  // (the saved language is only applied by set_language later: the tagline
+  // takes it from the table, i18n_lang is left alone, otherwise set_language
+  // would think the pages already translated)
+  if (lang >= LANG_COUNT) lang = 0;
+  stencil_ = stencil;
+  font_ = font;
   logo_w_ = stencil->header.w;
   int logo_h = stencil->header.h;
   root_ = rect_(lv_layer_top(), 0x000000);
@@ -123,18 +157,18 @@ static inline void build(const lv_image_dsc_t *stencil, const lv_font_t *font, u
 
   // "SINCE 1683", wide letter spacing, then the version in the corner
   tag_ = lv_label_create(root_);
-  lv_label_set_text(tag_, tr(S_SPLASH_TAGLINE));
+  lv_label_set_text(tag_, I18N_TABLES[lang][S_SPLASH_TAGLINE]);
   lv_obj_set_style_text_font(tag_, font, LV_PART_MAIN);
   lv_obj_set_style_text_color(tag_, lv_color_hex(0x8A8F98), LV_PART_MAIN);
   lv_obj_set_style_text_letter_space(tag_, 7, LV_PART_MAIN);
-  lv_obj_set_style_opa(tag_, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_set_style_text_opa(tag_, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_align(tag_, LV_ALIGN_CENTER, 0, -22 + logo_h / 2 + 40);
   no_input_(tag_);
   ver_ = lv_label_create(root_);
   lv_label_set_text(ver_, "v" ESPHOME_PROJECT_VERSION);
   lv_obj_set_style_text_font(ver_, font, LV_PART_MAIN);
   lv_obj_set_style_text_color(ver_, lv_color_hex(0x5A606C), LV_PART_MAIN);
-  lv_obj_set_style_opa(ver_, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_set_style_text_opa(ver_, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_align(ver_, LV_ALIGN_BOTTOM_RIGHT, -10, -8);
   no_input_(ver_);
   // Oven model in the opposite corner (a reference, not translated)
@@ -143,9 +177,21 @@ static inline void build(const lv_image_dsc_t *stencil, const lv_font_t *font, u
   lv_obj_set_style_text_font(model_, font, LV_PART_MAIN);
   lv_obj_set_style_text_color(model_, lv_color_hex(0x5A606C), LV_PART_MAIN);
   lv_obj_set_style_text_letter_space(model_, 2, LV_PART_MAIN);
-  lv_obj_set_style_opa(model_, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_set_style_text_opa(model_, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_align(model_, LV_ALIGN_BOTTOM_LEFT, 10, -8);
   no_input_(model_);
+
+  // Current boot step (only when the splash has to wait)
+  status_ = lv_label_create(root_);
+  lv_label_set_text(status_, "");
+  lv_obj_set_style_text_font(status_, font, LV_PART_MAIN);
+  lv_obj_set_style_text_color(status_, lv_color_hex(0x8A8F98), LV_PART_MAIN);
+  lv_obj_set_style_text_align(status_, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+  lv_label_set_long_mode(status_, LV_LABEL_LONG_MODE_DOTS);
+  lv_obj_set_width(status_, 400);
+  lv_obj_set_style_text_opa(status_, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_align(status_, LV_ALIGN_BOTTOM_MID, 0, -40);
+  no_input_(status_);
 
   // Final fade to black (in front of everything)
   fade_ = rect_(root_, 0x000000);
@@ -155,7 +201,9 @@ static inline void build(const lv_image_dsc_t *stencil, const lv_font_t *font, u
 
 // ---- Animation callbacks ----------------------------------------------------
 static void x_cb_(void *o, int32_t v) { lv_obj_set_x((lv_obj_t *) o, v); }
-static void opa_cb_(void *o, int32_t v) { lv_obj_set_style_opa((lv_obj_t *) o, (lv_opa_t) v, LV_PART_MAIN); }
+// Labels fade in with their TEXT opacity: the object opacity drew each of
+// them through an intermediate layer at every frame
+static void opa_cb_(void *o, int32_t v) { lv_obj_set_style_text_opa((lv_obj_t *) o, (lv_opa_t) v, LV_PART_MAIN); }
 static void bg_opa_cb_(void *o, int32_t v) { lv_obj_set_style_bg_opa((lv_obj_t *) o, (lv_opa_t) v, LV_PART_MAIN); }
 static void line_cb_(void *o, int32_t v) {
   lv_obj_set_width((lv_obj_t *) o, v);
@@ -184,16 +232,18 @@ static void anim_(void *var, lv_anim_exec_xcb_t cb, int32_t a, int32_t b, uint32
 
 // End: the root is deleted, the page underneath is now visible
 static void end_cb_(lv_anim_t *) {
+  if (on_end_) on_end_();
   lv_obj_delete_async(root_);
-  root_ = box_ = cover_ = shine_l_ = shine_r_ = line_ = tag_ = ver_ = model_ = fade_ = nullptr;
+  root_ = box_ = cover_ = shine_l_ = shine_r_ = line_ = tag_ = ver_ = model_ = fade_ = status_ = nullptr;
   running_ = false;
+  idle_ = false;
 }
 
 // Black reached: hides the logo (not deleted here: we are inside the
 // callback of fade_'s own animation), then lets the page appear through
 // the root's fading background
 static void black_cb_(lv_anim_t *) {
-  for (lv_obj_t *o : {box_, line_, tag_, ver_, model_, fade_}) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+  for (lv_obj_t *o : {box_, line_, tag_, ver_, model_, fade_, status_}) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
   anim_(root_, bg_opa_cb_, LV_OPA_COVER, LV_OPA_TRANSP, 0, 450, lv_anim_path_ease_in, end_cb_);
 }
 
@@ -205,13 +255,42 @@ static void one_shot_(lv_timer_cb_t cb, uint32_t ms) {
   lv_timer_t *t = lv_timer_create(cb, ms, nullptr);
   lv_timer_set_repeat_count(t, 1);
 }
+// End fade: SPLASH_FADE_MS in all (half down, half up; fade_splash_out_ms
+// at the top of four.yaml)
+#ifndef SPLASH_FADE_MS
+#define SPLASH_FADE_MS 1000
+#endif
 static void bl_down_(lv_timer_t *) {
   bl_level_ = bl_fade::take_level();
-  bl_fade::set_(bl_fade::DARK, 300);
+  bl_fade::set_(bl_fade::DARK, SPLASH_FADE_MS / 2);
   one_shot_([](lv_timer_t *) {
     end_cb_(nullptr);
-    bl_fade::set_(bl_level_, 350);
-  }, 320);
+    bl_fade::set_(bl_level_, SPLASH_FADE_MS / 2);
+  }, SPLASH_FADE_MS / 2 + 20);
+}
+
+// End of the animation (4 s): fade out now if ready, else hold the logo
+// and show the boot step, checked every 200 ms
+static void end_now_() {
+  if (bl_fade::ready()) bl_down_(nullptr);   // end with the backlight
+  else anim_(fade_, bg_opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 0, 550, lv_anim_path_ease_in, black_cb_);
+}
+static void hold_tick_(lv_timer_t *) {
+  if (root_ == nullptr) return;
+  if (!boot_ready_ || boot_ready_()) {
+    if (hold_timer_ != nullptr) {
+      lv_timer_delete(hold_timer_);
+      hold_timer_ = nullptr;
+    }
+    end_now_();
+    return;
+  }
+  if (hold_timer_ == nullptr) {   // first wait: the step line fades in
+    hold_timer_ = lv_timer_create(hold_tick_, 200, nullptr);
+    anim_(status_, opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 0, 400, lv_anim_path_ease_out);
+  }
+  std::string s = boot_status_ ? boot_status_() : std::string();
+  if (s != lv_label_get_text(status_)) lv_label_set_text(status_, s.c_str());
 }
 
 // Starts the animation (once the speaker runs, so picture and sound match)
@@ -224,11 +303,54 @@ static inline void run() {
   anim_(tag_, opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 2100, 800, lv_anim_path_ease_out);
   anim_(ver_, opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 2300, 600, lv_anim_path_ease_out);
   anim_(model_, opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 2300, 600, lv_anim_path_ease_out);
-  if (bl_fade::ready()) one_shot_(bl_down_, 4000);   // end with the backlight
-  else anim_(fade_, bg_opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 4000, 550, lv_anim_path_ease_in, black_cb_);
+  one_shot_(hold_tick_, 4000);   // end (or hold until boot is ready)
+  // End of the next screen refresh: the animation's first frame is out
+  if (on_first_frame_) lv_display_add_event_cb(lv_display_get_default(), first_frame_cb_, LV_EVENT_REFR_READY, nullptr);
 }
 
 static inline bool active() { return root_ != nullptr; }
+static inline bool idle() { return idle_; }
+
+// ---- Idle splash ---------------------------------------------------------------
+// Fades out (backlight) then the page chosen by on_end_
+static inline void finish_idle() {
+  if (!idle_ || root_ == nullptr) return;
+  idle_ = false;
+  end_now_();
+}
+static void idle_click_(lv_event_t *) { finish_idle(); }
+// The splash in its final state, at once (no animation)
+static void idle_build_() {
+  build(stencil_, font_, i18n_lang);
+  if (root_ == nullptr) return;
+  running_ = true;   // no run() on it
+  idle_ = true;
+  lv_obj_set_x(cover_, logo_w_);   // logo fully revealed
+  line_cb_(line_, line_w_);
+  shine_cb_(nullptr, logo_w_);     // shine out of the plate
+  for (lv_obj_t *o : {tag_, ver_, model_, status_}) lv_obj_set_style_text_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+  lv_label_set_text(status_, idle_text_.c_str());
+  lv_obj_add_event_cb(root_, idle_click_, LV_EVENT_CLICKED, nullptr);
+}
+// Shows the idle splash with a message, with a backlight fade
+static inline void show_idle(const char *text) {
+  if (!ENABLED || stencil_ == nullptr) return;
+  idle_text_ = text;
+  if (root_ != nullptr) {
+    if (idle_) lv_label_set_text(status_, text);
+    return;
+  }
+  if (!bl_fade::ready()) {
+    idle_build_();
+    return;
+  }
+  bl_level_ = bl_fade::take_level();
+  bl_fade::set_(bl_fade::DARK, 300);
+  one_shot_([](lv_timer_t *) {
+    idle_build_();
+    bl_fade::set_(bl_level_, 350);
+  }, 320);
+}
 
 // Pushes the current frame (the splash's black screen) to the panel now,
 // before the backlight goes on: its RAM held random pixels since power-up
@@ -258,6 +380,7 @@ class Sound {
     lp1_ = lp2_ = 0.0f;
     rnd_ = 0x1234567u;
     sweep_ph_ = 0.0f;
+    sweep_ = {1.0f, 0.0f, 1.0f, 0.0f};
     // Chord strike: A major add9 around A3, with a slightly detuned double of
     // the root for warmth, and a short metallic "ping" on top
     static const float P[][3] = {
@@ -283,12 +406,19 @@ class Sound {
   bool finished() const { return pos_ >= N_SAMPLES; }
   bool done() const { return finished() && off_ >= len_; }
 
+  // Sends the speaker what it accepts, but at most 2 slices of 512 samples
+  // (64 ms of sound, a few ms of computing) per call: called every 20 ms,
+  // that is still 3x real time, and the loop (hence the animation) is never
+  // held up long. Filling the 500 ms speaker buffer at once (8000 samples)
+  // blocked the loop for tens of ms: hitches in the boot animation.
   template<typename SP> void feed(SP *sp) {
+    int slices = 0;
     for (;;) {
       if (off_ >= len_) {
-        if (finished()) return;
+        if (finished() || slices >= 2) return;
         len_ = fill(buffer_, BUFFER) * 2;
         off_ = 0;
+        slices++;
       }
       size_t n = sp->play(reinterpret_cast<const uint8_t *>(buffer_) + off_, len_ - off_);
       off_ += n;
@@ -296,30 +426,55 @@ class Sound {
     }
   }
 
+  // Slowly varying parameters (envelopes, filter coefficients, sweep
+  // frequency), computed every 32 samples (2 ms) instead of every sample:
+  // the expf / powf / sinf calls were most of the synthesis time
+  struct Ctl { float w_env, a1, sweep_amp, sh_env, rel, click; };
+  Ctl ctl_{};
+  void control_(float t) {
+    Ctl &c = ctl_;
+    c.w_env = c.a1 = c.sweep_amp = c.sh_env = 0.0f;
+    if (t < T_HIT + 0.4f) {
+      float r = t < T_HIT ? t / T_HIT : 1.0f;
+      c.w_env = t < T_HIT ? r * r : expf(-(t - T_HIT) * 14.0f);
+      float fc = 200.0f + 3500.0f * r * r;
+      c.a1 = 1.0f - expf(-2.0f * (float) M_PI * fc / SR);
+      if (t < T_HIT) {
+        float f = 220.0f * powf(2.0f, r);
+        osc_init_keep_(sweep_, f);   // new frequency, same phase
+        c.sweep_amp = 0.10f * r * r;
+      }
+    }
+    if (t >= T_SH0 && t < T_SH1) {
+      float x = sinf((float) M_PI * (t - T_SH0) / (T_SH1 - T_SH0));
+      c.sh_env = x * x * (1.0f + 0.3f * sinf(2.0f * (float) M_PI * 7.0f * t));
+    }
+    c.rel = t > T_REL ? 0.5f + 0.5f * cosf((float) M_PI * (t - T_REL) / (LEN - T_REL)) : 1.0f;
+    float dt = t - T_HIT;
+    c.click = (dt >= 0.0f && dt < 0.03f) ? 0.30f * expf(-dt / 0.006f) : 0.0f;
+  }
+
   int fill(int16_t *buf, int max) {
     int n = 0;
+    static const float A2 = 1.0f - expf(-2.0f * (float) M_PI * 180.0f / SR);
     while (n < max && pos_ < N_SAMPLES) {
       float t = (float) pos_ / SR, v = 0.0f;
+      if ((pos_ & 31) == 0) control_(t);
+      const Ctl &c = ctl_;
 
       // 1. Whoosh: noise through a low-pass opening up (200 Hz -> 3.7 kHz)
       //    over the first second (logo being revealed),
       //    minus a slow low-pass (removes the rumble), crescendo then quick decay
-      if (t < T_HIT + 0.4f) {
-        float r = t < T_HIT ? t / T_HIT : 1.0f;
-        float env = t < T_HIT ? r * r : expf(-(t - T_HIT) * 14.0f);
-        float fc = 200.0f + 3500.0f * r * r;
-        float a1 = 1.0f - expf(-2.0f * (float) M_PI * fc / SR);
-        float a2 = 1.0f - expf(-2.0f * (float) M_PI * 180.0f / SR);
+      if (c.w_env > 0.0f) {
         float w = noise_();
-        lp1_ += a1 * (w - lp1_);
-        lp2_ += a2 * (lp1_ - lp2_);
-        v += 0.55f * env * (lp1_ - lp2_);
+        lp1_ += c.a1 * (w - lp1_);
+        lp2_ += A2 * (lp1_ - lp2_);
+        v += 0.55f * c.w_env * (lp1_ - lp2_);
         // Rising tone under the whoosh (220 -> 440 Hz), with its octave
-        if (t < T_HIT) {
-          float f = 220.0f * powf(2.0f, r);
-          sweep_ph_ += 2.0f * (float) M_PI * f / SR;
-          if (sweep_ph_ > 2.0f * (float) M_PI) sweep_ph_ -= 2.0f * (float) M_PI;
-          v += 0.10f * r * r * (sinf(sweep_ph_) + 0.5f * sinf(2.0f * sweep_ph_));
+        // (rotating phasor: sin(2x) = 2 sin x cos x)
+        if (c.sweep_amp > 0.0f) {
+          float sn = osc_step_(sweep_);
+          v += c.sweep_amp * (sn + sn * sweep_.c);
         }
       }
 
@@ -334,21 +489,19 @@ class Sound {
           hit_amp_[i] *= hit_dec_[i];
         }
         v += att * s;
-        if (dt < 0.03f) v += 0.30f * expf(-dt / 0.006f) * noise_();
+        if (c.click > 0.0f) v += c.click * noise_();
       }
 
       // 3. Shimmer while the shine runs over the letters: high partials,
       //    bell-shaped envelope, 7 Hz tremolo
-      if (t >= T_SH0 && t < T_SH1) {
-        float x = sinf((float) M_PI * (t - T_SH0) / (T_SH1 - T_SH0));
-        float env = x * x * (1.0f + 0.3f * sinf(2.0f * (float) M_PI * 7.0f * t));
+      if (c.sh_env > 0.0f) {
         float s = 0.0f;
         for (int i = 0; i < n_sh_; i++) s += sh_amp_[i] * osc_step_(sh_[i]);
-        v += env * s;
+        v += c.sh_env * s;
       }
 
       // Final fade-out (raised cosine) and soft saturation (tanh approximation)
-      if (t > T_REL) v *= 0.5f + 0.5f * cosf((float) M_PI * (t - T_REL) / (LEN - T_REL));
+      v *= c.rel;
       v = std::fmax(-3.0f, std::fmin(3.0f, v));
       v = v * (27.0f + v * v) / (27.0f + 9.0f * v * v);
       buf[n++] = (int16_t) (v * LEVEL * 32767.0f);
@@ -360,6 +513,11 @@ class Sound {
 
  private:
   struct Osc { float c, s, cw, sw; };
+  Osc sweep_{1.0f, 0.0f, 1.0f, 0.0f};   // rising tone (frequency changed every 2 ms)
+  static void osc_init_keep_(Osc &o, float f) {
+    o.cw = cosf(2.0f * (float) M_PI * f / SR);
+    o.sw = sinf(2.0f * (float) M_PI * f / SR);
+  }
   static void osc_init_(Osc &o, float f) {
     o.c = 1.0f;
     o.s = 0.0f;
@@ -382,6 +540,7 @@ class Sound {
     };
     for (int i = 0; i < n_hit_; i++) fix(hit_[i]);
     for (int i = 0; i < n_sh_; i++) fix(sh_[i]);
+    fix(sweep_);
   }
   float noise_() {   // xorshift32, -1..1
     rnd_ ^= rnd_ << 13;
@@ -405,3 +564,42 @@ class Sound {
 
 // In PSRAM: the speaker copies the samples (play()), no DMA on this buffer
 EXT_RAM_BSS_ATTR static splash::Sound SPLASH_SOUND;
+
+// ---- Sound synthesis on core 0 ---------------------------------------------
+// The ESPHome loop task (core 1) also runs LVGL: computing the sound there
+// slowed the animation down. A small task pinned to core 0 (where only
+// Wi-Fi / Bluetooth run, ~5 %) synthesizes and feeds the speaker instead;
+// the loop only starts it and waits for its end. Stack in PSRAM (no flash
+// access in this task).
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/idf_additions.h"
+#include "esphome/components/speaker/speaker.h"
+
+namespace splash {
+static volatile bool sound_busy_ = false;
+static esphome::speaker::Speaker *sound_spk_ = nullptr;
+
+static void sound_task_(void *) {
+  while (!SPLASH_SOUND.done() && sound_spk_->is_running()) {
+    SPLASH_SOUND.feed(sound_spk_);
+    vTaskDelay(pdMS_TO_TICKS(15));
+  }
+  sound_busy_ = false;
+  vTaskDeleteWithCaps(nullptr);
+}
+
+// Starts the synthesis task (speaker already running); false if impossible
+static inline bool sound_start(esphome::speaker::Speaker *spk) {
+  if (sound_busy_) return true;
+  sound_spk_ = spk;
+  sound_busy_ = true;
+  if (xTaskCreatePinnedToCoreWithCaps(sound_task_, "splash_snd", 4096, nullptr, 2, nullptr, 0,
+                                      MALLOC_CAP_SPIRAM) != pdPASS) {
+    sound_busy_ = false;
+    return false;
+  }
+  return true;
+}
+static inline bool sound_busy() { return sound_busy_; }
+}  // namespace splash

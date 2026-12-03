@@ -21,7 +21,17 @@ static inline lv_dir_t gesture_dir() {
 // Shows a page with an animation (fade by default, like the rest of the
 // UI). "Smartphone" gestures: MOVE_LEFT / MOVE_RIGHT between tabs,
 // OVER_BOTTOM (sheet sliding down) and OUT_TOP (sheet sliding back up).
-static inline void gesture_go(lv_obj_t *page, lv_screen_load_anim_t anim = LV_SCREEN_LOAD_ANIM_FADE_IN) {
-  uint32_t fmt_dur = anim == LV_SCREEN_LOAD_ANIM_FADE_IN ? 200 : 260;
+// ms: total duration (0 = default: FADE_MS fade, SLIDE_MS slide, set at the
+// top of four.yaml); a backlight fade spends half of it dimming, half coming
+// back up (fast_slide.h).
+#ifndef FADE_MS
+#define FADE_MS 200
+#endif
+#ifndef SLIDE_MS
+#define SLIDE_MS 260
+#endif
+static inline void gesture_go(lv_obj_t *page, lv_screen_load_anim_t anim = LV_SCREEN_LOAD_ANIM_FADE_IN,
+                              uint32_t ms = 0) {
+  uint32_t fmt_dur = ms != 0 ? ms : anim == LV_SCREEN_LOAD_ANIM_FADE_IN ? FADE_MS : SLIDE_MS;
   lv_screen_load_anim(page, anim, fmt_dur, 0, false);
 }

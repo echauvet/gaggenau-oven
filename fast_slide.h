@@ -25,6 +25,7 @@
 // asks "which page is shown" uses screen_shown(), which answers the page
 // being slid to.
 #pragma once
+#include <functional>
 #include <cstdint>
 #include "lvgl.h"
 #include "bl_fade.h"
@@ -44,6 +45,10 @@ static lv_draw_buf_t *buf_ = nullptr;
 static lv_timer_t *fade_timer_ = nullptr;   // backlight fade: dark, page not changed yet
 static float fade_level_ = 1.0f;            // backlight level to come back to
 static uint32_t fade_half_ = 100;           // ms down, then ms up
+// Optional: may change the page asked for (and its animation / duration)
+// before anything is done; four.yaml uses it to show the time setting page
+// instead of the main page while the time is unknown
+static std::function<void(lv_obj_t *&, lv_screen_load_anim_t &, uint32_t &)> redirect_;
 
 // End of the slide / fade: the real page, without animation (for a fade,
 // in the dark, then the backlight back up)
@@ -109,6 +114,10 @@ static inline lv_obj_t *screen_shown() {
 extern "C" void __wrap_lv_screen_load_anim(lv_obj_t *scr, lv_screen_load_anim_t anim, uint32_t time, uint32_t delay,
                                            bool auto_del) {
   using namespace fast_slide;
+  if (redirect_) {
+    redirect_(scr, anim, time);
+    if (scr == screen_shown()) return;   // already there (or going there)
+  }
   bool fading = fade_timer_ != nullptr;
   float level = fade_level_;
   finish_();   // a slide / fade still running: its real page first

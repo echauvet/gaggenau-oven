@@ -17,15 +17,17 @@
 
 namespace snow {
 
-static const int N = 30;          // snowflakes per screen
+// 15 flakes (was 30, halved on 2026-12-02 with the gauge exclusion below:
+// at 30 the main screen ran at 8 frames/s while snowing)
+static const int N = 15;          // snowflakes per screen
 static const int N_FIELDS = 2;    // 0 = main screen, 1 = sleep screen
 
 // Depth layers: count, fall speed, opacity, wind sensitivity
 struct Layer { int count; float v_min, v_max; int opa_min, opa_max; float wind; };
 static const Layer LAYERS[3] = {
-    {14, 0.35f, 0.65f, 110, 160, 0.4f},   // far:    soft 5 px flakes
-    {10, 0.75f, 1.20f, 170, 220, 0.7f},   // middle: soft 8 px flakes
-    {6,  1.30f, 2.00f, 225, 255, 1.0f},   // near:   12/17 px crystals, rotating
+    {7, 0.35f, 0.65f, 110, 160, 0.4f},   // far:    soft 5 px flakes
+    {5, 0.75f, 1.20f, 170, 220, 0.7f},   // middle: soft 8 px flakes
+    {3, 1.30f, 2.00f, 225, 255, 1.0f},   // near:   12/17 px crystals, rotating
 };
 
 struct Field {
@@ -35,7 +37,11 @@ struct Field {
   float x[N], y[N], v[N], phase[N], amp[N], rot[N], vrot[N];
   int16_t px[N], py[N];   // position currently given to LVGL
   int8_t rf[N];           // rotation frame currently shown (crystals)
+  bool vis[N];            // drawn (false: behind the excluded disc, hidden)
   bool active = false;
+  // Excluded disc (main screen: the gauge, the costliest widget to redraw):
+  // a flake passing behind it is hidden, so it makes nothing redraw there
+  int ex_x = 0, ex_y = 0, ex_r = 0;
 };
 EXT_RAM_BSS_ATTR static Field fields[N_FIELDS];   // in PSRAM
 static const int ROT_FRAMES = 12;   // crystal rotation: 12 images over 60 deg (6-fold symmetry)
@@ -61,6 +67,29 @@ static void place(Field &c, int i, bool at_top) {
   lv_obj_set_pos(c.f[i], c.px[i], c.py[i]);
 }
 
+// Outside the excluded disc (flake box of `size` px at x, y)?
+static bool visible_(const Field &c, float x, float y, int size) {
+  if (c.ex_r <= 0) return true;
+  float dx = x + size / 2.0f - c.ex_x, dy = y + size / 2.0f - c.ex_y, r = c.ex_r + size / 2.0f;
+  return dx * dx + dy * dy > r * r;
+}
+static int size_(const Field &c, int i) { return c.layer[i] == 0 ? 5 : c.layer[i] == 1 ? 8 : 17; }
+
+// Shows / hides a flake for the excluded disc; returns its visibility
+static bool update_vis_(Field &c, int i) {
+  bool v = visible_(c, c.x[i], c.y[i], size_(c, i));
+  if (v != c.vis[i]) {
+    c.vis[i] = v;
+    if (v) {   // back in sight: at its current place
+      c.px[i] = (int16_t) c.x[i];
+      c.py[i] = (int16_t) c.y[i];
+      lv_obj_set_pos(c.f[i], c.px[i], c.py[i]);
+    }
+    lv_obj_set_hidden(c.f[i], !v);
+  }
+  return v;
+}
+
 static void frame(lv_timer_t *) {
   elapsed += 0.05f;
   // Gusty wind: sum of two slow oscillations (px per frame)
@@ -75,6 +104,7 @@ static void frame(lv_timer_t *) {
       if (c.y[i] > 326.0f) place(c, i, true);
       if (c.x[i] < -20.0f) c.x[i] += 510.0f;   // blown off screen by the wind: wrap around
       if (c.x[i] > 490.0f) c.x[i] -= 510.0f;
+      if (!update_vis_(c, i)) continue;   // behind the gauge: nothing to draw
       // Moved (= redrawn) only when the pixel position changes
       int16_t nx = (int16_t) c.x[i], ny = (int16_t) c.y[i];
       if (nx != c.px[i] || ny != c.py[i]) {
@@ -105,6 +135,14 @@ static void images(const lv_image_dsc_t *s5, const lv_image_dsc_t *s8, const lv_
   }
 }
 
+// Excluded disc of a screen (center, radius in px): no flake drawn there
+static void exclude(int n, int x, int y, int r) {
+  if (n < 0 || n >= N_FIELDS) return;
+  fields[n].ex_x = x;
+  fields[n].ex_y = y;
+  fields[n].ex_r = r;
+}
+
 // Creates the snowflakes of a screen, behind all its widgets
 static void init(int n, lv_obj_t *page) {
   if (n < 0 || n >= N_FIELDS || fields[n].page != nullptr || img_soft5 == nullptr) return;
@@ -126,6 +164,7 @@ static void init(int n, lv_obj_t *page) {
       c.f[i] = f;
       c.layer[i] = k;
       c.rf[i] = 0;
+      c.vis[i] = false;
       place(c, i, false);
     }
   }
@@ -138,8 +177,14 @@ static void enable(int n, bool on) {
   if (c.page == nullptr || on == c.active) return;
   c.active = on;
   for (int i = 0; i < N; i++) {
-    if (on) place(c, i, false);
-    lv_obj_set_hidden(c.f[i], !on);
+    if (on) {
+      place(c, i, false);
+      c.vis[i] = !visible_(c, c.x[i], c.y[i], size_(c, i));   // forces the update below
+      update_vis_(c, i);
+    } else {
+      c.vis[i] = false;
+      lv_obj_set_hidden(c.f[i], true);
+    }
   }
   bool any_active = false;
   for (auto &ch : fields) any_active |= ch.active;

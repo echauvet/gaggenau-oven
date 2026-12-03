@@ -72,7 +72,7 @@ REGRESSION_POINTS = 5.0
 # renders as fast as it can: high load expected, only big regressions)
 # (The autotune and alert pages are not in the tour: they close themselves
 # at once when no autotune / alert is running.)
-PAGES = ["main", "settings", "sound", "theme", "powers", "probe", "info", "setpoint", "timer", "settime"]
+PAGES = ["main", "menu", "settings", "sound", "theme", "powers", "probe", "info", "setpoint", "timer", "settime", "wifi"]
 LIMITS = {"main/idle": (35, 20), "*/idle": (12, 8), "*/scroll": (60, 45), "snow/idle": (50, 30),
           "transitions": (60, 45)}
 
@@ -269,6 +269,25 @@ async def wait_state(dev, oid, value, timeout=6.0):
     return dev.states.get(oid) == value
 
 
+START_AFTER_S = 60
+
+
+async def wait_start(dev):
+    """Blue pill on the screen: the user starts the run with a tap, or it
+    starts by itself after START_AFTER_S seconds"""
+    if "diag_ui" not in dev.services:
+        return
+    print(f"   waiting for a tap on the screen pill (auto start in {START_AFTER_S} s)...", flush=True)
+    t0 = time.time()
+    while time.time() - t0 < START_AFTER_S + 15:
+        r = await dev.call("diag_ui", cmd="arm", arg=str(START_AFTER_S))
+        if r.get("go"):
+            how = "tapped" if time.time() - t0 < START_AFTER_S - 1 else "automatic"
+            print(f"   started ({how}, after {time.time() - t0:.0f} s)", flush=True)
+            return
+        await asyncio.sleep(1)
+
+
 async def show_label(dev, text):
     """Nature of the test in progress, shown on the screen's pill"""
     if "diag_ui" in dev.services:
@@ -433,21 +452,31 @@ async def smoothness(dev):
         if not r.get("ok"):
             report("WARN", "boot animation", "not replayed (disabled, or still running)")
             break
-        await asyncio.sleep(0.2)
-        judge_smooth("splash", i, *await smooth_windows(dev, 2))
-        await asyncio.sleep(1.5)   # end of the 5 s animation
+        # Measured exactly over the animated part: from its start (speaker
+        # running, ~0.1 s) to 3.9 s, before the backlight fade-out at 4 s
+        await asyncio.sleep(0.15)
+        await dev.ui("mark", "")
+        await asyncio.sleep(3.75)
+        st = await dev.stats()
+        lo, dr = parse_cpu(st.get("cpu"))
+        judge_smooth("splash", i, st.get("m_fps", 0), st.get("m_frame_max_ms", 0), st.get("m_gap_max_ms", 0), lo, dr)
+        await asyncio.sleep(3.5)   # end of the animation and of its sound
     await show_label(dev, "FLUIDITE VEILLE")
     for i in range(1, 4):
         await dev.ui("sleep_screen", "")
-        await asyncio.sleep(1.5)
-        judge_smooth("sleep", i, *await smooth_windows(dev, 2))
+        await asyncio.sleep(1.0)   # backlight fade over
+        await dev.ui("mark", "")
+        await asyncio.sleep(4.4)
+        st = await dev.stats()
+        lo, dr = parse_cpu(st.get("cpu"))
+        judge_smooth("sleep", i, st.get("m_fps", 0), st.get("m_frame_max_ms", 0), st.get("m_gap_max_ms", 0), lo, dr)
         await dev.ui("go", "main/fade")   # like a real wake-up: fade
         await asyncio.sleep(1.0)
 
 
 CRAZY_SECONDS = 30
-CRAZY_PAGES = ["main", "settings", "info", "probe", "sound", "theme", "powers", "setpoint", "timer", "sleep",
-               "settime"]
+CRAZY_PAGES = ["main", "menu", "settings", "info", "probe", "sound", "theme", "powers", "setpoint", "timer", "sleep",
+               "settime", "wifi"]
 CRAZY_ANIMS = ["left", "right", "top", "bottom", "over_top", "over_bottom", "out_top", "out_bottom", "fade"]
 MAX_SRAM_LOSS_KB = 4
 
@@ -500,8 +529,11 @@ async def crazy(dev):
            f"{counts['go']} page changes, {counts['splash']} boot animations, {counts['scroll']} scrolls")
     await asyncio.sleep(6)   # last boot animation over
     await dev.ui("page", "main")
-    await asyncio.sleep(3)
+    await asyncio.sleep(4.5)   # a whole 2 s window after the slide
     st = await dev.stats()
+    if st.get("page") != "main":   # window still spanning the change: once more
+        await asyncio.sleep(2.2)
+        st = await dev.stats()
     report("PASS" if st.get("page") == "main" else "FAIL", "back on the main page", st.get("page"))
     loss = sram0 - st["sram"]
     report("PASS" if loss <= MAX_SRAM_LOSS_KB else "WARN", "internal RAM after the mode fou",
@@ -525,6 +557,7 @@ async def main():
     dev = Device()
     try:
         await dev.connect()
+        await wait_start(dev)
         i0 = await dev.stats() if "diag_stats" in dev.services else {}
         await check_health(dev)
         check_entities(dev)

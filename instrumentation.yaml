@@ -60,7 +60,7 @@ api:
                     {id(page_timer)->obj, "timer"},       {id(page_settings)->obj, "settings"},
                     {id(page_sound)->obj, "sound"},       {id(page_theme)->obj, "theme"},
                     {id(page_powers)->obj, "powers"},     {id(page_probe)->obj, "probe"},
-                    {id(page_info)->obj, "info"},         {id(page_settime)->obj, "settime"}};
+                    {id(page_info)->obj, "info"},         {id(page_settime)->obj, "settime"}, {id(page_settings_menu)->obj, "menu"}, {id(page_wifi)->obj, "wifi"}};
                 for (auto &p : pages)
                   if (p.first == s) pg = p.second;
               }
@@ -75,6 +75,12 @@ api:
               root["fps"] = task_stats::smooth_.fps;
               root["frame_max_ms"] = task_stats::smooth_.frame_max_ms;
               root["gap_max_ms"] = task_stats::smooth_.gap_max_ms;
+              {
+                auto m = task_stats::since_mark();   // since diag_ui "mark"
+                root["m_fps"] = m.fps;
+                root["m_frame_max_ms"] = m.frame_max_ms;
+                root["m_gap_max_ms"] = m.gap_max_ms;
+              }
               root["sram"] = heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024.0f;
               root["sram_block"] = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024.0f;
               root["psram"] = heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024.0f;
@@ -83,8 +89,8 @@ api:
     # Screen control for measurement / validation runs (validate.py):
     #  cmd "page", arg = main | settings | info | probe | sound | theme |
     #      powers | setpoint | timer | autotune | alert  (slide transition)
-    #  cmd "scroll", arg = down | up: every scrollable container of the page
-    #      shown, smoothly to its end / back to its start
+    #  cmd "scroll", arg = down | up | <y>: every scrollable container of the page
+    #      shown, smoothly to its end / back to its start / at once to y
     #  cmd "sleep_screen": the sleep screen (clock), WITHOUT the dimming of a
     #      real sleep (smoothness test); "page main" brings the main back
     #  cmd "splash": replays the boot animation with its sound (smoothness test)
@@ -92,6 +98,10 @@ api:
     #      left | right | top | bottom | over_top | over_bottom | out_top |
     #      out_bottom | fade | none   (stress test "mode fou")
     #  (a real sleep in progress is left like a touch would: brightness back)
+    #  cmd "mark": smoothness measured from now on (diag_stats m_fps,
+    #      m_frame_max_ms, m_gap_max_ms): one animation exactly
+    #  cmd "arm", arg = seconds: blue pill "tap to start the tests", answers
+    #      {"go": true} once tapped or after that many seconds
     #  cmd "label", arg = nature of the test in progress, shown in the pill
     #  cmd "done", arg = pass | warn | fail: end of the run, the pill takes
     #      the verdict's color and stays until tapped
@@ -107,6 +117,13 @@ api:
             data: !lambda |-
               bool ok = false;
               int n_scroll = 0;
+              // "arm": waiting for the start (tap or countdown), not a test yet
+              if (cmd == "arm") {
+                root["go"] = diag_pill::arm(id(txt_12)->get_lv_font(), (uint32_t) std::max(1, atoi(arg.c_str())));
+                root["cancelled"] = false;
+                root["ok"] = true;
+                return;
+              }
               bool cancelled = diag_pill::keepalive(id(txt_12)->get_lv_font());
               root["cancelled"] = cancelled;
               if (!cancelled && id(sleeping)) {
@@ -127,6 +144,7 @@ api:
                 if (splash::ENABLED && !splash::active()) {
                   splash::build(id(ic_logo_stencil)->get_lv_image_dsc(), id(txt_12)->get_lv_font(),
                                 (uint8_t) id(language));
+                  objprof::attach(splash::root_);   // its objects in the drawing times
                   // with its sound, like at boot (sound still playing: picture only)
                   if (id(play_splash).is_running()) splash::run();
                   else id(play_splash).execute();
@@ -150,7 +168,8 @@ api:
                     {id(page_sound)->obj, "sound"},       {id(page_theme)->obj, "theme"},
                     {id(page_powers)->obj, "powers"},     {id(page_setpoint)->obj, "setpoint"},
                     {id(page_timer)->obj, "timer"},       {id(page_sleep)->obj, "sleep"},
-                    {id(page_settime)->obj, "settime"}};
+                    {id(page_settime)->obj, "settime"}, {id(page_settings_menu)->obj, "menu"}, {id(page_wifi)->obj, "wifi"},
+                    {id(page_wifi_pass)->obj, "wifipass"}};
                 for (auto &p : pages)
                   if (pg == p.second) {
                     if (p.first == id(page_info)->obj) id(update_info).execute();
@@ -164,13 +183,106 @@ api:
                     {id(page_sound)->obj, "sound"},       {id(page_theme)->obj, "theme"},
                     {id(page_powers)->obj, "powers"},     {id(page_setpoint)->obj, "setpoint"},
                     {id(page_timer)->obj, "timer"},       {id(page_autotune)->obj, "autotune"},
-                    {id(page_alert)->obj, "alert"},       {id(page_settime)->obj, "settime"}};
+                    {id(page_alert)->obj, "alert"},       {id(page_settime)->obj, "settime"}, {id(page_settings_menu)->obj, "menu"}, {id(page_wifi)->obj, "wifi"}};
                 for (auto &p : pages)
                   if (arg == p.second) {
                     if (p.first == id(page_info)->obj) id(update_info).execute();
                     gesture_go(p.first, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
                     ok = true;
                   }
+              } else if (cmd == "shot") {
+                // Screenshot of the page shown (+ top layer), sent in strips
+                // of 2 rows, base64 RGB565: arg = first row (0 takes the
+                // picture, kept in PSRAM until the last strip)
+                static lv_draw_buf_t *shot = nullptr;
+                int y0 = atoi(arg.c_str());
+                if (y0 == 0) {
+                  if (shot == nullptr) shot = lv_draw_buf_create(480, 320, LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO);
+                  if (shot != nullptr) {
+                    lv_snapshot_take_to_draw_buf(lv_screen_active(), LV_COLOR_FORMAT_RGB565, shot);
+                    // top layer (splash, pill...) drawn over it (600 kB buffer,
+                    // freed at once)
+                    lv_draw_buf_t *top = lv_obj_get_child_count(lv_layer_top()) > 0
+                        ? lv_draw_buf_create(480, 320, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO) : nullptr;
+                    if (top != nullptr &&
+                        lv_snapshot_take_to_draw_buf(lv_layer_top(), LV_COLOR_FORMAT_ARGB8888, top) == LV_RESULT_OK) {
+                      for (int y = 0; y < 320; y++) {
+                        uint8_t *s = top->data + y * top->header.stride;
+                        uint16_t *d = (uint16_t *) (shot->data + y * shot->header.stride);
+                        for (int x = 0; x < 480; x++, s += 4) {
+                          if (s[3] == 0) continue;
+                          uint16_t c = d[x];
+                          int r = (c >> 11) << 3, g = ((c >> 5) & 63) << 2, b = (c & 31) << 3, a = s[3];
+                          r = (s[2] * a + r * (255 - a)) / 255;
+                          g = (s[1] * a + g * (255 - a)) / 255;
+                          b = (s[0] * a + b * (255 - a)) / 255;
+                          d[x] = (uint16_t) (((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+                        }
+                      }
+                    }
+                    if (top != nullptr) lv_draw_buf_destroy(top);
+                  }
+                }
+                if (shot != nullptr && y0 >= 0 && y0 < 320) {
+                  int rows = std::min(2, 320 - y0);   // API answers are limited to ~5 kB
+                  static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+                  std::string out;
+                  out.reserve(480 * 2 * rows * 4 / 3 + 8);
+                  uint32_t acc = 0;
+                  int bits = 0;
+                  for (int y = y0; y < y0 + rows; y++) {
+                    const uint8_t *p = shot->data + y * shot->header.stride;
+                    for (int i = 0; i < 960; i++) {
+                      acc = (acc << 8) | p[i];
+                      bits += 8;
+                      while (bits >= 6) {
+                        bits -= 6;
+                        out += B64[(acc >> bits) & 63];
+                      }
+                    }
+                  }
+                  if (bits > 0) out += B64[(acc << (6 - bits)) & 63];
+                  while (out.size() % 4) out += '=';
+                  root["rows"] = rows;
+                  root["data"] = out;
+                  ok = true;
+                  if (y0 + rows >= 320) {   // last strip: picture freed (300 kB)
+                    lv_draw_buf_destroy(shot);
+                    shot = nullptr;
+                  }
+                }
+              } else if (cmd == "kb") {
+                // Wi-Fi password keyboard as LVGL holds it: keys (| = row),
+                // hidden ones marked "~", and the keyboard's mode
+                lv_obj_t *kb = id(kb_wp)->obj;
+                const char *const *map = lv_buttonmatrix_get_map(kb);
+                std::string out;
+                uint32_t b = 0;
+                for (int i = 0; map != nullptr && map[i][0] != 0; i++) {
+                  if (strcmp(map[i], "\n") == 0) { out += " | "; continue; }
+                  if (lv_buttonmatrix_has_button_ctrl(kb, b, LV_BUTTONMATRIX_CTRL_HIDDEN)) out += "~";
+                  out += map[i];
+                  out += " ";
+                  b++;
+                }
+                root["kb"] = out;
+                root["mode"] = (int) lv_keyboard_get_mode(kb);
+                ok = true;
+              } else if (cmd == "adv") {
+                // BLE advertisements of one device (arg = MAC: start watching it;
+                // empty: read): service / manufacturer data of the last ones
+                if (!arg.empty()) {
+                  snprintf(ble_scan::adv_watch_, sizeof(ble_scan::adv_watch_), "%s", arg.c_str());
+                  ble_scan::adv_log_.clear();
+                  ble_scan::adv_n_ = 0;
+                }
+                root["n"] = ble_scan::adv_n_;
+                JsonArray a = root["adv"].to<JsonArray>();
+                for (auto &l : ble_scan::adv_log_) a.add(l);
+                ok = true;
+              } else if (cmd == "mark") {
+                task_stats::mark();   // smoothness measured from now (m_* in diag_stats)
+                ok = true;
               } else if (cmd == "label") {
                 diag_pill::set_label(arg);
                 diag_pill::keepalive(id(txt_12)->get_lv_font());   // shown at once
@@ -180,13 +292,19 @@ api:
                 ok = true;
               } else if (cmd == "scroll") {
                 bool down = arg == "down";
+                // arg = a number: scroll to that y (screenshots of a part)
+                bool to_y = !arg.empty() && isdigit((unsigned char) arg[0]);
+                int32_t y_to = to_y ? atoi(arg.c_str()) : 0;
                 // Depth-first walk of the screen shown: every container
                 // that can scroll (content larger than itself)
                 std::function<void(lv_obj_t *)> walk = [&](lv_obj_t *o) {
                   if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) && !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) {
                     int32_t top = lv_obj_get_scroll_top(o), bottom = lv_obj_get_scroll_bottom(o);
                     int32_t left = lv_obj_get_scroll_left(o), right = lv_obj_get_scroll_right(o);
-                    if (top + bottom > 0) {
+                    if (top + bottom > 0 && to_y) {
+                      n_scroll++;
+                      lv_obj_scroll_to_y(o, y_to, LV_ANIM_OFF);
+                    } else if (top + bottom > 0) {
                       n_scroll++;
                       lv_obj_scroll_by(o, 0, down ? -bottom : top, LV_ANIM_ON);
                     } else if (left + right > 0) {

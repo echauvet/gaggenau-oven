@@ -7,6 +7,9 @@
 //    next API call answers {"cancelled": true}; validate.py then restores
 //    the settings it changed (language, theme, snow) and stops, leaving the
 //    screen as it is. Hidden 15 s after the last call if the script dies.
+//  - Before a run (diag_ui "arm", blue): "tap to start the tests", with a
+//    countdown; a tap starts them at once, otherwise they start by
+//    themselves when the countdown is over.
 //  - At the end (diag_ui "done"), it takes the verdict's color: green
 //    PASS, orange PASS with warnings, red FAIL, and stays until tapped
 //    (acknowledged).
@@ -25,7 +28,9 @@
 
 namespace diag_pill {
 
-enum State { IDLE, RUNNING, DONE };
+enum State { IDLE, ARMED, RUNNING, DONE };
+static uint32_t arm_end_ms_ = 0;   // ARMED: automatic start at this time
+static bool go_ = false;           // ARMED: tapped (start now)
 static State state_ = IDLE;
 static lv_obj_t *pill_ = nullptr;
 static const lv_font_t *font_ = nullptr;
@@ -53,6 +58,10 @@ static void look_(uint32_t bg, uint32_t border, uint32_t txt, StrId text) {
   text_ = text;
   char b[96];
   if (text == S_DIAG_TEST_RUNNING && !label_.empty()) snprintf(b, sizeof(b), tr(S_FMT_DIAG_TEST), label_.c_str());
+  else if (text == S_FMT_DIAG_ARM) {
+    int32_t left = (int32_t) (arm_end_ms_ - esphome::millis());
+    snprintf(b, sizeof(b), tr(S_FMT_DIAG_ARM), left > 0 ? (int) ((left + 999) / 1000) : 0);
+  }
   else snprintf(b, sizeof(b), "%s", tr(text));
   if (strcmp(lv_label_get_text(l), b) != 0) lv_label_set_text(l, b);
 }
@@ -80,6 +89,10 @@ static void event_(lv_event_t *e) {
       lv_obj_set_pos(pill_, x, y);
     }
   } else if (code == LV_EVENT_CLICKED && !moved_) {
+    if (state_ == ARMED) {   // start now (the pill turns red at the first test call)
+      go_ = true;
+      return;
+    }
     if (state_ == RUNNING) cancelled_ = true;   // answered to the script at its next call
     state_ = IDLE;                               // running: cancel; done: acknowledged
     hide_();
@@ -113,7 +126,7 @@ static void build_() {
   // forgotten. A finished run's verdict stays until it is tapped.
   lv_timer_create([](lv_timer_t *) {
     if (esphome::millis() - last_ms_ > 15000) {
-      if (state_ == RUNNING) {
+      if (state_ == RUNNING || state_ == ARMED) {
         state_ = IDLE;
         hide_();
       }
@@ -125,6 +138,25 @@ static void build_() {
 static void show_() {
   if (lv_obj_has_flag(pill_, LV_OBJ_FLAG_HIDDEN)) lv_obj_remove_flag(pill_, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_foreground(pill_);
+}
+
+// Before a run (diag_ui "arm", called every second by validate.py):
+// blue pill "tap to start the tests (auto in N s)". Returns true once
+// tapped or when the countdown is over: the run can start.
+static inline bool arm(const lv_font_t *font, uint32_t seconds) {
+  font_ = font;
+  if (pill_ == nullptr) build_();
+  last_ms_ = esphome::millis();
+  lv_display_trigger_activity(nullptr);   // no sleep screen while waiting
+  cancelled_ = false;
+  if (state_ != ARMED) {
+    state_ = ARMED;
+    go_ = false;
+    arm_end_ms_ = esphome::millis() + seconds * 1000;
+  }
+  look_(0x10243A, 0x4DA3FF, 0x9CCBFF, S_FMT_DIAG_ARM);
+  show_();
+  return go_ || (int32_t) (esphome::millis() - arm_end_ms_) >= 0;
 }
 
 // Called by every diagnostic API action: shows the red "running" pill

@@ -82,6 +82,20 @@ substitutions:
   # image at the start of a slide, then only the images move (fluid, no
   # screen "filling up"). 0: LVGL's own slide, redrawing all widgets.
   fast_slide: "1"
+  # Page transition durations, in ms. A fade is done with the backlight
+  # (bl_fade.h): half the time dimming, half coming back up.
+  fade_ms: "200"              # ordinary fade between pages
+  slide_ms: "260"             # swipe between pages
+  fade_sleep_in_ms: "1400"    # main page -> sleep screen
+  fade_sleep_out_ms: "1000"   # sleep screen -> main page (touch)
+  fade_settime_ms: "1000"     # time setting page, in and out
+  fade_splash_out_ms: "1000"  # end of the boot splash -> first page
+  fade_menu_idle_ms: "1000"   # settings menu left alone -> main page
+  # Seconds without a touch on the settings menu before going back to the
+  # main page
+  menu_idle_s: "10"
+  # Seconds after boot without network time before the time setting page
+  settime_delay_s: "45"
   # Log level compiled in: WARN for normal use (less CPU / USB load);
   # DEBUG / VERBOSE to investigate (more flash, slower).
   log_level: WARN
@@ -115,10 +129,11 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.1.53"
+    version: "1.1.105"
   friendly_name: Gaggenau Oven
   includes:
     - i18n.h   # on-screen text, first: used by the other headers
+    - changelog.h   # main changes of this release (Info page, English)
     - instrumentation.h   # FW_INSTRUMENTED (0 without the instrumentation package)
     - diag_pill.h   # "test running" pill (instrumentation, validate.py)
     - fast_slide.h   # page slides with snapshots, screen_shown()
@@ -137,6 +152,7 @@ esphome:
     - perf_overlay.h
     - bl_fade.h   # fades with the backlight (splash end, FADE page loads)
     - splash.h
+    - wifi_ui.h   # Wi-Fi page: remembered networks, scan, connect / forget, off
     - early_boot.h
     - click.h
     - energy.h
@@ -145,6 +161,9 @@ esphome:
     - -DBOOT_SPLASH_ENABLED=${boot_splash}
     - -DLVGL_FRAME_MS=${lvgl_frame_ms}
     - -DFAST_SLIDE_ENABLED=${fast_slide}
+    - -DFADE_MS=${fade_ms}
+    - -DSLIDE_MS=${slide_ms}
+    - -DSPLASH_FADE_MS=${fade_splash_out_ms}
     # Snapshots (LVGL option off by default) and every lv_screen_load_anim()
     # call of the ESPHome code redirected to fast_slide.h
     - -DLV_USE_SNAPSHOT=1
@@ -165,6 +184,7 @@ esphome:
     - lambda: |-
         auto now = id(sntp_time).now();
         if (now.is_valid()) id(last_epoch) = (uint32_t) now.timestamp;
+        ble_probe::save_states();   // probes' charge state (ble_scan.h)
   on_boot:
     # ---- Right after LVGL's setup (PROCESSOR = 400), before Wi-Fi (250) ----
     # The panel RAM holds random pixels at power-up: the backlight stays off
@@ -174,6 +194,57 @@ esphome:
       then:
         - lambda: |-
             // Fades done with the backlight (bl_fade.h): how to drive it
+            // Boot hold (splash.h): the splash stays, with the current step,
+            // until network time came, Wi-Fi is off, or settime_delay_s passed
+            splash::boot_ready_ = []() {
+              return id(ntp_ok) || id(sntp_time).now().is_valid() || wifi::global_wifi_component->is_disabled() ||
+                     millis() >= ${settime_delay_s} * 1000UL;
+            };
+            splash::boot_status_ = []() -> std::string {
+              char s[112];
+              auto *wc = wifi::global_wifi_component;
+              if (wc->is_connected()) {
+                // connected: only the time is awaited, with the time left
+                // before the manual setting is proposed
+                int left = (int) ${settime_delay_s} - (int) (millis() / 1000);
+                snprintf(s, sizeof(s), tr(S_FMT_BOOT_NTP), left > 0 ? left : 0);
+              } else {
+                wifi_config_t cfg;
+                if (esp_wifi_get_config(WIFI_IF_STA, &cfg) == ESP_OK && cfg.sta.ssid[0] != 0)
+                  snprintf(s, sizeof(s), tr(S_FMT_BOOT_WIFI), (const char *) cfg.sta.ssid);
+                else
+                  snprintf(s, sizeof(s), "%s", tr(S_BOOT_WIFI_SEARCH));
+              }
+              return std::string(s);   // the current step only
+            };
+            // Splash removed (in the dark): no time yet -> the time setting
+            // page is the first page, never the main one
+            splash::on_end_ = []() {
+              if (id(ntp_ok) || id(sntp_time).now().is_valid()) {
+                // Time known: the main page (not the sleep screen, first page
+                // at boot), or back from the time page (idle splash ended by
+                // the network time)
+                lv_obj_t *a = lv_screen_active();
+                lv_obj_t *p = a;
+                if (a == id(page_settime)->obj) p = id(settime_prev);
+                if (p == nullptr || p == id(page_settime)->obj || p == id(page_sleep)->obj) p = id(page_main)->obj;
+                if (p != a) lv_screen_load_anim(p, LV_SCREEN_LOAD_ANIM_NONE, 0, 0, false);
+                return;
+              }
+              id(settime_asked) = true;
+              id(settime_prepare).execute();
+              id(settime_prev) = id(page_main)->obj;
+              lv_screen_load_anim(id(page_settime)->obj, LV_SCREEN_LOAD_ANIM_NONE, 0, 0, false);
+            };
+            // Time never set (time page already proposed): every way to the
+            // main page leads to the time setting page instead
+            fast_slide::redirect_ = [](lv_obj_t *&scr, lv_screen_load_anim_t &anim, uint32_t &ms) {
+              if (scr != id(page_main)->obj || !id(settime_asked) || id(sntp_time).now().is_valid()) return;
+              id(settime_prepare).execute();
+              scr = id(page_settime)->obj;
+              anim = LV_SCREEN_LOAD_ANIM_FADE_IN;
+              ms = ${fade_settime_ms};
+            };
             bl_fade::setup(
                 [](float b, uint32_t ms) {
                   auto call = id(backlight).turn_on();
@@ -187,6 +258,15 @@ esphome:
                             (uint8_t) id(language));
               id(play_splash).execute();
             }
+            // Wi-Fi: remembered networks given to ESPHome before it starts
+            // (or Wi-Fi left off if it was turned off from the page)
+            wifi_ui::boot();
+            wifi_ui::rows_build(id(wf_panel), 0, 0, 464, 150, 44, id(txt_16)->get_lv_font(),
+                                id(txt_12)->get_lv_font(),
+                                [](const std::string &ssid, bool saved, bool auth, bool long_press) {
+                                  id(wifi_pick).execute(ssid, saved, auth, long_press);
+                                });
+            wifi_ui::azerty(id(kb_wp)->obj);
             splash::show_first_frame();   // black frame (splash or not) on the panel
             task_stats::hook_lvgl();      // LVGL refresh timing (Info, CPU per task)
             // LVGL at 30 frames/s (anim_step.h, LVGL_FRAME_MS): screen refresh and
@@ -203,7 +283,7 @@ esphome:
             lv_obj_refresh_ext_draw_size(id(lbl_c_time));
             if (!FW_INSTRUMENTED) {
               // No CPU table on the Info page: title + box hidden, the
-              // widgets below (y >= 620) move up by its height (250 px)
+              // widgets below (y >= 620) move up by its height (450 px)
               lv_obj_t *box = lv_obj_get_parent(id(lbl_tasks_n));
               lv_obj_t *page = lv_obj_get_parent(box);
               lv_obj_t *title = lv_obj_get_child(page, lv_obj_get_index(box) - 1);
@@ -211,28 +291,45 @@ esphome:
               lv_obj_add_flag(title, LV_OBJ_FLAG_HIDDEN);
               for (uint32_t i = 0; i < lv_obj_get_child_count(page); i++) {
                 lv_obj_t *o = lv_obj_get_child(page, i);
-                if (lv_obj_get_y(o) >= 620) lv_obj_set_y(o, lv_obj_get_y(o) - 250);
+                if (lv_obj_get_y(o) >= 620) lv_obj_set_y(o, lv_obj_get_y(o) - 450);
               }
             }
-        - light.turn_on:
-            id: backlight
-            brightness: 100%
+        # Backlight on: with the boot animation, only once its first frame is
+        # on the panel (splash::on_first_frame_, after the speaker is ready);
+        # without it, now (the clean black frame is already out)
+        - lambda: |-
+            auto on = []() {
+              id(boot_bl_ok) = true;
+              auto call = id(backlight).turn_on();
+              call.set_brightness(1.0f);
+              call.set_transition_length(150);
+              call.perform();
+            };
+            if (splash::active()) splash::on_first_frame_ = on;
+            else on();
     # ---- End of setup: everything else --------------------------------------
-    # ---- 20 s after boot: still no NTP time -> time setting page ----------
+    # ---- settime_delay_s (top of file) after boot: still no NTP time ->
+    # time setting page
+    # (with the boot splash, the splash itself does it: splash::on_end_)
     - priority: -200
       then:
-        - delay: 20s
+        - delay: ${settime_delay_s}s
         - if:
             condition:
-              lambda: return !id(ntp_ok) && !id(sntp_time).now().is_valid();
+              lambda: return !splash::ENABLED && !id(ntp_ok) && !id(sntp_time).now().is_valid();
             then:
               - script.execute: settime_open
     - priority: -100
       then:
-      # At boot: maximum brightness, stored sensitivity
-      - light.turn_on:
-          id: backlight
-          brightness: 100%
+      # At boot: maximum brightness (not before the splash's first frame:
+      # boot_bl_ok), stored sensitivity
+      - if:
+          condition:
+            lambda: return id(boot_bl_ok);
+          then:
+            - light.turn_on:
+                id: backlight
+                brightness: 100%
       - script.execute: apply_sensitivity
       - script.execute: apply_theme
       - script.execute:
@@ -240,10 +337,17 @@ esphome:
           lang: !lambda return id(language);
       # Bluetooth probe: saved pairing, device list of its page
       - lambda: |-
+          // Both slots: pairing and battery history (life estimate)
           ble_probe::load();
-          ble_probe::life_load();   // saved battery history (life estimate)
-          if (ble_probe::paired) id(probe_client)->set_address(ble_probe::saved.mac);
-          else id(probe_client)->set_enabled(false);
+          ble_probe::timeout_s = std::max(10, std::min(300, id(probe_timeout_s)));
+          lv_slider_set_value(id(sl_probe_timeout), ble_probe::timeout_s / 10, LV_ANIM_OFF);
+          id(probe_timeout_show).execute();
+          ble_client::BLEClient *cl[] = {id(probe_client), id(probe_client2), id(probe_client3)};
+          for (int i = 0; i < ble_probe::N_PROBES; i++) {
+            // K1 probe: the client connects; passive sensor / empty slot: none
+            if (ble_probe::wants_client(i)) cl[i]->set_address(ble_probe::P[i].saved.mac);
+            else cl[i]->set_enabled(false);
+          }
           if (ble_probe::guard_tripped)
             ESP_LOGE("ble", "Le Bluetooth a planté au démarrage précédent : écoute de la sonde suspendue");
           ble_probe::rows_build(id(ble_list), 8, 52, 448, 206, 46, 6, id(txt_16)->get_lv_font(),
@@ -326,6 +430,7 @@ esphome:
             snow::images(id(ic_flake_s5)->get_lv_image_dsc(), id(ic_flake_s8)->get_lv_image_dsc(), c12, c17);
           }
           snow::init(0, id(page_main)->obj);
+          snow::exclude(0, 126, 126, 122);   // main screen: no flake behind the gauge (arcs 8,8 236x236)
           snow::init(1, id(page_sleep)->obj);
           if (id(snow_on)) lv_obj_add_state(id(sw_snow), LV_STATE_CHECKED);
           // CPU / RAM overlay on LVGL's top layer (in front of every page)
@@ -528,7 +633,7 @@ ota:
       - lvgl.page.show:
           id: page_main
           animation: FADE_IN
-          time: 200ms
+          time: ${fade_ms}ms
 
 # -----------------------------------------------------------------------------
 # Wi-Fi (+ fallback access point); updates the Wi-Fi icon
@@ -549,7 +654,7 @@ ota:
 esp32_ble:
   enable_on_boot: false
   use_psram: true
-  max_connections: 1
+  max_connections: 3   # three probes at once (probe_client, 2, 3)
 
 esp32_ble_tracker:
   scan_parameters:
@@ -566,6 +671,27 @@ esp32_ble_tracker:
             auto nm = x.get_name();
             ble_scan::add(mac, nm.c_str(), nm.size(), x.get_rssi());
             ble_probe::on_adv(mac, x.get_rssi());
+            // Paired passive sensor (thermometer...): values in its service data
+            for (auto &sd : x.get_service_datas())
+              if (sd.uuid.type() == ble_device_base::ESPBTUUID::Type::UUID16)
+                ble_probe::on_service_data(mac, sd.uuid.uuid16(), sd.data.data(), sd.data.size());
+            // Diagnostic capture of one device's frames (diag_ui "adv")
+            if (ble_scan::adv_watch_[0] && strcasecmp(mac, ble_scan::adv_watch_) == 0) {
+              std::string t;
+              char h[8];
+              for (auto &sd : x.get_service_datas()) {
+                { char u[64]; t += "SD "; t += sd.uuid.to_str(u); t += ":"; }
+                for (auto b : sd.data) { snprintf(h, sizeof(h), " %02X", b); t += h; }
+                t += "; ";
+              }
+              for (auto &md : x.get_manufacturer_datas()) {
+                { char u[64]; t += "MD "; t += md.uuid.to_str(u); t += ":"; }
+                for (auto b : md.data) { snprintf(h, sizeof(h), " %02X", b); t += h; }
+                t += "; ";
+              }
+              t += "name " + nm;
+              ble_scan::adv_capture(mac, t);
+            }
 
 # Bluetooth cooking probe (K1-BTS, ble_scan.h): the oven CONNECTS to it and
 # subscribes to the characteristic 0xFFF1 of service 0xFFF0. The address
@@ -577,10 +703,30 @@ ble_client:
     auto_connect: true
     on_connect:
       - lambda: |-
-          ble_probe::connected = true;
-          ble_probe::was_connected = true;
+          ble_probe::P[0].connected = true;
+          ble_probe::P[0].was_connected = true;
     on_disconnect:
-      - lambda: ble_probe::connected = false;
+      - lambda: ble_probe::P[0].connected = false;
+  # Second probe (slot 2): same, its address set at boot / pairing
+  - id: probe_client2
+    mac_address: 00:00:00:00:00:02
+    auto_connect: true
+    on_connect:
+      - lambda: |-
+          ble_probe::P[1].connected = true;
+          ble_probe::P[1].was_connected = true;
+    on_disconnect:
+      - lambda: ble_probe::P[1].connected = false;
+  # Third probe (slot 3)
+  - id: probe_client3
+    mac_address: 00:00:00:00:00:03
+    auto_connect: true
+    on_connect:
+      - lambda: |-
+          ble_probe::P[2].connected = true;
+          ble_probe::P[2].was_connected = true;
+    on_disconnect:
+      - lambda: ble_probe::P[2].connected = false;
 
 wifi:
   ssid: !secret wifi_ssid
@@ -588,7 +734,9 @@ wifi:
   min_auth_mode: WPA2
   # Faster connection at boot (time, Home Assistant): no scan of all
   # channels, straight to the configured network (single access point here)
-  fast_connect: true
+  # Several networks (firmware one + up to 5 remembered, wifi_ui.h): the
+  # strongest one in range is chosen after a scan, so no fast_connect
+  fast_connect: false
   ap:
     ssid: Four Fallback Hotspot
     password: "2tQ9li4I1iQD"
@@ -759,6 +907,11 @@ touchscreen:
           condition:
             lambda: |-
               if (id(tap_moved)) return false;
+              // No click during the boot splash, nor in the first 4 s: at a
+              // power-up (not a software restart) the touch controller starts
+              // with a phantom press / release, heard as a click just before
+              // the splash sound, before the splash even exists
+              if (millis() < 4000 || (splash::active() && !splash::idle()) || id(tap_screen) == nullptr) return false;
               // The press changed the page (wake, navigation): it was an action
               if (lv_screen_active() != id(tap_screen)) return true;
               // Otherwise: is there an active widget under the finger (button, switch,
@@ -823,7 +976,8 @@ time:
           id(ntp_ok) = true;
           auto now = id(sntp_time).now();
           if (now.is_valid()) id(last_epoch) = (uint32_t) now.timestamp;
-          if (screen_shown() == id(page_settime)->obj) id(settime_close).execute();
+          if (splash::idle()) splash::finish_idle();   // "time not set" splash: away
+          else if (screen_shown() == id(page_settime)->obj) id(settime_close).execute();
       # Virtual probe: cooling during the outage (time constant
       # capacity / losses = 7000 / 7.9 = ~886 s), then resume decision
       - lambda: |-
@@ -1275,9 +1429,31 @@ globals:
   - id: settime_m
     type: int
     initial_value: "0"
+  - id: boot_bl_ok      # backlight allowed on at boot (splash's first frame out)
+    type: bool
+    initial_value: "false"
+  - id: settime_asked   # time page proposed once: no main page until set
+    type: bool
+    initial_value: "false"
+  - id: probe_timeout_s # Bluetooth probes: offline after this long without a value (Info)
+    type: int
+    restore_value: true
+    initial_value: "120"
+  - id: sub_return      # Wi-Fi / probe page opened from the settings menu: back there
+    type: lv_obj_t *
+    initial_value: "nullptr"
   - id: settime_prev    # page to come back to
     type: lv_obj_t *
     initial_value: "nullptr"
+  # Wi-Fi page: network being joined / edited
+  - id: wifi_target
+    type: std::string
+  - id: wifi_connecting_ms   # 0: no connection attempt in progress
+    type: uint32_t
+    initial_value: "0"
+  - id: wifi_failed_ms       # time of the last failed attempt (message shown 15 s)
+    type: uint32_t
+    initial_value: "0"
   - id: perf_overlay_on
     type: bool
     restore_value: true
@@ -1479,14 +1655,24 @@ interval:
                   lambda: return lv_display_get_inactive_time(nullptr) > 10000;
                 then:
                   - script.execute: close_subpage
-  # Bluetooth probe: fallback read every 5 s, only while connected
+  # Bluetooth probes: fallback read every 5 s, only while connected
   - interval: 5s
     then:
       - if:
           condition:
-            lambda: return ble_probe::connected;
+            lambda: return ble_probe::P[0].connected;
           then:
             - component.update: probe_ble_value
+      - if:
+          condition:
+            lambda: return ble_probe::P[1].connected;
+          then:
+            - component.update: probe_ble_value2
+      - if:
+          condition:
+            lambda: return ble_probe::P[2].connected;
+          then:
+            - component.update: probe_ble_value3
   # Bluetooth probe: top-bar icon, page refresh, pairing changes and
   # automatic listening once paired (15 s after boot, not after a BLE crash)
   - interval: 1s
@@ -1507,21 +1693,26 @@ interval:
             - script.execute: ble_scan_finish
       - if:
           condition:
-            lambda: return ble_probe::pair_changed;
+            lambda: return ble_probe::P[0].pair_changed || ble_probe::P[1].pair_changed || ble_probe::P[2].pair_changed;
           then:
             - lambda: |-
-                ble_probe::pair_changed = false;
-                id(probe_client)->set_enabled(false);   // drops a connection to the old probe
-                if (ble_probe::paired) {
-                  id(probe_client)->set_address(ble_probe::saved.mac);
-                  id(probe_client)->set_enabled(true);
+                ble_client::BLEClient *cl[] = {id(probe_client), id(probe_client2), id(probe_client3)};
+                for (int i = 0; i < ble_probe::N_PROBES; i++) {
+                  auto &pr = ble_probe::P[i];
+                  if (!pr.pair_changed) continue;
+                  pr.pair_changed = false;
+                  cl[i]->set_enabled(false);   // drops a connection to the old probe
+                  if (ble_probe::wants_client(i)) {   // K1 probe (not a passive sensor)
+                    cl[i]->set_address(pr.saved.mac);
+                    cl[i]->set_enabled(true);
+                  }
                 }
                 ble_probe::monitoring = false;
             - script.execute: flash_commit
       - if:
           condition:
             lambda: |-
-              return ble_probe::paired && !ble_probe::monitoring && !ble_scan::running
+              return ble_probe::any_paired() && !ble_probe::monitoring && !ble_scan::running
                      && !ble_probe::guard_tripped && millis() > 15000;
           then:
             - script.execute: ble_monitor_start
@@ -1559,6 +1750,25 @@ interval:
             if (id(remaining_s) == 0) id(cooking_done).execute();
           }
 
+  # Wi-Fi page: state and list every second while it is shown
+  - interval: 1s
+    then:
+      - if:
+          condition:
+            lambda: return screen_shown() == id(page_wifi)->obj;
+          then:
+            - script.execute: wifi_refresh
+      # Settings menu: state line of each tile; untouched for menu_idle_s
+      # -> back to the main page (slow fade)
+      - if:
+          condition:
+            lambda: return screen_shown() == id(page_settings_menu)->obj;
+          then:
+            - script.execute: menu_refresh
+            - lambda: |-
+                if (lv_display_get_inactive_time(nullptr) >= ${menu_idle_s} * 1000UL)
+                  gesture_go(id(page_main)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN, ${fade_menu_idle_ms});
+
   # Last known time, saved every 10 min (proposed by the time page after a
   # power loss without network; flash written 144 times a day at most)
   - interval: 600s
@@ -1566,6 +1776,7 @@ interval:
       - lambda: |-
           auto now = id(sntp_time).now();
           if (now.is_valid()) id(last_epoch) = (uint32_t) now.timestamp;
+          ble_probe::save_states();   // probes' charge state (ble_scan.h)
 
   # Sleep: oven stopped, cooled below 50 °C, and no touch for 1 min
   # (never while the Bluetooth probe page is displayed).
@@ -1577,6 +1788,7 @@ interval:
           // No sleep on the Bluetooth probe page (pairing, temperature checks)
           if (screen_shown() == id(page_probe)->obj) return;
           if (screen_shown() == id(page_settime)->obj) return;   // time being set
+          if (splash::active()) return;                            // boot / "time not set" splash
           float t = id(oven_temp).state;
           if (std::isnan(t) || t >= 50.0f) return;
           if (lv_display_get_inactive_time(nullptr) < 60000) return;
@@ -1614,8 +1826,34 @@ sensor:
     notify: true
     update_interval: never
     lambda: |-
-      ble_probe::on_data(x.data(), x.size());
-      return ble_probe::temps[0];
+      ble_probe::P[0].on_data(x.data(), x.size());
+      return ble_probe::P[0].temps[0];
+  # Second probe (slot 2)
+  - platform: ble_client
+    type: characteristic
+    ble_client_id: probe_client2
+    id: probe_ble_value2
+    internal: true
+    service_uuid: fff0
+    characteristic_uuid: fff1
+    notify: true
+    update_interval: never
+    lambda: |-
+      ble_probe::P[1].on_data(x.data(), x.size());
+      return ble_probe::P[1].temps[0];
+  # Third probe (slot 3)
+  - platform: ble_client
+    type: characteristic
+    ble_client_id: probe_client3
+    id: probe_ble_value3
+    internal: true
+    service_uuid: fff0
+    characteristic_uuid: fff1
+    notify: true
+    update_interval: never
+    lambda: |-
+      ble_probe::P[2].on_data(x.data(), x.size());
+      return ble_probe::P[2].temps[0];
   - platform: template
     name: "Probe tip (core)"
     icon: mdi:thermometer-probe
@@ -1624,8 +1862,8 @@ sensor:
     accuracy_decimals: 1
     update_interval: 5s
     lambda: |-
-      bool fresh = ble_probe::last_data_ms && millis() - ble_probe::last_data_ms < 30000;
-      return fresh ? ble_probe::temps[0] : NAN;
+      bool fresh = ble_probe::P[0].fresh();
+      return fresh ? ble_probe::P[0].temps[0] : NAN;
   - platform: template
     name: "Probe ambient"
     icon: mdi:thermometer-probe
@@ -1634,9 +1872,21 @@ sensor:
     accuracy_decimals: 1
     update_interval: 5s
     lambda: |-
-      bool fresh = ble_probe::last_data_ms && millis() - ble_probe::last_data_ms < 30000;
-      return fresh ? ble_probe::temps[1] : NAN;
-  # Probe charge: supercapacitor voltage (bytes 4-5) mapped 1.75-2.56 V -> 0-100 %
+      bool fresh = ble_probe::P[0].fresh() && ble_probe::P[0].kind == ble_probe::K1;
+      return fresh ? ble_probe::P[0].temps[1] : NAN;
+  # Passive sensor in this slot (thermometer / hygrometer): its humidity
+  - platform: template
+    name: "Probe humidity"
+    icon: mdi:water-percent
+    unit_of_measurement: "%"
+    device_class: humidity
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      bool ok = ble_probe::P[0].fresh() && ble_probe::P[0].kind == ble_probe::ADV;
+      return ok ? ble_probe::P[0].temps[1] : NAN;
+  # Probe charge: raw level (bytes 4-5) through the measured discharge curve
+  # (ble_scan.h, CHARGE_CURVE): % of the time left
   - platform: template
     name: "Probe battery"
     icon: mdi:battery
@@ -1645,8 +1895,8 @@ sensor:
     accuracy_decimals: 0
     update_interval: 30s
     lambda: |-
-      bool fresh = ble_probe::last_data_ms && millis() - ble_probe::last_data_ms < 30000;
-      return fresh ? ble_probe::battery_pct() : NAN;
+      bool fresh = ble_probe::P[0].fresh();
+      return fresh ? ble_probe::P[0].battery_pct() : NAN;
   - platform: template
     name: "Probe battery life"
     icon: mdi:battery-clock
@@ -1655,20 +1905,155 @@ sensor:
     accuracy_decimals: 0
     update_interval: 60s
     lambda: |-
-      bool fresh = ble_probe::last_data_ms && millis() - ble_probe::last_data_ms < 30000;
-      int m = fresh ? ble_probe::life_minutes() : -1;
+      bool fresh = ble_probe::P[0].fresh();
+      int m = fresh ? ble_probe::P[0].life_smoothed() : -1;
       return m < 0 ? NAN : (float) m;
+  # Raw charge level as received (bytes 4-5, 0x00-0xFF, unfiltered): to
+  # compare with the % above
   - platform: template
-    name: "Probe voltage"
-    icon: mdi:flash-triangle
-    unit_of_measurement: "V"
-    device_class: voltage
+    name: "Probe charge raw"
+    icon: mdi:battery-unknown
+    state_class: measurement
     entity_category: diagnostic
-    accuracy_decimals: 2
+    accuracy_decimals: 0
     update_interval: 30s
     lambda: |-
-      bool fresh = ble_probe::last_data_ms && millis() - ble_probe::last_data_ms < 30000;
-      return fresh ? ble_probe::volts : NAN;
+      bool fresh = ble_probe::P[0].fresh();
+      return fresh && ble_probe::P[0].level >= 0 ? (float) ble_probe::P[0].level : NAN;
+  # ---- Second probe (slot 2): same entities ----
+  - platform: template
+    name: "Probe 2 tip (core)"
+    icon: mdi:thermometer-probe
+    unit_of_measurement: "°C"
+    device_class: temperature
+    accuracy_decimals: 1
+    update_interval: 5s
+    lambda: |-
+      bool fresh = ble_probe::P[1].fresh();
+      return fresh ? ble_probe::P[1].temps[0] : NAN;
+  - platform: template
+    name: "Probe 2 ambient"
+    icon: mdi:thermometer-probe
+    unit_of_measurement: "°C"
+    device_class: temperature
+    accuracy_decimals: 1
+    update_interval: 5s
+    lambda: |-
+      bool fresh = ble_probe::P[1].fresh() && ble_probe::P[1].kind == ble_probe::K1;
+      return fresh ? ble_probe::P[1].temps[1] : NAN;
+  # Passive sensor in this slot (thermometer / hygrometer): its humidity
+  - platform: template
+    name: "Probe 2 humidity"
+    icon: mdi:water-percent
+    unit_of_measurement: "%"
+    device_class: humidity
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      bool ok = ble_probe::P[1].fresh() && ble_probe::P[1].kind == ble_probe::ADV;
+      return ok ? ble_probe::P[1].temps[1] : NAN;
+  # Probe charge: raw level (bytes 4-5) through the measured discharge curve
+  # (ble_scan.h, CHARGE_CURVE): % of the time left
+  - platform: template
+    name: "Probe 2 battery"
+    icon: mdi:battery
+    unit_of_measurement: "%"
+    device_class: battery
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      bool fresh = ble_probe::P[1].fresh();
+      return fresh ? ble_probe::P[1].battery_pct() : NAN;
+  - platform: template
+    name: "Probe 2 battery life"
+    icon: mdi:battery-clock
+    unit_of_measurement: "min"
+    device_class: duration
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: |-
+      bool fresh = ble_probe::P[1].fresh();
+      int m = fresh ? ble_probe::P[1].life_smoothed() : -1;
+      return m < 0 ? NAN : (float) m;
+  # Raw charge level as received (bytes 4-5, 0x00-0xFF, unfiltered): to
+  # compare with the % above
+  - platform: template
+    name: "Probe 2 charge raw"
+    icon: mdi:battery-unknown
+    state_class: measurement
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      bool fresh = ble_probe::P[1].fresh();
+      return fresh && ble_probe::P[1].level >= 0 ? (float) ble_probe::P[1].level : NAN;
+  # ---- Third probe (slot 3): same entities ----
+  - platform: template
+    name: "Probe 3 tip (core)"
+    icon: mdi:thermometer-probe
+    unit_of_measurement: "°C"
+    device_class: temperature
+    accuracy_decimals: 1
+    update_interval: 5s
+    lambda: |-
+      bool fresh = ble_probe::P[2].fresh();
+      return fresh ? ble_probe::P[2].temps[0] : NAN;
+  - platform: template
+    name: "Probe 3 ambient"
+    icon: mdi:thermometer-probe
+    unit_of_measurement: "°C"
+    device_class: temperature
+    accuracy_decimals: 1
+    update_interval: 5s
+    lambda: |-
+      bool fresh = ble_probe::P[2].fresh() && ble_probe::P[2].kind == ble_probe::K1;
+      return fresh ? ble_probe::P[2].temps[1] : NAN;
+  # Passive sensor in this slot (thermometer / hygrometer): its humidity
+  - platform: template
+    name: "Probe 3 humidity"
+    icon: mdi:water-percent
+    unit_of_measurement: "%"
+    device_class: humidity
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      bool ok = ble_probe::P[2].fresh() && ble_probe::P[2].kind == ble_probe::ADV;
+      return ok ? ble_probe::P[2].temps[1] : NAN;
+  # Probe charge: raw level (bytes 4-5) through the measured discharge curve
+  # (ble_scan.h, CHARGE_CURVE): % of the time left
+  - platform: template
+    name: "Probe 3 battery"
+    icon: mdi:battery
+    unit_of_measurement: "%"
+    device_class: battery
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      bool fresh = ble_probe::P[2].fresh();
+      return fresh ? ble_probe::P[2].battery_pct() : NAN;
+  - platform: template
+    name: "Probe 3 battery life"
+    icon: mdi:battery-clock
+    unit_of_measurement: "min"
+    device_class: duration
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: |-
+      bool fresh = ble_probe::P[2].fresh();
+      int m = fresh ? ble_probe::P[2].life_smoothed() : -1;
+      return m < 0 ? NAN : (float) m;
+  # Raw charge level as received (bytes 4-5, 0x00-0xFF, unfiltered): to
+  # compare with the % above
+  - platform: template
+    name: "Probe 3 charge raw"
+    icon: mdi:battery-unknown
+    state_class: measurement
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      bool fresh = ble_probe::P[2].fresh();
+      return fresh && ble_probe::P[2].level >= 0 ? (float) ble_probe::P[2].level : NAN;
   # ---- Home Assistant: cooking time ----
   - platform: template
     name: "Time remaining"
@@ -2167,7 +2552,19 @@ text_sensor:
     icon: mdi:code-brackets
     entity_category: diagnostic
     update_interval: 2s
-    lambda: return std::string(ble_probe::raw);
+    lambda: return std::string(ble_probe::P[0].raw);
+  - platform: template
+    name: "Probe 2 raw data"
+    icon: mdi:code-brackets
+    entity_category: diagnostic
+    update_interval: 2s
+    lambda: return std::string(ble_probe::P[1].raw);
+  - platform: template
+    name: "Probe 3 raw data"
+    icon: mdi:code-brackets
+    entity_category: diagnostic
+    update_interval: 2s
+    lambda: return std::string(ble_probe::P[2].raw);
   # ("CPU per task" diagnostic sensor: instrumentation.yaml)
   - platform: template
     name: "State"
@@ -2205,7 +2602,15 @@ binary_sensor:
   - platform: template
     name: "Probe connected"
     device_class: connectivity
-    lambda: return ble_probe::connected;
+    lambda: return ble_probe::P[0].state() == ble_probe::CONNECTED;   # also passive sensors
+  - platform: template
+    name: "Probe 2 connected"
+    device_class: connectivity
+    lambda: return ble_probe::P[1].state() == ble_probe::CONNECTED;   # also passive sensors
+  - platform: template
+    name: "Probe 3 connected"
+    device_class: connectivity
+    lambda: return ble_probe::P[2].state() == ble_probe::CONNECTED;   # also passive sensors
   - platform: template
     name: "Convection relay"
     icon: mdi:fan
@@ -2383,6 +2788,10 @@ script:
                      L = lv_color_hex(th.l), T = lv_color_hex(th.t);
           const lv_style_selector_t CHK = (lv_style_selector_t) LV_PART_MAIN | (lv_style_selector_t) LV_STATE_CHECKED;
 
+          // Settings menu icons
+          for (auto *o : {id(mi_screen), id(mi_sound), id(mi_theme), id(mi_oven), id(mi_wifi), id(mi_bt), id(mi_info)})
+            lv_obj_set_style_text_color(o, A, LV_PART_MAIN);
+
           // Gauges
           lv_obj_set_style_arc_color(id(arc_setpoint), A, LV_PART_INDICATOR);
           lv_obj_set_style_arc_color(id(arc_current), A, LV_PART_INDICATOR);
@@ -2447,14 +2856,6 @@ script:
           lv_obj_set_style_bg_grad_color(id(btn_timer_confirm), L, LV_PART_MAIN);
           lv_obj_set_style_shadow_color(id(btn_timer_confirm), D, LV_PART_MAIN);
 
-          // Active tabs
-          lv_obj_t *tabs[] = {id(tab_screen_active), id(tab_sound_active), id(tab_theme_active), id(tab_oven_active), id(tab_info_active)};
-          for (auto *o : tabs) {
-            lv_obj_set_style_bg_color(o, T, LV_PART_MAIN);
-            lv_obj_set_style_border_color(o, A, LV_PART_MAIN);
-            lv_obj_set_style_text_color(o, L, LV_PART_MAIN);
-          }
-
           // Autotune page: action button (outside a test)
           if (!(pid_autotune::running(id(regulator)) || id(at_armed)))
             lv_obj_set_style_text_color(id(lbl_at_action), A, LV_PART_MAIN);
@@ -2506,8 +2907,11 @@ script:
                                id(page_autotune)->obj, id(page_setpoint)->obj, id(page_timer)->obj,
                                id(page_settings)->obj, id(page_sound)->obj, id(page_theme)->obj,
                                id(page_powers)->obj, id(page_info)->obj, id(page_probe)->obj,
-                               id(page_settime)->obj};
+                               id(page_settime)->obj, id(page_wifi)->obj, id(page_wifi_pass)->obj,
+                               id(page_settings_menu)->obj};
           for (lv_obj_t *p : pages) i18n_relabel(p, from, to);
+          // placeholder texts are not labels: set again
+          lv_textarea_set_placeholder_text(id(ta_wp), tr(S_WIFI_PASSWORD));
           if (changed) id(flash_commit).execute();
       - script.execute: update_lang_buttons
       - script.execute: update_clock
@@ -2599,13 +3003,17 @@ script:
             lambda: return id(volume_chime) <= 0 || id(spk)->is_running();
           timeout: 1s
       - lambda: splash::run();
-      - while:
+      # Sound computed and fed by a task on core 0 (splash.h), the loop
+      # (core 1, LVGL) only waits for its end
+      - if:
           condition:
-            lambda: return id(volume_chime) > 0 && id(spk)->is_running() && !SPLASH_SOUND.done();
+            lambda: return id(volume_chime) > 0 && id(spk)->is_running() && splash::sound_start(id(spk));
           then:
-            - lambda: SPLASH_SOUND.feed(id(spk));
-            - delay: 20ms
-      - lambda: if (id(volume_chime) > 0) id(spk)->finish();
+            - wait_until:
+                condition:
+                  lambda: return !splash::sound_busy();
+                timeout: 8s
+            - lambda: id(spk)->finish();
 
   # Click feedback on a press, like a smartphone keyboard (click.h, ~15 ms,
   # volume volume_click): never during another sound (chime, ringtone),
@@ -2719,7 +3127,7 @@ script:
       - lvgl.page.show:
           id: page_main
           animation: FADE_IN
-          time: 200ms
+          time: ${fade_ms}ms
 
   # Oven stop: physical relays opened immediately, PID off
   - id: stop_oven
@@ -3124,16 +3532,22 @@ script:
             id(bright_before) = b > 0.2f ? b : 1.0f;
           }
       # Sleep screen (fade done with the backlight, fast_slide.h), then the
-      # gradual dimming to 20 % over 30 s once the fade is over
+      # gradual dimming to 20 % over 30 s once the fade is over.
+      # Slow fade (fade_sleep_in_ms, top of file); the delay must outlast it
       - lvgl.page.show:
           id: page_sleep
           animation: FADE_IN
-          time: 200ms
-      - delay: 300ms
-      - light.turn_on:
-          id: backlight
-          brightness: 20%
-          transition_length: 30s
+          time: ${fade_sleep_in_ms}ms
+      - delay: !lambda return ${fade_sleep_in_ms} + 100;
+      # (woken up during the fade: no dimming)
+      - if:
+          condition:
+            lambda: return id(sleeping);
+          then:
+            - light.turn_on:
+                id: backlight
+                brightness: 20%
+                transition_length: 30s
 
   # Wake-up (first touch): brightness restored, main screen
   - id: exit_sleep
@@ -3142,12 +3556,14 @@ script:
           id(sleeping) = false;
           // the backlight fade comes back to the brightness before sleep
           bl_fade::restore_to(id(bright_before));
+      # Fade (fade_sleep_out_ms, top of file); the delay must outlast it.
+      # Time never set: the time setting page instead (fast_slide::redirect_)
       - lvgl.page.show:
           id: page_main
           animation: FADE_IN
-          time: 200ms
+          time: ${fade_sleep_out_ms}ms
       # (without the backlight fade: brightness restored here)
-      - delay: 300ms
+      - delay: !lambda return ${fade_sleep_out_ms} + 100;
       - light.turn_on:
           id: backlight
           brightness: !lambda return id(bright_before);
@@ -3182,8 +3598,8 @@ script:
           cpu_text(cpu, sizeof(cpu));
           {
             // CPU per task: name / core / % columns (sysinfo.h)
-            EXT_RAM_BSS_ATTR static char tn[640], tc[96], tp[160];   // in PSRAM
-            task_stats::text(tn, sizeof(tn), tc, sizeof(tc), tp, sizeof(tp), 13);
+            EXT_RAM_BSS_ATTR static char tn[1024], tc[160], tp[256];   // in PSRAM
+            task_stats::text(tn, sizeof(tn), tc, sizeof(tc), tp, sizeof(tp), 24);
             lv_label_set_text(id(lbl_tasks_n), tn);
             lv_label_set_text(id(lbl_tasks_c), tc);
             lv_label_set_text(id(lbl_tasks_p), tp);
@@ -3269,6 +3685,10 @@ script:
           EXT_RAM_BSS_ATTR static char err[ERRORS_MAX * ERRORS_LEN + 16];   // in PSRAM
           errors_text(err, sizeof(err));
           lv_label_set_text(id(lbl_errors), err);
+          // Release notes right under the errors (their height varies)
+          lv_obj_update_layout(id(lbl_errors));
+          lv_obj_align_to(id(lbl_changes_t), id(lbl_errors), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
+          lv_obj_align_to(id(lbl_changes), id(lbl_changes_t), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 6);
 
   # ---- Bluetooth probe page (ble_scan.h) ---------------------------------------
   # State of the paired probe, temperatures, raw data, scan and device list
@@ -3279,7 +3699,8 @@ script:
             if (strcmp(lv_label_get_text(o), s) != 0) lv_label_set_text(o, s);
           };
           uint32_t now = millis();
-          auto st = ble_probe::state();
+          auto &pr = ble_probe::P[ble_probe::sel];   // slot shown on the page
+          auto st = pr.state();
           static const StrId names[] = {S_PROBE_NONE, S_PROBE_SEARCHING, S_PROBE_CONNECTED, S_PROBE_LOST};
           static const uint32_t colors[] = {0x7D8391, 0xFF9A3C, 0x5BD69A, 0xFF5A5A};
           txt(id(lbl_pr_state), tr(names[st]));
@@ -3289,21 +3710,24 @@ script:
             snprintf(d, sizeof(d), "%s", tr(ble_probe::guard_tripped ? S_PROBE_BLE_FAILED : S_PROBE_HINT));
           } else {
             char mac[18], sig[64];
-            ble_probe::mac_format(ble_probe::saved.mac, mac);
-            if (ble_probe::last_seen_ms)
-              snprintf(sig, sizeof(sig), tr(S_FMT_PROBE_SEEN), ble_probe::rssi,
-                       (unsigned) ((now - ble_probe::last_seen_ms) / 1000));
+            ble_probe::mac_format(pr.saved.mac, mac);
+            if (pr.last_seen_ms)
+              snprintf(sig, sizeof(sig), tr(S_FMT_PROBE_SEEN), pr.rssi,
+                       (unsigned) ((now - pr.last_seen_ms) / 1000));
             else
               snprintf(sig, sizeof(sig), "%s", tr(S_PROBE_NOT_SEEN));
             // Line 1: identity. Line 2: data age when connected, otherwise
             // signal / last seen
-            if (st == ble_probe::CONNECTED && ble_probe::last_data_ms)
-              snprintf(sig, sizeof(sig), tr(S_FMT_PROBE_DATA_AGE),
-                       (unsigned) ((now - ble_probe::last_data_ms) / 1000));
+            if (st == ble_probe::CONNECTED && pr.last_data_ms) {
+              unsigned age = (unsigned) ((now - pr.last_data_ms) / 1000);
+              if (age < 5) snprintf(sig, sizeof(sig), "%s", tr(S_PROBE_DATA_NOW));   // frames every ~1-5 s
+              else snprintf(sig, sizeof(sig), tr(S_FMT_PROBE_DATA_AGE), age);
+            }
             if (ble_probe::guard_tripped && !ble_probe::monitoring && st != ble_probe::CONNECTED)
               snprintf(d, sizeof(d), "%s", tr(S_PROBE_BLE_FAILED));
             else
-              snprintf(d, sizeof(d), "%s  %s\n%s", ble_probe::saved.name[0] ? ble_probe::saved.name : tr(S_BLE_UNNAMED), mac, sig);
+              snprintf(d, sizeof(d), "%s  %s  %s\n%s", pr.saved.name[0] ? pr.saved.name : tr(S_BLE_UNNAMED), mac,
+                       pr.kind == ble_probe::ADV ? pr.fmt : "", sig);   // passive sensor: its format
           }
           txt(id(lbl_pr_detail), d);
           if (st == ble_probe::NONE) lv_obj_add_flag(id(btn_pr_forget), LV_OBJ_FLAG_HIDDEN);
@@ -3313,35 +3737,44 @@ script:
           // The probe has 2 sensors: tip (core) and ambient (handle end)
           lv_obj_t *cap[] = {id(lbl_pr_c1), id(lbl_pr_c2)};
           lv_obj_t *val[] = {id(lbl_pr_t1), id(lbl_pr_t2)};
-          bool fresh = ble_probe::last_data_ms && now - ble_probe::last_data_ms < 30000;
-          static const StrId caps[] = {S_PROBE_TIP, S_PROBE_AMBIENT};
+          bool fresh = pr.fresh();
+          // K1 probe: tip / ambient; passive sensor: temperature / humidity
+          static const StrId caps_k1[] = {S_PROBE_TIP, S_PROBE_AMBIENT};
+          static const StrId caps_adv[] = {S_PROBE_TEMP, S_PROBE_HUM};
+          const StrId *caps = pr.kind == ble_probe::ADV ? caps_adv : caps_k1;
+          txt(id(lbl_pr_sect), tr(pr.kind == ble_probe::ADV ? S_PROBE_SENSOR_VALS : S_PROBE_TEMPS));
           for (int i = 0; i < 2; i++) {
             char v[16];
             txt(cap[i], tr(caps[i]));
-            if (fresh) ble_probe::temp_text(i, v, sizeof(v));   // also "<0°", ">99°", "<16°"
+            if (fresh) pr.temp_text(i, v, sizeof(v));   // also "<0°", ">99°", "<16°"
             else       snprintf(v, sizeof(v), "--");
+            // Humidity in the big digits: no "%" glyph there (it is in the caption)
+            if (fresh && pr.kind == ble_probe::ADV && i == 1 && !std::isnan(pr.temps[1]))
+              snprintf(v, sizeof(v), "%.0f", pr.temps[1]);
             txt(val[i], v);
           }
-          // Probe charge: icon, % and supercapacitor voltage
+          // Probe charge: icon, % and raw level (hex, as in the frame)
           {
-            float p = fresh ? ble_probe::battery_pct() : NAN;
+            float p = fresh ? pr.battery_pct() : NAN;
             char v[16], u[16];
             txt(id(lbl_pr_bat_c), tr(S_PROBE_BATTERY));
             if (std::isnan(p)) {
               txt(id(lbl_pr_bat_ic), LV_SYMBOL_BATTERY_EMPTY);
               txt(id(lbl_pr_bat), "--");
-              txt(id(lbl_pr_volt), "");
+              txt(id(lbl_pr_level), "");
               txt(id(lbl_pr_life), "");
             } else {
               snprintf(v, sizeof(v), "%.0f %%", p);
-              snprintf(u, sizeof(u), "%.2f V", ble_probe::volts);
+              if (pr.kind == ble_probe::ADV) snprintf(u, sizeof(u), "%d %%", pr.level);   // % as sent
+              else                           snprintf(u, sizeof(u), "0x%02X", pr.level);
               txt(id(lbl_pr_bat_ic), ble_probe::battery_icon(p));
               txt(id(lbl_pr_bat), v);
-              txt(id(lbl_pr_volt), u);
+              txt(id(lbl_pr_level), u);
               // Estimated battery life (discharge slope, ble_scan.h)
-              int m = ble_probe::life_minutes();
+              int m = pr.life_smoothed();
               char l[24];
-              if (m < 0)          snprintf(l, sizeof(l), "%s", tr(S_PROBE_LIFE_WAIT));
+              if (pr.kind == ble_probe::ADV) l[0] = 0;   // no discharge model for it
+              else if (m < 0)     snprintf(l, sizeof(l), "%s", tr(S_PROBE_LIFE_WAIT));
               else if (m >= 1440) snprintf(l, sizeof(l), "%s", tr(S_PROBE_LIFE_LONG));
               else                snprintf(l, sizeof(l), tr(S_FMT_PROBE_LIFE), m / 60, m % 60);
               txt(id(lbl_pr_life), l);
@@ -3351,7 +3784,7 @@ script:
                 lv_color_hex(!std::isnan(p) && p < 15.0f ? 0xFF5A5A : 0xC9CDD6), LV_PART_MAIN);
           }
           char r[128];
-          if (ble_probe::raw[0]) snprintf(r, sizeof(r), tr(S_FMT_PROBE_RAW), ble_probe::raw);
+          if (pr.raw[0]) snprintf(r, sizeof(r), tr(S_FMT_PROBE_RAW), pr.raw);
           else                   snprintf(r, sizeof(r), "%s", tr(S_PROBE_NO_DATA));
           txt(id(lbl_pr_raw), r);
 
@@ -3366,59 +3799,135 @@ script:
           else                   lv_obj_remove_state(id(btn_ble_scan), LV_STATE_CHECKED);
           ble_probe::rows_update(id(accent));
 
-  # Top-bar Bluetooth icon, like the Wi-Fi: light gray when the probe is
-  # connected, dark otherwise, orange when it was connected and got lost
+          // Slot pills (header): the one shown highlighted, each icon in the
+          // state color of its probe
+          lv_obj_t *pill[] = {id(btn_pr_slot1), id(btn_pr_slot2), id(btn_pr_slot3)};
+          lv_obj_t *pic[] = {id(lbl_pr_slot1), id(lbl_pr_slot2), id(lbl_pr_slot3)};
+          for (int i = 0; i < ble_probe::N_PROBES; i++) {
+            lv_obj_set_style_text_color(pic[i], lv_color_hex(colors[ble_probe::P[i].state()]), LV_PART_MAIN);
+            if (i == ble_probe::sel) lv_obj_add_state(pill[i], LV_STATE_CHECKED);
+            else                     lv_obj_remove_state(pill[i], LV_STATE_CHECKED);
+          }
+
+  # Top-bar Bluetooth icon, like the Wi-Fi: light gray when a probe is
+  # connected, dark otherwise, orange when one was connected and got lost.
+  # Main screen, under the gauge: ONE line for the online probes (Bluetooth
+  # icon with the slot number when several, battery, values); with several,
+  # the next one scrolls in from below every 5 s (main_probe_box clips the
+  # two rows: the one in view and the one coming).
   - id: update_probe_icon
     then:
       - lambda: |-
-          auto st = ble_probe::state();
-          uint32_t c = st == ble_probe::CONNECTED ? 0xC9CDD6 : (st == ble_probe::LOST ? 0xFF9A3C : 0x3A3F4A);
+          auto bs = ble_probe::best_state();
+          uint32_t c = bs == ble_probe::CONNECTED ? 0xC9CDD6 : (bs == ble_probe::LOST ? 0xFF9A3C : 0x3A3F4A);
           static uint32_t prev = 0xFFFFFFFF;
           if (c != prev) {
             prev = c;
             lv_obj_set_style_text_color(id(lbl_bt), lv_color_hex(c), LV_PART_MAIN);
           }
-          // Probe charge: vertical battery next to the Bluetooth icon under the
-          // gauge (main screen), with the probe temperatures; only while the probe
-          // is connected with a recent value (>= 50 % green, >= 20 % amber, below red)
-          bool fresh = ble_probe::last_data_ms && millis() - ble_probe::last_data_ms < 30000;
-          float p = (st == ble_probe::CONNECTED && fresh) ? ble_probe::battery_pct() : NAN;
-          bool show = !std::isnan(p);
-          // Main screen: probe temperatures under the gauge (same condition)
-          {
-            bool on = st == ble_probe::CONNECTED && fresh;
-            if (on) {
-              char a[24], b[24], t0[12], t1[12];
-              ble_probe::temp_text(0, t0, sizeof(t0));
-              ble_probe::temp_text(1, t1, sizeof(t1));
+          auto txt = [](lv_obj_t *o, const char *t) {
+            if (strcmp(lv_label_get_text(o), t) != 0) lv_label_set_text(o, t);
+          };
+          int shown[ble_probe::N_PROBES], n = 0;
+          for (int i = 0; i < ble_probe::N_PROBES; i++)
+            if (ble_probe::P[i].state() == ble_probe::CONNECTED && ble_probe::P[i].fresh()) shown[n++] = i;
+          struct RowW { lv_obj_t *box, *bt, *bat, *cap, *body, *fill, *tip, *amb; };
+          static RowW rw[2] = {
+              {id(main_probe), id(main_bt1), id(bat_box), id(bat_cap), id(bat_body), id(bat_fill), id(lbl_main_tip), id(lbl_main_amb)},
+              {id(main_probe2), id(main_bt2), id(bat_box2), id(bat_cap2), id(bat_body2), id(bat_fill2), id(lbl_main_tip2), id(lbl_main_amb2)}};
+          static uint32_t prev_bc[2] = {0, 0};
+          static int front = 0;           // row in view (0 / 1)
+          static int cur = -1;            // slot shown in it
+          static uint32_t t_next = 0;     // next scroll
+          // One row filled with the values of slot i
+          auto fill = [&](int r, int i) {
+            RowW &w = rw[r];
+            auto &pr = ble_probe::P[i];
+            ble_probe::main_row_slot[r] = i;   // tap: probe page on this slot
+            char ic[12];
+            if (n >= 2) snprintf(ic, sizeof(ic), "\xEF\x8A\x93 %d", i + 1);
+            else        snprintf(ic, sizeof(ic), "\xEF\x8A\x93");
+            txt(w.bt, ic);
+            char a[24], b[24], t0[12], t1[12];
+            pr.temp_text(0, t0, sizeof(t0));
+            pr.temp_text(1, t1, sizeof(t1));
+            if (pr.kind == ble_probe::ADV) {   // passive sensor: temperature, humidity
+              snprintf(a, sizeof(a), "%s", t0);
+              snprintf(b, sizeof(b), "%s", t1);
+            } else {
               snprintf(a, sizeof(a), tr(S_FMT_MAIN_PROBE_TIP), t0);
               snprintf(b, sizeof(b), tr(S_FMT_MAIN_PROBE_AMB), t1);
-              if (strcmp(lv_label_get_text(id(lbl_main_tip)), a) != 0) lv_label_set_text(id(lbl_main_tip), a);
-              if (strcmp(lv_label_get_text(id(lbl_main_amb)), b) != 0) lv_label_set_text(id(lbl_main_amb), b);
             }
-            bool hidden = lv_obj_has_flag(id(main_probe), LV_OBJ_FLAG_HIDDEN);
-            if (on && hidden)  lv_obj_remove_flag(id(main_probe), LV_OBJ_FLAG_HIDDEN);
-            if (!on && !hidden) lv_obj_add_flag(id(main_probe), LV_OBJ_FLAG_HIDDEN);
-          }
-          lv_obj_set_ext_click_area(id(main_probe), 6);   // finger-sized
-          // Battery of the strip under the gauge: hidden without a voltage
-          bool bat_hidden = lv_obj_has_flag(id(bat_box), LV_OBJ_FLAG_HIDDEN);
-          if (show && bat_hidden)  lv_obj_remove_flag(id(bat_box), LV_OBJ_FLAG_HIDDEN);
-          if (!show && !bat_hidden) lv_obj_add_flag(id(bat_box), LV_OBJ_FLAG_HIDDEN);
-          if (show) {
+            txt(w.tip, a);
+            txt(w.amb, b);
+            // Charge: small vertical battery, hidden without a charge level
+            // (>= 50 % green, >= 20 % amber, below red)
+            float p = pr.battery_pct();
+            bool show = !std::isnan(p);
+            bool bat_hidden = lv_obj_has_flag(w.bat, LV_OBJ_FLAG_HIDDEN);
+            if (show && bat_hidden)  lv_obj_remove_flag(w.bat, LV_OBJ_FLAG_HIDDEN);
+            if (!show && !bat_hidden) lv_obj_add_flag(w.bat, LV_OBJ_FLAG_HIDDEN);
+            if (!show) return;
             // Level: 1 to 8 px (inside the body, 1 px margin), from the bottom
             int h = 1 + (int) (p * 7.0f / 100.0f + 0.5f);
-            lv_obj_set_height(id(bat_fill), h);
-            lv_obj_set_y(id(bat_fill), 4 + 8 - h);
+            lv_obj_set_height(w.fill, h);
+            lv_obj_set_y(w.fill, 4 + 8 - h);
             uint32_t bc = p >= 50.0f ? 0x4CD964 : (p >= 20.0f ? 0xFFB347 : 0xFF5A5A);
-            static uint32_t prev_bc = 0;
-            if (bc != prev_bc) {
-              prev_bc = bc;
+            if (bc != prev_bc[r]) {
+              prev_bc[r] = bc;
               lv_color_t col = lv_color_hex(bc);
-              lv_obj_set_style_bg_color(id(bat_cap), col, LV_PART_MAIN);
-              lv_obj_set_style_border_color(id(bat_body), col, LV_PART_MAIN);
-              lv_obj_set_style_bg_color(id(bat_fill), col, LV_PART_MAIN);
+              lv_obj_set_style_bg_color(w.cap, col, LV_PART_MAIN);
+              lv_obj_set_style_border_color(w.body, col, LV_PART_MAIN);
+              lv_obj_set_style_bg_color(w.fill, col, LV_PART_MAIN);
             }
+          };
+          auto slide = [](lv_obj_t *o, int32_t from, int32_t to) {
+            lv_anim_t an;
+            lv_anim_init(&an);
+            lv_anim_set_var(&an, o);
+            lv_anim_set_values(&an, from, to);
+            lv_anim_set_duration(&an, 400);
+            lv_anim_set_path_cb(&an, lv_anim_path_ease_out);
+            lv_anim_set_exec_cb(&an, [](void *v, int32_t y) { lv_obj_set_y((lv_obj_t *) v, y); });
+            lv_anim_start(&an);
+          };
+          lv_obj_t *boxw = id(main_probe_box);
+          bool hidden = lv_obj_has_flag(boxw, LV_OBJ_FLAG_HIDDEN);
+          if (n == 0) {
+            if (!hidden) lv_obj_add_flag(boxw, LV_OBJ_FLAG_HIDDEN);
+            cur = -1;
+            return;
+          }
+          if (hidden) lv_obj_remove_flag(boxw, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_ext_click_area(boxw, 6);
+          // Slot in view still online? Otherwise the first online one, at once
+          int k = -1;
+          for (int j = 0; j < n; j++)
+            if (shown[j] == cur) k = j;
+          if (k < 0) {
+            k = 0;
+            cur = shown[0];
+            lv_anim_delete(rw[0].box, nullptr);
+            lv_anim_delete(rw[1].box, nullptr);
+            lv_obj_set_y(rw[front].box, 0);
+            lv_obj_set_y(rw[1 - front].box, 26);
+            t_next = millis() + 5000;
+          }
+          fill(front, cur);
+          lv_obj_remove_flag(rw[front].box, LV_OBJ_FLAG_HIDDEN);
+          int back = 1 - front;
+          if (n < 2) {
+            lv_obj_add_flag(rw[back].box, LV_OBJ_FLAG_HIDDEN);
+          } else if ((int32_t) (millis() - t_next) >= 0) {
+            // Next probe: up from below, the current one out at the top
+            int nk = (k + 1) % n;
+            fill(back, shown[nk]);
+            lv_obj_remove_flag(rw[back].box, LV_OBJ_FLAG_HIDDEN);
+            slide(rw[front].box, 0, -26);
+            slide(rw[back].box, 26, 0);
+            front = back;
+            cur = shown[nk];
+            t_next = millis() + 5000;
           }
 
   # SCANNER: continuous active scan listing the device names, until a device
@@ -3466,7 +3975,7 @@ script:
       - script.execute: update_probe
       - if:
           condition:
-            lambda: return ble_probe::paired;
+            lambda: return ble_probe::any_paired();
           then:
             - script.execute: ble_monitor_start
           else:
@@ -3479,7 +3988,7 @@ script:
     then:
       - if:
           condition:
-            lambda: return ble_probe::paired && !ble_scan::running;
+            lambda: return ble_probe::any_paired() && !ble_scan::running;
           then:
             - lambda: ble_probe::monitoring = true;
             - if:
@@ -3496,23 +4005,30 @@ script:
                   - delay: 300ms
                   - lambda: ble_probe::guard_clear();
             - lambda: |-
-                id(probe_client)->set_address(ble_probe::saved.mac);
-                id(probe_client)->set_enabled(true);
+                ble_client::BLEClient *cl[] = {id(probe_client), id(probe_client2), id(probe_client3)};
+                for (int i = 0; i < ble_probe::N_PROBES; i++) {
+                  if (!ble_probe::wants_client(i)) continue;
+                  cl[i]->set_address(ble_probe::P[i].saved.mac);
+                  cl[i]->set_enabled(true);
+                }
                 esp32_ble_tracker::global_esp32_ble_tracker->set_scan_active(false);
             - esp32_ble_tracker.start_scan:
                 continuous: true
 
-  # OUBLIER: pairing erased, connection dropped, BLE stack stopped
+  # OUBLIER: pairing of the slot shown erased, its connection dropped; BLE
+  # stack stopped when no probe is paired any more
   - id: ble_forget
     then:
       - lambda: |-
-          id(probe_client)->set_enabled(false);
-          ble_probe::forget();
-          ble_probe::monitoring = false;
+          ble_client::BLEClient *cl[] = {id(probe_client), id(probe_client2), id(probe_client3)};
+          cl[ble_probe::sel]->set_enabled(false);
+          ble_probe::P[ble_probe::sel].forget();
+          ble_probe::P[ble_probe::sel].pair_changed = false;   // done here
+          if (!ble_probe::any_paired()) ble_probe::monitoring = false;
       - script.execute: flash_commit
       - if:
           condition:
-            lambda: return !ble_scan::running;
+            lambda: return !ble_scan::running && !ble_probe::any_paired();
           then:
             - esp32_ble_tracker.stop_scan:
             - delay: 500ms
@@ -3633,7 +4149,7 @@ script:
       - lvgl.page.show:
           id: page_setpoint
           animation: FADE_IN
-          time: 200ms
+          time: ${fade_ms}ms
 
   # ---- Timer ---------------------------------------------------------------
   # Applies a duration (minutes, 0 = no timer)
@@ -3673,7 +4189,7 @@ script:
       - lvgl.page.show:
           id: page_timer
           animation: FADE_IN
-          time: 200ms
+          time: ${fade_ms}ms
 
   # Shortcut: sets the rollers to a duration
   - id: timer_preset
@@ -3724,13 +4240,117 @@ script:
                 minutes: !lambda return minutes;
 
   # Back to the main screen (Setpoint and Timer pages)
-  # ---- Manual time (no NTP 20 s after boot) ---------------------------------
+  # ---- Wi-Fi page (wifi_ui.h) ------------------------------------------------
+  - id: wifi_open
+    then:
+      - lambda: |-
+          wifi_ui::scan();
+          id(wifi_refresh).execute();
+          gesture_go(id(page_wifi)->obj, id(sub_return) != nullptr ? LV_SCREEN_LOAD_ANIM_FADE_IN
+                                                                     : LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
+  # State card + list of networks
+  - id: wifi_refresh
+    then:
+      - lambda: |-
+          auto *wc = wifi::global_wifi_component;
+          char st[80], dt[96];
+          const char *off_btn = tr(S_WIFI_DISCONNECT);
+          uint32_t now = millis();
+          wifi_ap_record_t ap;
+          bool conn = wc->is_connected() && esp_wifi_sta_get_ap_info(&ap) == ESP_OK;
+          // Connection attempt: done (joined) or failed after 20 s
+          if (id(wifi_connecting_ms) != 0) {
+            if (conn && id(wifi_target) == (const char *) ap.ssid) id(wifi_connecting_ms) = 0;
+            else if (now - id(wifi_connecting_ms) > 20000) {
+              id(wifi_connecting_ms) = 0;
+              id(wifi_failed_ms) = now;
+            }
+          }
+          if (wifi_ui::is_off()) {
+            snprintf(st, sizeof(st), "%s", tr(S_WIFI_OFF));
+            snprintf(dt, sizeof(dt), "%s", tr(S_WIFI_OFF_NOTE));
+            off_btn = tr(S_WIFI_TURN_ON);
+          } else if (id(wifi_connecting_ms) != 0) {
+            snprintf(st, sizeof(st), tr(S_FMT_WIFI_CONNECTING), id(wifi_target).c_str());
+            dt[0] = 0;
+          } else if (conn) {
+            snprintf(st, sizeof(st), tr(S_FMT_WIFI_CONNECTED), (const char *) ap.ssid);
+            snprintf(dt, sizeof(dt), tr(S_FMT_WIFI_DETAIL), id(ip_txt).state.c_str(), (int) ap.rssi);
+          } else {
+            snprintf(st, sizeof(st), "%s", tr(S_INFO_HA_DISCONNECTED));
+            snprintf(dt, sizeof(dt), "%s", tr(S_WIFI_SEARCHING));
+          }
+          if (id(wifi_failed_ms) != 0 && now - id(wifi_failed_ms) < 15000 && !wifi_ui::is_off())
+            snprintf(dt, sizeof(dt), tr(S_FMT_WIFI_FAILED), id(wifi_target).c_str());
+          if (strcmp(lv_label_get_text(id(lbl_wf_state)), st) != 0) lv_label_set_text(id(lbl_wf_state), st);
+          if (strcmp(lv_label_get_text(id(lbl_wf_detail)), dt) != 0) lv_label_set_text(id(lbl_wf_detail), dt);
+          if (strcmp(lv_label_get_text(id(lbl_wf_off)), off_btn) != 0) lv_label_set_text(id(lbl_wf_off), off_btn);
+          // Icon in the color of the reception quality (same as the bars of the list)
+          lv_obj_set_style_text_color(id(lbl_wf_icon),
+                                      lv_color_hex(conn ? wifi_ui::bars_color_(wifi_ui::bars_(ap.rssi)) : 0x7D8391),
+                                      LV_PART_MAIN);
+          wifi_ui::rows_update(id(accent));
+          bool empty = lv_obj_get_child_count(id(wf_panel)) == 0 ||
+                       wifi::global_wifi_component->get_scan_result().empty();
+          lv_obj_set_hidden(id(lbl_wf_scanning), !(wifi_ui::scanning() && empty));
+  # A network touched in the list: remembered one -> joined at once (long
+  # press: password page, to change it or forget the network); open
+  # network -> joined; other -> password page
+  - id: wifi_pick
+    parameters:
+      ssid: std::string
+      saved: bool
+      auth: bool
+      long_press: bool
+    then:
+      - lambda: |-
+          id(wifi_target) = ssid;
+          if (saved && !long_press) {
+            wifi_ui::connect(ssid, wifi_ui::saved_pass(ssid));
+            id(wifi_connecting_ms) = millis();
+            id(wifi_failed_ms) = 0;
+            id(wifi_refresh).execute();
+          } else if (!auth && !long_press) {
+            wifi_ui::connect(ssid, "");
+            id(wifi_connecting_ms) = millis();
+            id(wifi_failed_ms) = 0;
+            id(wifi_refresh).execute();
+          } else {
+            char t[64];
+            snprintf(t, sizeof(t), tr(S_FMT_WIFI_NETWORK), ssid.c_str());
+            lv_label_set_text(id(lbl_wp_title), t);
+            lv_textarea_set_text(id(ta_wp), wifi_ui::saved_pass(ssid).c_str());
+            lv_textarea_set_password_mode(id(ta_wp), true);
+            // Forget: remembered networks only (not the firmware one)
+            lv_obj_set_hidden(id(btn_wp_forget), !(saved && !wifi_ui::is_home(ssid.c_str())));
+            gesture_go(id(page_wifi_pass)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
+          }
+  # Password page: connect
+  - id: wifi_pass_connect
+    then:
+      - lambda: |-
+          wifi_ui::connect(id(wifi_target), lv_textarea_get_text(id(ta_wp)));
+          id(wifi_connecting_ms) = millis();
+          id(wifi_failed_ms) = 0;
+          id(wifi_refresh).execute();
+          gesture_go(id(page_wifi)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
+
+  # ---- Manual time (no NTP settime_delay_s after boot) ---------------------------------
   # Proposed time: last known time + time since boot (at least that much
   # has passed), else 12:00. Fade in / out (backlight, fast_slide.h).
   - id: settime_open
     then:
       - lambda: |-
           if (screen_shown() == id(page_settime)->obj) return;
+          id(settime_asked) = true;
+          id(settime_prepare).execute();
+          id(settime_prev) = screen_shown();
+          gesture_go(id(page_settime)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN, ${fade_settime_ms});
+  # Time proposed on the page (also when the page comes back in place of the
+  # main page, see fast_slide::redirect_ in on_boot)
+  - id: settime_prepare
+    then:
+      - lambda: |-
           int h = 12, m = 0;
           if (id(last_epoch) != 0) {
             time_t t = (time_t) id(last_epoch) + (time_t) (millis() / 1000);
@@ -3742,8 +4362,6 @@ script:
           id(settime_h) = h;
           id(settime_m) = m;
           id(settime_show).execute();
-          id(settime_prev) = screen_shown();
-          gesture_go(id(page_settime)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN);
   - id: settime_show
     then:
       - lambda: |-
@@ -3752,14 +4370,15 @@ script:
           lv_label_set_text(id(lbl_st_h), b);
           snprintf(b, sizeof(b), "%02d", id(settime_m));
           lv_label_set_text(id(lbl_st_m), b);
+  # NTP time received while the page is shown: back to the previous page
   - id: settime_close
     then:
       - lambda: |-
           lv_obj_t *p = id(settime_prev);
-          if (p == nullptr || p == id(page_settime)->obj) p = id(page_main)->obj;
-          gesture_go(p, LV_SCREEN_LOAD_ANIM_FADE_IN);
+          if (p == nullptr || p == id(page_settime)->obj || p == id(page_sleep)->obj) p = id(page_main)->obj;
+          gesture_go(p, LV_SCREEN_LOAD_ANIM_FADE_IN, ${fade_settime_ms});
   # VALIDER: system time set (date of the last known time, or of the
-  # firmware build if none), then back to the previous page
+  # firmware build if none), then the main page
   - id: settime_apply
     then:
       - lambda: |-
@@ -3784,14 +4403,103 @@ script:
           id(last_epoch) = (uint32_t) tv.tv_sec;
           ESP_LOGW("heure", "Heure réglée à la main : %02d:%02d", id(settime_h), id(settime_m));
       - script.execute: update_clock
-      - script.execute: settime_close
+      - lambda: gesture_go(id(page_main)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN, ${fade_settime_ms});
 
+  # Top bar icons of the main page (settings, Home Assistant, Bluetooth,
+  # Wi-Fi, clock): all open the settings menu (fade)
+  - id: open_menu
+    then:
+      - script.execute: prepare_settings
+      - script.execute: menu_refresh
+      - lvgl.page.show:
+          id: page_settings_menu
+          animation: FADE_IN
+          time: ${fade_ms}ms
+
+  # "Next page" in the settings order: Écran -> Son -> Thème -> Four ->
+  # Wi-Fi -> Sonde BT -> Infos (header button or swipe to the left). Wi-Fi
+  # and probe pages reached this way come back to the settings menu.
+  - id: next_to_wifi
+    then:
+      - lambda: |-
+          id(sub_return) = id(page_settings_menu)->obj;
+          wifi_ui::scan();
+          id(wifi_refresh).execute();
+          gesture_go(id(page_wifi)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
+  - id: next_to_probe
+    then:
+      - lambda: |-
+          id(sub_return) = id(page_settings_menu)->obj;
+          lv_obj_add_flag(id(ble_list), LV_OBJ_FLAG_HIDDEN);
+          id(update_probe).execute();
+          gesture_go(id(page_probe)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
+  - id: next_to_info
+    then:
+      - lambda: |-
+          id(sub_return) = nullptr;
+          id(update_info).execute();
+          gesture_go(id(page_info)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
+
+  # Info page: offline threshold of the Bluetooth probes ("45 s", "2 min 30 s")
+  - id: probe_timeout_show
+    then:
+      - lambda: |-
+          int t = id(probe_timeout_s);
+          char b[24];
+          if (t < 60)           snprintf(b, sizeof(b), "%d s", t);
+          else if (t % 60 == 0) snprintf(b, sizeof(b), "%d min", t / 60);
+          else                  snprintf(b, sizeof(b), "%d min %d s", t / 60, t % 60);
+          lv_label_set_text(id(lbl_probe_timeout), b);
+
+  # Settings menu: a short state under each tile (brightness, volume,
+  # theme, power, network, probe charge, version)
+  - id: menu_refresh
+    then:
+      - lambda: |-
+          auto set = [](lv_obj_t *o, const char *t) {
+            if (strcmp(lv_label_get_text(o), t) != 0) lv_label_set_text(o, t);
+          };
+          char b[40];
+          snprintf(b, sizeof(b), "%d %%", (int) roundf(id(backlight).current_values.get_brightness() * 100.0f));
+          set(id(mi_screen_st), b);
+          static const StrId THEMES[] = {S_THEME_COPPER, S_THEME_RUBY, S_THEME_GLACIER, S_THEME_EMERALD,
+                                         S_THEME_AMETHYST, S_THEME_GOLD};
+          int th = id(theme);
+          set(id(mi_theme_st), tr(th >= 0 && th < 6 ? THEMES[th] : S_THEME_CUSTOM));
+          snprintf(b, sizeof(b), "%d W", id(p_total));
+          set(id(mi_oven_st), b);
+          auto *wc = wifi::global_wifi_component;
+          wifi_ap_record_t ap;
+          if (wifi_ui::is_off()) snprintf(b, sizeof(b), "%s", tr(S_WIFI_OFF));
+          else if (wc->is_connected() && esp_wifi_sta_get_ap_info(&ap) == ESP_OK) snprintf(b, sizeof(b), "%s", (const char *) ap.ssid);
+          else snprintf(b, sizeof(b), "--");
+          set(id(mi_wifi_st), b);
+          // Charge of each probe with a recent value: "85 %", "85 % / 72 %"
+          b[0] = 0;
+          for (auto &pr : ble_probe::P) {
+            float p = pr.fresh() ? pr.battery_pct() : NAN;
+            if (std::isnan(p)) continue;
+            size_t l = strlen(b);
+            snprintf(b + l, sizeof(b) - l, "%s%.0f %%", l ? " / " : "", p);
+          }
+          if (!b[0]) snprintf(b, sizeof(b), "--");
+          set(id(mi_bt_st), b);
+          set(id(mi_info_st), "v" ESPHOME_PROJECT_VERSION);
+
+  # Wi-Fi / Bluetooth probe pages: back to the settings menu if opened from
+  # it (fade), else to the main screen
+  - id: close_hub
+    then:
+      - lambda: |-
+          lv_obj_t *p = id(sub_return) != nullptr ? id(sub_return) : id(page_main)->obj;
+          id(sub_return) = nullptr;
+          gesture_go(p, LV_SCREEN_LOAD_ANIM_FADE_IN);
   - id: close_subpage
     then:
       - lvgl.page.show:
           id: page_main
           animation: FADE_IN
-          time: 200ms
+          time: ${fade_ms}ms
 
   # ---- Probe and relays: emulated or real (Infos page and Home Assistant) ----
   # Real probe: refused while no probe is installed. Back to emulation:
@@ -3888,7 +4596,7 @@ script:
       - lvgl.page.show:
           id: page_alert
           animation: FADE_IN
-          time: 200ms
+          time: ${fade_ms}ms
 
   # Alert page: status, measured summary, explanation and what to do
   - id: update_alert
@@ -4174,7 +4882,7 @@ script:
       - lvgl.page.show:
           id: page_autotune
           animation: FADE_IN
-          time: 200ms
+          time: ${fade_ms}ms
 
   # Autotune page: state, technical explanation suited to the stage of
   # the test, and available actions (sliders locked during the test)
@@ -4630,7 +5338,7 @@ font:
     file: "gfonts://Inter@600"
     size: 12
     bpp: 4
-    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°Œœ"
+    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°Œœ«»"
 
 # ---------------------------------------------------------------------------
 # Mode icons (generated by gen_icons.py, recolored by LVGL)
@@ -4947,8 +5655,9 @@ lvgl:
             lv_dir_t d = gesture_dir();
             if (d == LV_DIR_BOTTOM || d == LV_DIR_LEFT) {
               id(prepare_settings).execute();
-              gesture_go(id(page_settings)->obj, d == LV_DIR_BOTTOM ? LV_SCREEN_LOAD_ANIM_OVER_BOTTOM
-                                                                       : LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
+              id(menu_refresh).execute();
+              gesture_go(id(page_settings_menu)->obj, d == LV_DIR_BOTTOM ? LV_SCREEN_LOAD_ANIM_OVER_BOTTOM
+                                                                            : LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
             }
       bg_color: 0x000000
       bg_grad_dir: NONE
@@ -5003,12 +5712,9 @@ lvgl:
                   text_font: montserrat_16
                   text_color: 0x7D8391
             on_click:
-              - script.execute: prepare_settings
-              - lvgl.page.show:
-                  id: page_settings
-                  animation: FADE_IN
-                  time: 200ms
-        # Bluetooth probe: state like the Wi-Fi (update_probe_icon); opens its page
+              - script.execute: open_menu
+        # Bluetooth probe: state like the Wi-Fi (update_probe_icon); opens the
+        # settings menu
         - button:
             id: btn_bt
             align: TOP_RIGHT
@@ -5031,12 +5737,7 @@ lvgl:
                   text_font: montserrat_16
                   text_color: 0x3A3F4A
             on_click:
-              - lambda: lv_obj_add_flag(id(ble_list), LV_OBJ_FLAG_HIDDEN);
-              - script.execute: update_probe
-              - lvgl.page.show:
-                  id: page_probe
-                  animation: FADE_IN
-                  time: 200ms
+              - script.execute: open_menu
         # Home Assistant connected (light gray, like Wi-Fi) / not connected (dark)
         - label:
             id: lbl_ha
@@ -5046,6 +5747,11 @@ lvgl:
             text: "\uF015"
             text_font: montserrat_16
             text_color: 0x3A3F4A
+            # Tap: settings menu
+            clickable: true
+            ext_click_area: 10
+            on_click:
+              - script.execute: open_menu
         - label:
             id: lbl_wifi
             align: TOP_RIGHT
@@ -5054,6 +5760,11 @@ lvgl:
             text: ""
             text_font: montserrat_14
             text_color: 0x7D8391
+            # Tap: settings menu
+            clickable: true
+            ext_click_area: 10
+            on_click:
+              - script.execute: open_menu
         - label:
             id: lbl_clock
             align: TOP_RIGHT
@@ -5062,6 +5773,11 @@ lvgl:
             text: "--:--"
             text_font: num_16
             text_color: 0xC9CDD6
+            # Tap: settings menu
+            clickable: true
+            ext_click_area: 10
+            on_click:
+              - script.execute: open_menu
 
         # ---- Gauge: setpoint (background arc) ------------------------------
         - arc:
@@ -5149,8 +5865,10 @@ lvgl:
         # In the opening at the bottom of the gauge, only while the probe is
         # connected with a recent value. Tip (core) in white, ambient in gray.
         # Declared after the gauge touch area: a tap opens the probe page.
+        # Box clipping the probe rows (one line in view; the next one scrolls
+        # in from below every 5 s when several probes are online)
         - obj:
-            id: main_probe
+            id: main_probe_box
             x: 8
             y: 214
             width: 236
@@ -5158,95 +5876,214 @@ lvgl:
             bg_opa: 0%
             border_width: 0
             pad_all: 0
-            radius: 13
+            radius: 0
             scrollable: false
+            clickable: false
             hidden: true
-            layout:
-              type: FLEX
-              flex_flow: ROW
-              flex_align_main: CENTER
-              flex_align_cross: CENTER
-              flex_align_track: CENTER
-              pad_column: 6
-            pressed:
-              bg_color: 0x1E222B
-              bg_opa: 100%
             widgets:
-              - label:
-                  text: "\uF293"
-                  text_font: montserrat_14
-                  text_color: 0x5A9BFF
-              # Probe charge: small vertical battery (8 x 14 px), level and color
-              # (green / amber / red) follow the charge (update_probe_icon)
               - obj:
-                  id: bat_box
-                  width: 8
-                  height: 14
+                  id: main_probe
+                  x: 0
+                  y: 0
+                  width: 236
+                  height: 26
                   bg_opa: 0%
                   border_width: 0
                   pad_all: 0
-                  radius: 0
+                  radius: 13
                   scrollable: false
-                  clickable: false
                   hidden: true
+                  layout:
+                    type: FLEX
+                    flex_flow: ROW
+                    flex_align_main: CENTER
+                    flex_align_cross: CENTER
+                    flex_align_track: CENTER
+                    pad_column: 6
+                  pressed:
+                    bg_color: 0x1E222B
+                    bg_opa: 100%
                   widgets:
-                    # Terminal (cap) on top
+                    - label:
+                        id: main_bt1
+                        text: "\uF293"
+                        text_font: montserrat_14
+                        text_color: 0x5A9BFF
+                    # Probe charge: small vertical battery (8 x 14 px), level and color
+                    # (green / amber / red) follow the charge (update_probe_icon)
                     - obj:
-                        id: bat_cap
-                        x: 2
-                        y: 0
-                        width: 4
-                        height: 2
-                        radius: 0
-                        bg_color: 0x4CD964
-                        border_width: 0
-                        pad_all: 0
-                        scrollable: false
-                        clickable: false
-                    # Body outline
-                    - obj:
-                        id: bat_body
-                        x: 0
-                        y: 2
+                        id: bat_box
                         width: 8
-                        height: 12
-                        radius: 2
+                        height: 14
                         bg_opa: 0%
-                        border_width: 1
-                        border_color: 0x4CD964
-                        pad_all: 0
-                        scrollable: false
-                        clickable: false
-                    # Level: grows from the bottom (height set by update_probe_icon)
-                    - obj:
-                        id: bat_fill
-                        x: 2
-                        y: 4
-                        width: 4
-                        height: 8
-                        radius: 0
-                        bg_color: 0x4CD964
                         border_width: 0
                         pad_all: 0
+                        radius: 0
                         scrollable: false
                         clickable: false
-              - label:
-                  id: lbl_main_tip
-                  text: ""
-                  text_font: probe_14
-                  text_color: 0xE8EAF0
-              - label:
-                  id: lbl_main_amb
-                  text: ""
-                  text_font: probe_14
-                  text_color: 0x9AA0AD
-            on_click:
-              - lambda: lv_obj_add_flag(id(ble_list), LV_OBJ_FLAG_HIDDEN);
-              - script.execute: update_probe
-              - lvgl.page.show:
-                  id: page_probe
-                  animation: FADE_IN
-                  time: 200ms
+                        hidden: true
+                        widgets:
+                          # Terminal (cap) on top
+                          - obj:
+                              id: bat_cap
+                              x: 2
+                              y: 0
+                              width: 4
+                              height: 2
+                              radius: 0
+                              bg_color: 0x4CD964
+                              border_width: 0
+                              pad_all: 0
+                              scrollable: false
+                              clickable: false
+                          # Body outline
+                          - obj:
+                              id: bat_body
+                              x: 0
+                              y: 2
+                              width: 8
+                              height: 12
+                              radius: 2
+                              bg_opa: 0%
+                              border_width: 1
+                              border_color: 0x4CD964
+                              pad_all: 0
+                              scrollable: false
+                              clickable: false
+                          # Level: grows from the bottom (height set by update_probe_icon)
+                          - obj:
+                              id: bat_fill
+                              x: 2
+                              y: 4
+                              width: 4
+                              height: 8
+                              radius: 0
+                              bg_color: 0x4CD964
+                              border_width: 0
+                              pad_all: 0
+                              scrollable: false
+                              clickable: false
+                    - label:
+                        id: lbl_main_tip
+                        text: ""
+                        text_font: probe_14
+                        text_color: 0xE8EAF0
+                    - label:
+                        id: lbl_main_amb
+                        text: ""
+                        text_font: probe_14
+                        text_color: 0x9AA0AD
+                  on_click:
+                    - lambda: |-
+                        ble_probe::sel = ble_probe::main_row_slot[0];
+                        lv_obj_add_flag(id(ble_list), LV_OBJ_FLAG_HIDDEN);
+                    - script.execute: update_probe
+                    - lvgl.page.show:
+                        id: page_probe
+                        animation: FADE_IN
+                        time: ${fade_ms}ms
+              # Second row: the next probe, scrolling in from below (every 5 s)
+              - obj:
+                  id: main_probe2
+                  x: 0
+                  y: 26
+                  width: 236
+                  height: 26
+                  bg_opa: 0%
+                  border_width: 0
+                  pad_all: 0
+                  radius: 13
+                  scrollable: false
+                  hidden: true
+                  layout:
+                    type: FLEX
+                    flex_flow: ROW
+                    flex_align_main: CENTER
+                    flex_align_cross: CENTER
+                    flex_align_track: CENTER
+                    pad_column: 6
+                  pressed:
+                    bg_color: 0x1E222B
+                    bg_opa: 100%
+                  widgets:
+                    - label:
+                        id: main_bt2
+                        text: "\uF293"
+                        text_font: montserrat_14
+                        text_color: 0x5A9BFF
+                    # Probe charge: small vertical battery (8 x 14 px), level and color
+                    # (green / amber / red) follow the charge (update_probe_icon)
+                    - obj:
+                        id: bat_box2
+                        width: 8
+                        height: 14
+                        bg_opa: 0%
+                        border_width: 0
+                        pad_all: 0
+                        radius: 0
+                        scrollable: false
+                        clickable: false
+                        hidden: true
+                        widgets:
+                          # Terminal (cap) on top
+                          - obj:
+                              id: bat_cap2
+                              x: 2
+                              y: 0
+                              width: 4
+                              height: 2
+                              radius: 0
+                              bg_color: 0x4CD964
+                              border_width: 0
+                              pad_all: 0
+                              scrollable: false
+                              clickable: false
+                          # Body outline
+                          - obj:
+                              id: bat_body2
+                              x: 0
+                              y: 2
+                              width: 8
+                              height: 12
+                              radius: 2
+                              bg_opa: 0%
+                              border_width: 1
+                              border_color: 0x4CD964
+                              pad_all: 0
+                              scrollable: false
+                              clickable: false
+                          # Level: grows from the bottom (height set by update_probe_icon)
+                          - obj:
+                              id: bat_fill2
+                              x: 2
+                              y: 4
+                              width: 4
+                              height: 8
+                              radius: 0
+                              bg_color: 0x4CD964
+                              border_width: 0
+                              pad_all: 0
+                              scrollable: false
+                              clickable: false
+                    - label:
+                        id: lbl_main_tip2
+                        text: ""
+                        text_font: probe_14
+                        text_color: 0xE8EAF0
+                    - label:
+                        id: lbl_main_amb2
+                        text: ""
+                        text_font: probe_14
+                        text_color: 0x9AA0AD
+                  on_click:
+                    - lambda: |-
+                        ble_probe::sel = ble_probe::main_row_slot[1];
+                        lv_obj_add_flag(id(ble_list), LV_OBJ_FLAG_HIDDEN);
+                    - script.execute: update_probe
+                    - lvgl.page.show:
+                        id: page_probe
+                        animation: FADE_IN
+                        time: ${fade_ms}ms
         # PID autotune (top left, always visible):
         #   dark = factory gains, green = gains from an autotune,
         #   pulsing theme color = autotune running
@@ -6619,10 +7456,338 @@ lvgl:
     # Settings page
     # =======================================================================
     # =======================================================================
-    # Manual time: shown 20 s after boot if no NTP time came (no network),
+    # Manual time: shown settime_delay_s after boot if no NTP time came (no network),
     # closes itself when NTP arrives. 24 h, hours and minutes each with a
     # big up / down button (hold to repeat), proposed time = last known.
     # =======================================================================
+    # =======================================================================
+    # Wi-Fi: network in use, Wi-Fi off / on, networks in range (scan) and
+    # remembered ones (wifi_ui.h). Tap = join (remembered / open network)
+    # or password page; long press on a remembered network = password page
+    # (change it, forget the network). Opened from the top bar Wi-Fi icon.
+    # =======================================================================
+    - id: page_wifi
+      # Swipe: right = back (settings menu, or main page if opened from the
+      # main page), left = next page (slide)
+      on_gesture:
+        - lambda: |-
+            lv_dir_t d = gesture_dir();
+            if (d == LV_DIR_RIGHT) {
+              lv_obj_t *p = id(sub_return) != nullptr ? id(sub_return) : id(page_main)->obj;
+              id(sub_return) = nullptr;
+              gesture_go(p, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
+            }
+            else if (d == LV_DIR_LEFT) { id(next_to_probe).execute(); }
+      bg_color: 0x000000
+      bg_grad_dir: NONE
+      text_color: 0xE8EAF0
+      text_font: txt_14
+      scrollable: false
+      widgets:
+        - button:
+            x: 8
+            y: 8
+            width: 44
+            height: 36
+            radius: 18
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF053"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - script.execute: close_hub
+        - label:
+            x: 62
+            y: 17
+            text: !lambda "return std::string(tr(S_WIFI_TITLE));"
+            text_font: txt_16
+            text_color: 0xE8EAF0
+            text_letter_space: 1
+        # Next page (same as a swipe to the left): its name and a chevron;
+        # width follows the text (no truncation: a cut text would not be
+        # found again by i18n_relabel)
+        - button:
+            align: TOP_RIGHT
+            x: -8
+            y: 8
+            width: SIZE_CONTENT
+            height: 36
+            radius: 18
+            pad_left: 16
+            pad_right: 14
+            layout:
+              type: FLEX
+              flex_flow: ROW
+              flex_align_main: CENTER
+              flex_align_cross: CENTER
+              flex_align_track: CENTER
+              pad_column: 8
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  text: !lambda "return std::string(tr(S_MENU_BT));"
+                  text_font: txt_14
+                  text_color: 0xC9CDD6
+              - label:
+                  text: "\uF054"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - script.execute: next_to_probe
+        # ---- Network in use --------------------------------------------------
+        - obj:
+            x: 8
+            y: 52
+            width: 464
+            height: 72
+            radius: 16
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x23272F
+            pad_all: 0
+            scrollable: false
+            widgets:
+              - label:
+                  id: lbl_wf_icon
+                  x: 14
+                  y: 9
+                  text: "\uF1EB"
+                  text_font: montserrat_16
+                  text_color: 0x7D8391
+              - label:
+                  id: lbl_wf_state
+                  x: 40
+                  y: 8
+                  width: 250
+                  long_mode: DOT
+                  text: "-"
+                  text_font: txt_16
+                  text_color: 0xE8EAF0
+              - label:
+                  id: lbl_wf_detail
+                  x: 14
+                  y: 34
+                  width: 280
+                  long_mode: DOT
+                  text: ""
+                  text_font: txt_12
+                  text_color: 0x9AA0AD
+              # Wi-Fi off (kept after a restart) / on
+              - button:
+                  x: 300
+                  y: 14
+                  width: 150
+                  height: 44
+                  radius: 22
+                  bg_color: 0x1E222B
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x2A2F3A
+                  widgets:
+                    - label:
+                        id: lbl_wf_off
+                        align: CENTER
+                        text: !lambda "return std::string(tr(S_WIFI_DISCONNECT));"
+                        text_font: txt_12
+                        text_color: 0xC9CDD6
+                        text_letter_space: 1
+                  on_click:
+                    - lambda: |-
+                        wifi_ui::set_off(!wifi_ui::is_off());
+                        id(wifi_connecting_ms) = 0;
+                        if (!wifi_ui::is_off()) wifi_ui::scan();
+                    - script.execute: wifi_refresh
+        # ---- Networks ---------------------------------------------------------
+        - label:
+            x: 16
+            y: 138
+            text: !lambda "return std::string(tr(S_WIFI_NEARBY));"
+            text_font: txt_12
+            text_color: 0x5A606C
+            text_letter_space: 3
+        - button:
+            x: 340
+            y: 130
+            width: 132
+            height: 30
+            radius: 15
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: !lambda "return std::string(tr(S_WIFI_REFRESH));"
+                  text_font: txt_12
+                  text_color: 0xC9CDD6
+                  text_letter_space: 1
+            on_click:
+              - lambda: wifi_ui::scan();
+              - script.execute: wifi_refresh
+        # List built by wifi_ui::rows_build (on_boot)
+        - obj:
+            id: wf_panel
+            x: 8
+            y: 166
+            width: 464
+            height: 150
+            radius: 0
+            bg_opa: 0%
+            border_width: 0
+            pad_all: 0
+            scrollable: false
+        - label:
+            id: lbl_wf_scanning
+            x: 16
+            y: 180
+            text: !lambda "return std::string(tr(S_WIFI_SEARCHING));"
+            text_font: txt_14
+            text_color: 0x7D8391
+            hidden: true
+
+    # =======================================================================
+    # Wi-Fi password: AZERTY keyboard (wifi_ui::azerty), show / hide,
+    # connect; forget (remembered networks only)
+    # =======================================================================
+    - id: page_wifi_pass
+      bg_color: 0x000000
+      bg_grad_dir: NONE
+      text_color: 0xE8EAF0
+      text_font: txt_14
+      scrollable: false
+      widgets:
+        - button:
+            x: 8
+            y: 8
+            width: 44
+            height: 36
+            radius: 18
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF053"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - lambda: gesture_go(id(page_wifi)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
+        - label:
+            id: lbl_wp_title
+            x: 62
+            y: 17
+            width: 290
+            long_mode: DOT
+            text: ""
+            text_font: txt_16
+            text_color: 0xE8EAF0
+        - button:
+            id: btn_wp_forget
+            x: 360
+            y: 8
+            width: 112
+            height: 36
+            radius: 18
+            bg_color: 0x3A1418
+            border_width: 1
+            border_color: 0xFF4D5E
+            shadow_width: 0
+            hidden: true
+            pressed:
+              bg_color: 0x4A1A20
+            widgets:
+              - label:
+                  align: CENTER
+                  text: !lambda "return std::string(tr(S_PROBE_BTN_FORGET));"
+                  text_font: txt_12
+                  text_color: 0xFF8A8A
+                  text_letter_space: 1
+            on_click:
+              - lambda: |-
+                  wifi_ui::forget(id(wifi_target));
+                  gesture_go(id(page_wifi)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
+              - script.execute: wifi_refresh
+        - textarea:
+            id: ta_wp
+            x: 8
+            y: 52
+            width: 300
+            height: 44
+            one_line: true
+            password_mode: true
+            max_length: 64
+            placeholder_text: !lambda "return std::string(tr(S_WIFI_PASSWORD));"
+            text_font: txt_16
+        # Show / hide the password
+        - button:
+            x: 314
+            y: 52
+            width: 44
+            height: 44
+            radius: 12
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF06E"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - lambda: lv_textarea_set_password_mode(id(ta_wp), !lv_textarea_get_password_mode(id(ta_wp)));
+        - button:
+            x: 364
+            y: 52
+            width: 108
+            height: 44
+            radius: 12
+            bg_color: 0xFF6A1A
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0xC9521A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: !lambda "return std::string(tr(S_WIFI_CONNECT));"
+                  text_font: txt_12
+                  text_color: 0xFFFFFF
+                  text_letter_space: 1
+            on_click:
+              - script.execute: wifi_pass_connect
+        - keyboard:
+            id: kb_wp
+            align: TOP_LEFT   # (LVGL's default for a keyboard: bottom, y would push it off screen)
+            x: 0
+            y: 104
+            width: 480
+            height: 216
+            textarea: ta_wp
+            mode: TEXT_LOWER
+            on_ready:
+              - script.execute: wifi_pass_connect
+
     - id: page_settime
       bg_color: 0x000000
       bg_grad_dir: NONE
@@ -6792,8 +7957,10 @@ lvgl:
                   text_font: txt_b16
                   text_color: 0xC9CDD6
                   text_letter_space: 2
+            # Later: the splash, still, "time not set" (a touch on it proposes
+            # the time setting page again, splash::on_end_)
             on_click:
-              - script.execute: settime_close
+              - lambda: splash::show_idle(tr(S_SPLASH_NO_TIME));
         - button:
             id: btn_st_ok
             x: 252
@@ -6816,13 +7983,354 @@ lvgl:
             on_click:
               - script.execute: settime_apply
 
-    - id: page_settings
-      # Swipe: right = previous tab, left = next (slide),
-      # up = back to the main screen (the shutter slides up)
+    # =======================================================================
+    # Settings menu: one tile per settings page (fast fade to it); the
+    # pages keep their tabs and swipes between them, their back arrow
+    # comes back here. Wi-Fi and Bluetooth probe pages come back here too
+    # when opened from it (sub_return), to the main screen otherwise.
+    # =======================================================================
+    - id: page_settings_menu
+      # Swipe: up = back to the main screen (shutter), right = main screen,
+      # left = first settings page (Écran)
       on_gesture:
         - lambda: |-
             lv_dir_t d = gesture_dir();
             if (d == LV_DIR_RIGHT) { gesture_go(id(page_main)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT); }
+            else if (d == LV_DIR_LEFT) { gesture_go(id(page_settings)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT); }
+            else if (d == LV_DIR_TOP) { gesture_go(id(page_main)->obj, LV_SCREEN_LOAD_ANIM_OUT_TOP); }
+      bg_color: 0x000000
+      bg_grad_dir: NONE
+      text_color: 0xE8EAF0
+      text_font: txt_14
+      scrollable: false
+      widgets:
+        - button:
+            x: 8
+            y: 8
+            width: 44
+            height: 36
+            radius: 18
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF053"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - lvgl.page.show:
+                  id: page_main
+                  animation: FADE_IN
+                  time: ${fade_ms}ms
+        - label:
+            x: 62
+            y: 17
+            text: !lambda "return std::string(tr(S_SET_TITLE));"
+            text_font: txt_16
+            text_color: 0xE8EAF0
+            text_letter_space: 1
+        - button:
+            x: 13
+            y: 62
+            width: 106
+            height: 114
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x2A2F3A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  id: mi_screen
+                  align: CENTER
+                  y: -18
+                  text: "\uF03E"
+                  text_font: montserrat_28
+                  text_color: 0xFF8A2B
+              - label:
+                  align: CENTER
+                  y: 20
+                  text: !lambda "return std::string(tr(S_SET_TAB_SCREEN));"
+                  text_font: txt_14
+                  text_color: 0xE8EAF0
+              - label:
+                  id: mi_screen_st
+                  align: CENTER
+                  y: 40
+                  width: 98
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+                  text_font: txt_12
+                  text_color: 0x7D8391
+            on_click:
+              - lvgl.page.show:
+                  id: page_settings
+                  animation: FADE_IN
+                  time: ${fade_ms}ms
+        - button:
+            x: 129
+            y: 62
+            width: 106
+            height: 114
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x2A2F3A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  id: mi_sound
+                  align: CENTER
+                  y: -18
+                  text: "\uF028"
+                  text_font: montserrat_28
+                  text_color: 0xFF8A2B
+              - label:
+                  align: CENTER
+                  y: 20
+                  text: !lambda "return std::string(tr(S_SET_TAB_SOUND));"
+                  text_font: txt_14
+                  text_color: 0xE8EAF0
+              - label:
+                  id: mi_sound_st
+                  align: CENTER
+                  y: 40
+                  width: 98
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+                  text_font: txt_12
+                  text_color: 0x7D8391
+            on_click:
+              - lvgl.page.show:
+                  id: page_sound
+                  animation: FADE_IN
+                  time: ${fade_ms}ms
+        - button:
+            x: 245
+            y: 62
+            width: 106
+            height: 114
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x2A2F3A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  id: mi_theme
+                  align: CENTER
+                  y: -18
+                  text: "\uF043"
+                  text_font: montserrat_28
+                  text_color: 0xFF8A2B
+              - label:
+                  align: CENTER
+                  y: 20
+                  text: !lambda "return std::string(tr(S_SET_TAB_THEME));"
+                  text_font: txt_14
+                  text_color: 0xE8EAF0
+              - label:
+                  id: mi_theme_st
+                  align: CENTER
+                  y: 40
+                  width: 98
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+                  text_font: txt_12
+                  text_color: 0x7D8391
+            on_click:
+              - lvgl.page.show:
+                  id: page_theme
+                  animation: FADE_IN
+                  time: ${fade_ms}ms
+        - button:
+            x: 361
+            y: 62
+            width: 106
+            height: 114
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x2A2F3A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  id: mi_oven
+                  align: CENTER
+                  y: -18
+                  text: "\uF0E7"
+                  text_font: montserrat_28
+                  text_color: 0xFF8A2B
+              - label:
+                  align: CENTER
+                  y: 20
+                  text: !lambda "return std::string(tr(S_SET_TAB_OVEN));"
+                  text_font: txt_14
+                  text_color: 0xE8EAF0
+              - label:
+                  id: mi_oven_st
+                  align: CENTER
+                  y: 40
+                  width: 98
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+                  text_font: txt_12
+                  text_color: 0x7D8391
+            on_click:
+              - script.execute: apply_powers
+              - lvgl.page.show:
+                  id: page_powers
+                  animation: FADE_IN
+                  time: ${fade_ms}ms
+        - button:
+            x: 71
+            y: 186
+            width: 106
+            height: 114
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x2A2F3A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  id: mi_wifi
+                  align: CENTER
+                  y: -18
+                  text: "\uF1EB"
+                  text_font: montserrat_28
+                  text_color: 0xFF8A2B
+              - label:
+                  align: CENTER
+                  y: 20
+                  text: !lambda "return std::string(tr(S_MENU_WIFI));"
+                  text_font: txt_14
+                  text_color: 0xE8EAF0
+              - label:
+                  id: mi_wifi_st
+                  align: CENTER
+                  y: 40
+                  width: 98
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+                  text_font: txt_12
+                  text_color: 0x7D8391
+            on_click:
+              - lambda: id(sub_return) = id(page_settings_menu)->obj;
+              - script.execute: wifi_open
+        - button:
+            x: 187
+            y: 186
+            width: 106
+            height: 114
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x2A2F3A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  id: mi_bt
+                  align: CENTER
+                  y: -18
+                  text: "\uF293"
+                  text_font: montserrat_28
+                  text_color: 0xFF8A2B
+              - label:
+                  align: CENTER
+                  y: 20
+                  text: !lambda "return std::string(tr(S_MENU_BT));"
+                  text_font: txt_14
+                  text_color: 0xE8EAF0
+              - label:
+                  id: mi_bt_st
+                  align: CENTER
+                  y: 40
+                  width: 98
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+                  text_font: txt_12
+                  text_color: 0x7D8391
+            on_click:
+              - lambda: |-
+                  id(sub_return) = id(page_settings_menu)->obj;
+                  lv_obj_add_flag(id(ble_list), LV_OBJ_FLAG_HIDDEN);
+              - script.execute: update_probe
+              - lvgl.page.show:
+                  id: page_probe
+                  animation: FADE_IN
+                  time: ${fade_ms}ms
+        - button:
+            x: 303
+            y: 186
+            width: 106
+            height: 114
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x2A2F3A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  id: mi_info
+                  align: CENTER
+                  y: -18
+                  text: "\uF00B"
+                  text_font: montserrat_28
+                  text_color: 0xFF8A2B
+              - label:
+                  align: CENTER
+                  y: 20
+                  text: !lambda "return std::string(tr(S_SET_TAB_INFO));"
+                  text_font: txt_14
+                  text_color: 0xE8EAF0
+              - label:
+                  id: mi_info_st
+                  align: CENTER
+                  y: 40
+                  width: 98
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+                  text_font: txt_12
+                  text_color: 0x7D8391
+            on_click:
+              - script.execute: update_info
+              - lvgl.page.show:
+                  id: page_info
+                  animation: FADE_IN
+                  time: ${fade_ms}ms
+    - id: page_settings
+      # Swipe: right = back to the settings menu, left = next page (slide),
+      # up = back to the main screen (the shutter slides up)
+      on_gesture:
+        - lambda: |-
+            lv_dir_t d = gesture_dir();
+            if (d == LV_DIR_RIGHT) { gesture_go(id(page_settings_menu)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT); }
             else if (d == LV_DIR_LEFT) { gesture_go(id(page_sound)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT); }
             else if (d == LV_DIR_TOP) { gesture_go(id(page_main)->obj, LV_SCREEN_LOAD_ANIM_OUT_TOP); }
       bg_color: 0x000000
@@ -6850,107 +8358,51 @@ lvgl:
                   text_color: 0xC9CDD6
             on_click:
               - lvgl.page.show:
-                  id: page_main
+                  id: page_settings_menu
                   animation: FADE_IN
-                  time: 200ms
+                  time: ${fade_ms}ms
         - label:
             x: 62
             y: 17
-            text: !lambda "return std::string(tr(S_SET_TITLE));"
+            text: !lambda "return std::string(tr(S_SET_TAB_SCREEN));"
             text_font: txt_16
             text_color: 0xE8EAF0
             text_letter_space: 1
-        - button:
-            align: TOP_RIGHT
-            x: -74
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_OVEN));"
-                  text_font: txt_14
-            on_click:
-              - script.execute: apply_powers
-              - lvgl.page.show: page_powers
+        # Next page (same as a swipe to the left): its name and a chevron;
+        # width follows the text (no truncation: a cut text would not be
+        # found again by i18n_relabel)
         - button:
             align: TOP_RIGHT
             x: -8
             y: 8
-            width: 62
-            height: 34
-            radius: 17
+            width: SIZE_CONTENT
+            height: 36
+            radius: 18
+            pad_left: 16
+            pad_right: 14
+            layout:
+              type: FLEX
+              flex_flow: ROW
+              flex_align_main: CENTER
+              flex_align_cross: CENTER
+              flex_align_track: CENTER
+              pad_column: 8
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
-            text_color: 0x9AA0AD
+            pressed:
+              bg_color: 0x2A2F3A
             widgets:
               - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_INFO));"
-                  text_font: txt_14
-            on_click:
-              - script.execute: update_info
-              - lvgl.page.show: page_info
-        # Tabs: Écran (active) | Son | Thème | Four | Infos
-        - button:
-            id: tab_screen_active
-            clickable: false   # current tab: no action
-            align: TOP_RIGHT
-            x: -272
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            border_width: 1
-            shadow_width: 0
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_SCREEN));"
-                  text_font: txt_14
-        - button:
-            align: TOP_RIGHT
-            x: -140
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_THEME));"
-                  text_font: txt_14
-            on_click:
-              - lvgl.page.show: page_theme
-        - button:
-            align: TOP_RIGHT
-            x: -206
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
                   text: !lambda "return std::string(tr(S_SET_TAB_SOUND));"
                   text_font: txt_14
+                  text_color: 0xC9CDD6
+              - label:
+                  text: "\uF054"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
             on_click:
-              - lvgl.page.show: page_sound
+              - lambda: gesture_go(id(page_sound)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
 
         # ---- Brightness card ----------------------------------------------
         - obj:
@@ -7138,12 +8590,12 @@ lvgl:
     # Réglages > Son page
     # =======================================================================
     - id: page_sound
-      # Swipe: right = previous tab, left = next (slide),
+      # Swipe: right = back to the settings menu, left = next page (slide),
       # up = back to the main screen (the shutter slides up)
       on_gesture:
         - lambda: |-
             lv_dir_t d = gesture_dir();
-            if (d == LV_DIR_RIGHT) { gesture_go(id(page_settings)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT); }
+            if (d == LV_DIR_RIGHT) { gesture_go(id(page_settings_menu)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT); }
             else if (d == LV_DIR_LEFT) { gesture_go(id(page_theme)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT); }
             else if (d == LV_DIR_TOP) { gesture_go(id(page_main)->obj, LV_SCREEN_LOAD_ANIM_OUT_TOP); }
       bg_color: 0x000000
@@ -7171,107 +8623,51 @@ lvgl:
                   text_color: 0xC9CDD6
             on_click:
               - lvgl.page.show:
-                  id: page_main
+                  id: page_settings_menu
                   animation: FADE_IN
-                  time: 200ms
+                  time: ${fade_ms}ms
         - label:
             x: 62
             y: 17
-            text: !lambda "return std::string(tr(S_SET_TITLE));"
+            text: !lambda "return std::string(tr(S_SET_TAB_SOUND));"
             text_font: txt_16
             text_color: 0xE8EAF0
             text_letter_space: 1
-        - button:
-            align: TOP_RIGHT
-            x: -74
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_OVEN));"
-                  text_font: txt_14
-            on_click:
-              - script.execute: apply_powers
-              - lvgl.page.show: page_powers
+        # Next page (same as a swipe to the left): its name and a chevron;
+        # width follows the text (no truncation: a cut text would not be
+        # found again by i18n_relabel)
         - button:
             align: TOP_RIGHT
             x: -8
             y: 8
-            width: 62
-            height: 34
-            radius: 17
+            width: SIZE_CONTENT
+            height: 36
+            radius: 18
+            pad_left: 16
+            pad_right: 14
+            layout:
+              type: FLEX
+              flex_flow: ROW
+              flex_align_main: CENTER
+              flex_align_cross: CENTER
+              flex_align_track: CENTER
+              pad_column: 8
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
-            text_color: 0x9AA0AD
+            pressed:
+              bg_color: 0x2A2F3A
             widgets:
               - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_INFO));"
-                  text_font: txt_14
-            on_click:
-              - script.execute: update_info
-              - lvgl.page.show: page_info
-        # Tabs: Écran | Son (active) | Thème | Four | Infos
-        - button:
-            align: TOP_RIGHT
-            x: -272
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_SCREEN));"
-                  text_font: txt_14
-            on_click:
-              - lvgl.page.show: page_settings
-        - button:
-            id: tab_sound_active
-            clickable: false   # current tab: no action
-            align: TOP_RIGHT
-            x: -206
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            border_width: 1
-            shadow_width: 0
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_SOUND));"
-                  text_font: txt_14
-        - button:
-            align: TOP_RIGHT
-            x: -140
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
                   text: !lambda "return std::string(tr(S_SET_TAB_THEME));"
                   text_font: txt_14
+                  text_color: 0xC9CDD6
+              - label:
+                  text: "\uF054"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
             on_click:
-              - lvgl.page.show: page_theme
+              - lambda: gesture_go(id(page_theme)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
 
         # ---- Preheat sound volume -------------------------------------------
         - obj:
@@ -7526,12 +8922,12 @@ lvgl:
     # Réglages > Thème page
     # =======================================================================
     - id: page_theme
-      # Swipe: right = previous tab, left = next (slide),
+      # Swipe: right = back to the settings menu, left = next page (slide),
       # up = back to the main screen (the shutter slides up)
       on_gesture:
         - lambda: |-
             lv_dir_t d = gesture_dir();
-            if (d == LV_DIR_RIGHT) { gesture_go(id(page_sound)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT); }
+            if (d == LV_DIR_RIGHT) { gesture_go(id(page_settings_menu)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT); }
             else if (d == LV_DIR_LEFT) { id(apply_powers).execute(); gesture_go(id(page_powers)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT); }
             else if (d == LV_DIR_TOP) { gesture_go(id(page_main)->obj, LV_SCREEN_LOAD_ANIM_OUT_TOP); }
       bg_color: 0x000000
@@ -7559,107 +8955,51 @@ lvgl:
                   text_color: 0xC9CDD6
             on_click:
               - lvgl.page.show:
-                  id: page_main
+                  id: page_settings_menu
                   animation: FADE_IN
-                  time: 200ms
+                  time: ${fade_ms}ms
         - label:
             x: 62
             y: 17
-            text: !lambda "return std::string(tr(S_SET_TITLE));"
+            text: !lambda "return std::string(tr(S_SET_TAB_THEME));"
             text_font: txt_16
             text_color: 0xE8EAF0
             text_letter_space: 1
-        - button:
-            align: TOP_RIGHT
-            x: -74
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_OVEN));"
-                  text_font: txt_14
-            on_click:
-              - script.execute: apply_powers
-              - lvgl.page.show: page_powers
+        # Next page (same as a swipe to the left): its name and a chevron;
+        # width follows the text (no truncation: a cut text would not be
+        # found again by i18n_relabel)
         - button:
             align: TOP_RIGHT
             x: -8
             y: 8
-            width: 62
-            height: 34
-            radius: 17
+            width: SIZE_CONTENT
+            height: 36
+            radius: 18
+            pad_left: 16
+            pad_right: 14
+            layout:
+              type: FLEX
+              flex_flow: ROW
+              flex_align_main: CENTER
+              flex_align_cross: CENTER
+              flex_align_track: CENTER
+              pad_column: 8
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
-            text_color: 0x9AA0AD
+            pressed:
+              bg_color: 0x2A2F3A
             widgets:
               - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_INFO));"
+                  text: !lambda "return std::string(tr(S_SET_TAB_OVEN));"
                   text_font: txt_14
+                  text_color: 0xC9CDD6
+              - label:
+                  text: "\uF054"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
             on_click:
-              - script.execute: update_info
-              - lvgl.page.show: page_info
-        # Tabs: Écran | Son | Thème (active) | Four | Infos
-        - button:
-            align: TOP_RIGHT
-            x: -272
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_SCREEN));"
-                  text_font: txt_14
-            on_click:
-              - lvgl.page.show: page_settings
-        - button:
-            align: TOP_RIGHT
-            x: -206
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_SOUND));"
-                  text_font: txt_14
-            on_click:
-              - lvgl.page.show: page_sound
-        - button:
-            id: tab_theme_active
-            clickable: false   # current tab: no action
-            align: TOP_RIGHT
-            x: -140
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            border_width: 1
-            shadow_width: 0
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_THEME));"
-                  text_font: txt_14
+              - lambda: id(apply_powers).execute(); gesture_go(id(page_powers)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
 
         - obj:
             x: 8
@@ -7859,13 +9199,13 @@ lvgl:
     # Réglages > Four page: heating element power
     # =======================================================================
     - id: page_powers
-      # Swipe: right = previous tab, left = next (slide),
+      # Swipe: right = back to the settings menu, left = next page (slide),
       # up = back to the main screen (the shutter slides up)
       on_gesture:
         - lambda: |-
             lv_dir_t d = gesture_dir();
-            if (d == LV_DIR_RIGHT) { gesture_go(id(page_theme)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT); }
-            else if (d == LV_DIR_LEFT) { id(update_info).execute(); gesture_go(id(page_info)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT); }
+            if (d == LV_DIR_RIGHT) { gesture_go(id(page_settings_menu)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT); }
+            else if (d == LV_DIR_LEFT) { id(next_to_wifi).execute(); }
             else if (d == LV_DIR_TOP) { gesture_go(id(page_main)->obj, LV_SCREEN_LOAD_ANIM_OUT_TOP); }
       bg_color: 0x000000
       bg_grad_dir: NONE
@@ -7892,105 +9232,51 @@ lvgl:
                   text_color: 0xC9CDD6
             on_click:
               - lvgl.page.show:
-                  id: page_main
+                  id: page_settings_menu
                   animation: FADE_IN
-                  time: 200ms
+                  time: ${fade_ms}ms
         - label:
             x: 62
             y: 17
-            text: !lambda "return std::string(tr(S_SET_TITLE));"
+            text: !lambda "return std::string(tr(S_SET_TAB_OVEN));"
             text_font: txt_16
             text_color: 0xE8EAF0
             text_letter_space: 1
-        - button:
-            align: TOP_RIGHT
-            x: -272
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_SCREEN));"
-                  text_font: txt_14
-            on_click:
-              - lvgl.page.show: page_settings
-        - button:
-            align: TOP_RIGHT
-            x: -206
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_SOUND));"
-                  text_font: txt_14
-            on_click:
-              - lvgl.page.show: page_sound
-        - button:
-            align: TOP_RIGHT
-            x: -140
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_THEME));"
-                  text_font: txt_14
-            on_click:
-              - lvgl.page.show: page_theme
-        - button:
-            id: tab_oven_active
-            clickable: false   # current tab: no action
-            align: TOP_RIGHT
-            x: -74
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            border_width: 1
-            shadow_width: 0
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_OVEN));"
-                  text_font: txt_14
+        # Next page (same as a swipe to the left): its name and a chevron;
+        # width follows the text (no truncation: a cut text would not be
+        # found again by i18n_relabel)
         - button:
             align: TOP_RIGHT
             x: -8
             y: 8
-            width: 62
-            height: 34
-            radius: 17
+            width: SIZE_CONTENT
+            height: 36
+            radius: 18
+            pad_left: 16
+            pad_right: 14
+            layout:
+              type: FLEX
+              flex_flow: ROW
+              flex_align_main: CENTER
+              flex_align_cross: CENTER
+              flex_align_track: CENTER
+              pad_column: 8
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
-            text_color: 0x9AA0AD
+            pressed:
+              bg_color: 0x2A2F3A
             widgets:
               - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_INFO));"
+                  text: !lambda "return std::string(tr(S_MENU_WIFI));"
                   text_font: txt_14
+                  text_color: 0xC9CDD6
+              - label:
+                  text: "\uF054"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
             on_click:
-              - script.execute: update_info
-              - lvgl.page.show: page_info
+              - script.execute: next_to_wifi
 
         - obj:
             x: 8
@@ -8195,9 +9481,17 @@ lvgl:
     # raw data, scan and pairing
     # =======================================================================
     - id: page_probe
+      # Swipe: right = back (settings menu, or main page if opened from the
+      # main page), left = next page (slide)
       on_gesture:
         - lambda: |-
-            if (gesture_dir() == LV_DIR_RIGHT) { id(close_subpage).execute(); }
+            lv_dir_t d = gesture_dir();
+            if (d == LV_DIR_RIGHT) {
+              lv_obj_t *p = id(sub_return) != nullptr ? id(sub_return) : id(page_main)->obj;
+              id(sub_return) = nullptr;
+              gesture_go(p, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
+            }
+            else if (d == LV_DIR_LEFT) { id(next_to_info).execute(); }
       bg_color: 0x000000
       bg_grad_dir: NONE
       text_color: 0xE8EAF0
@@ -8222,7 +9516,7 @@ lvgl:
                   text_font: montserrat_16
                   text_color: 0xC9CDD6
             on_click:
-              - script.execute: close_subpage
+              - script.execute: close_hub
         - label:
             x: 62
             y: 17
@@ -8230,6 +9524,122 @@ lvgl:
             text_font: txt_16
             text_color: 0xE8EAF0
             text_letter_space: 1
+        # Slot 1 (up to 3 probes): the page shows and pairs this slot; icon
+        # in the state color of its probe (update_probe)
+        - button:
+            id: btn_pr_slot1
+            align: TOP_RIGHT
+            x: -206
+            y: 8
+            width: 50
+            height: 36
+            radius: 18
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            checked:
+              bg_color: 0x3A3F4A
+            widgets:
+              - label:
+                  id: lbl_pr_slot1
+                  align: CENTER
+                  text: "\uF293 1"
+                  text_font: montserrat_14
+                  text_color: 0x7D8391
+            on_click:
+              - lambda: ble_probe::sel = 0;
+              - script.execute: update_probe
+        # Slot 2 (up to 3 probes): the page shows and pairs this slot; icon
+        # in the state color of its probe (update_probe)
+        - button:
+            id: btn_pr_slot2
+            align: TOP_RIGHT
+            x: -150
+            y: 8
+            width: 50
+            height: 36
+            radius: 18
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            checked:
+              bg_color: 0x3A3F4A
+            widgets:
+              - label:
+                  id: lbl_pr_slot2
+                  align: CENTER
+                  text: "\uF293 2"
+                  text_font: montserrat_14
+                  text_color: 0x7D8391
+            on_click:
+              - lambda: ble_probe::sel = 1;
+              - script.execute: update_probe
+        # Slot 3 (up to 3 probes): the page shows and pairs this slot; icon
+        # in the state color of its probe (update_probe)
+        - button:
+            id: btn_pr_slot3
+            align: TOP_RIGHT
+            x: -94
+            y: 8
+            width: 50
+            height: 36
+            radius: 18
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            checked:
+              bg_color: 0x3A3F4A
+            widgets:
+              - label:
+                  id: lbl_pr_slot3
+                  align: CENTER
+                  text: "\uF293 3"
+                  text_font: montserrat_14
+                  text_color: 0x7D8391
+            on_click:
+              - lambda: ble_probe::sel = 2;
+              - script.execute: update_probe
+        # Next page (same as a swipe to the left): its name and a chevron;
+        # width follows the text (no truncation: a cut text would not be
+        # found again by i18n_relabel)
+        - button:
+            align: TOP_RIGHT
+            x: -8
+            y: 8
+            width: SIZE_CONTENT
+            height: 36
+            radius: 18
+            pad_left: 16
+            pad_right: 14
+            layout:
+              type: FLEX
+              flex_flow: ROW
+              flex_align_main: CENTER
+              flex_align_cross: CENTER
+              flex_align_track: CENTER
+              pad_column: 8
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  text: !lambda "return std::string(tr(S_SET_TAB_INFO));"
+                  text_font: txt_14
+                  text_color: 0xC9CDD6
+              - label:
+                  text: "\uF054"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - script.execute: next_to_info
 
         # ---- State of the paired probe ----------------------------------------
         - obj:
@@ -8307,6 +9717,7 @@ lvgl:
             scrollable: false
             widgets:
               - label:
+                  id: lbl_pr_sect
                   x: 14
                   y: 8
                   text: !lambda "return std::string(tr(S_PROBE_TEMPS));"
@@ -8341,7 +9752,7 @@ lvgl:
                   text: "--"
                   text_font: temp_60
                   text_color: 0xE8EAF0
-              # Probe charge (supercapacitor): caption, icon + %, voltage
+              # Probe charge: caption, icon + %, raw level (hex)
               - label:
                   id: lbl_pr_bat_c
                   x: 388
@@ -8364,13 +9775,13 @@ lvgl:
                   text_font: txt_16
                   text_color: 0xE8EAF0
               - label:
-                  id: lbl_pr_volt
+                  id: lbl_pr_level
                   x: 388
                   y: 68
                   text: ""
                   text_font: txt_12
                   text_color: 0x5A606C
-              # Estimated battery life, below the voltage
+              # Estimated battery life, below the raw level
               - label:
                   id: lbl_pr_life
                   x: 388
@@ -8498,12 +9909,12 @@ lvgl:
                     - lambda: lv_obj_add_flag(id(ble_list), LV_OBJ_FLAG_HIDDEN);
 
     - id: page_info
-      # Swipe: right = previous tab (slide), up = back
+      # Swipe: right = back to the settings menu (slide), up = back
       # to the main screen (the shutter slides up)
       on_gesture:
         - lambda: |-
             lv_dir_t d = gesture_dir();
-            if (d == LV_DIR_RIGHT) { id(apply_powers).execute(); gesture_go(id(page_powers)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT); }
+            if (d == LV_DIR_RIGHT) { gesture_go(id(page_settings_menu)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT); }
             else if (d == LV_DIR_TOP) { gesture_go(id(page_main)->obj, LV_SCREEN_LOAD_ANIM_OUT_TOP); }
       bg_color: 0x000000
       bg_grad_dir: NONE
@@ -8530,105 +9941,16 @@ lvgl:
                   text_color: 0xC9CDD6
             on_click:
               - lvgl.page.show:
-                  id: page_main
+                  id: page_settings_menu
                   animation: FADE_IN
-                  time: 200ms
+                  time: ${fade_ms}ms
         - label:
             x: 62
             y: 17
-            text: !lambda "return std::string(tr(S_SET_TITLE));"
+            text: !lambda "return std::string(tr(S_SET_TAB_INFO));"
             text_font: txt_16
             text_color: 0xE8EAF0
             text_letter_space: 1
-        - button:
-            align: TOP_RIGHT
-            x: -74
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_OVEN));"
-                  text_font: txt_14
-            on_click:
-              - script.execute: apply_powers
-              - lvgl.page.show: page_powers
-        - button:
-            align: TOP_RIGHT
-            x: -272
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_SCREEN));"
-                  text_font: txt_14
-            on_click:
-              - lvgl.page.show: page_settings
-        - button:
-            align: TOP_RIGHT
-            x: -206
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_SOUND));"
-                  text_font: txt_14
-            on_click:
-              - lvgl.page.show: page_sound
-        - button:
-            align: TOP_RIGHT
-            x: -140
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            text_color: 0x9AA0AD
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_THEME));"
-                  text_font: txt_14
-            on_click:
-              - lvgl.page.show: page_theme
-        - button:
-            id: tab_info_active
-            clickable: false   # current tab: no action
-            align: TOP_RIGHT
-            x: -8
-            y: 8
-            width: 62
-            height: 34
-            radius: 17
-            border_width: 1
-            shadow_width: 0
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_SET_TAB_INFO));"
-                  text_font: txt_14
 
         - obj:
             x: 8
@@ -8763,22 +10085,63 @@ lvgl:
                         id: relays_set
                         real: !lambda return x;
               # ---- On-screen CPU / free SRAM monitor (perf_overlay.h) -------------
+              # ---- Bluetooth probes: offline after (10 s - 5 min, steps of 10 s) ----
               - label:
                   x: 16
                   y: 328
+                  text: !lambda "return std::string(tr(S_INFO_PROBE_TIMEOUT));"
+                  text_font: txt_14
+                  text_color: 0xE8EAF0
+              - label:
+                  id: lbl_probe_timeout
+                  x: 332
+                  y: 328
+                  width: 100
+                  text_align: RIGHT
+                  text: ""
+                  text_font: txt_14
+                  text_color: 0x9AA0AD
+              - slider:
+                  id: sl_probe_timeout
+                  x: 26
+                  y: 356
+                  width: 396
+                  height: 8
+                  min_value: 1
+                  max_value: 30
+                  value: 12
+                  bg_color: 0x22262F
+                  bg_opa: 100%
+                  radius: 4
+                  indicator:
+                    bg_color: 0x5A9BFF
+                    radius: 4
+                  knob:
+                    bg_color: 0xFFFFFF
+                    pad_all: 6
+                  on_value:
+                    - lambda: |-
+                        id(probe_timeout_s) = (int) x * 10;
+                        ble_probe::timeout_s = id(probe_timeout_s);
+                    - script.execute: probe_timeout_show
+                  on_release:
+                    - script.execute: flash_commit
+              - label:
+                  x: 16
+                  y: 382
                   text: !lambda "return std::string(tr(S_INFO_PERF));"
                   text_font: txt_14
                   text_color: 0xE8EAF0
               - label:
                   x: 16
-                  y: 348
+                  y: 402
                   text: !lambda "return std::string(tr(S_INFO_PERF_DESC));"
                   text_font: txt_12
                   text_color: 0x9AA0AD
               - switch:
                   id: sw_perf
                   x: 380
-                  y: 330
+                  y: 384
                   width: 52
                   height: 28
                   bg_color: 0x22262F
@@ -8790,19 +10153,19 @@ lvgl:
                         perf_overlay::update(x);
               # ---- CPU per task (sysinfo.h, task_stats) ---------------------------
               # Diagnostic instrumentation: hidden without it (on_boot moves
-              # the widgets below up by 250 px)
+              # the widgets below up by 450 px)
               - label:
                   x: 16
-                  y: 370
+                  y: 424
                   text: !lambda "return std::string(tr(S_INFO_TASKS_TITLE));"
                   text_font: txt_12
                   text_color: 0x5A606C
                   text_letter_space: 3
               - obj:
                   x: 16
-                  y: 388
+                  y: 442
                   width: 432
-                  height: 222
+                  height: 422   # header + 24 rows (task_stats::text)
                   radius: 8
                   bg_color: 0x0F1115
                   border_width: 0
@@ -8840,14 +10203,14 @@ lvgl:
                         text_line_space: 1
               - label:
                   x: 16
-                  y: 620
+                  y: 874
                   text: !lambda "return std::string(tr(S_INFO_CHART_TEMP));"
                   text_font: txt_12
                   text_color: 0x5A606C
                   text_letter_space: 3
               - obj:
                   x: 16
-                  y: 638
+                  y: 892
                   width: 432
                   height: 80
                   radius: 8
@@ -8926,14 +10289,14 @@ lvgl:
                         text_color: 0x5A606C
               - label:
                   x: 16
-                  y: 728
+                  y: 982
                   text: !lambda "return std::string(tr(S_INFO_CHART_POWER));"
                   text_font: txt_12
                   text_color: 0x5A606C
                   text_letter_space: 3
               - obj:
                   x: 16
-                  y: 746
+                  y: 1000
                   width: 432
                   height: 50
                   radius: 8
@@ -9001,7 +10364,7 @@ lvgl:
               # ---- Energy use (estimated from the relays) --------------------------
               - label:
                   x: 16
-                  y: 806
+                  y: 1060
                   text: !lambda "return std::string(tr(S_INFO_ENERGY));"
                   text_font: txt_12
                   text_color: 0x5A606C
@@ -9009,7 +10372,7 @@ lvgl:
               - label:
                   id: lbl_energy
                   x: 16
-                  y: 826
+                  y: 1080
                   width: 432
                   text: "-"
                   text_font: txt_12
@@ -9019,7 +10382,7 @@ lvgl:
               - button:
                   id: btn_total_reset
                   x: 288
-                  y: 800
+                  y: 1054
                   width: 160
                   height: 30
                   radius: 15
@@ -9045,14 +10408,14 @@ lvgl:
               # ---- PID control: active settings and live state ----
               - label:
                   x: 16
-                  y: 882
+                  y: 1136
                   text: !lambda "return std::string(tr(S_INFO_PID));"
                   text_font: txt_12
                   text_color: 0x5A606C
                   text_letter_space: 3
               - label:
                   x: 16
-                  y: 904
+                  y: 1158
                   width: 80
                   long_mode: CLIP
                   text: !lambda "return std::string(tr(S_INFO_PID_LABELS_L));"
@@ -9062,7 +10425,7 @@ lvgl:
               - label:
                   id: lbl_pid_l
                   x: 98
-                  y: 904
+                  y: 1158
                   width: 136
                   long_mode: CLIP
                   text: "-"
@@ -9071,7 +10434,7 @@ lvgl:
                   text_color: 0xE8EAF0
               - label:
                   x: 240
-                  y: 904
+                  y: 1158
                   width: 76
                   long_mode: CLIP
                   text: !lambda "return std::string(tr(S_INFO_PID_LABELS_R));"
@@ -9081,7 +10444,7 @@ lvgl:
               - label:
                   id: lbl_pid_r
                   x: 318
-                  y: 904
+                  y: 1158
                   width: 140
                   long_mode: CLIP
                   text: "-"
@@ -9090,7 +10453,7 @@ lvgl:
                   text_color: 0xE8EAF0
               - label:
                   x: 16
-                  y: 1028
+                  y: 1282
                   text: !lambda "return std::string(tr(S_INFO_ERRORS));"
                   text_font: txt_12
                   text_color: 0x5A606C
@@ -9098,10 +10461,30 @@ lvgl:
               - label:
                   id: lbl_errors
                   x: 16
-                  y: 1046
+                  y: 1300
                   width: 432
                   long_mode: WRAP
                   text: !lambda "return std::string(tr(S_INFO_NO_ERRORS));"
+                  text_font: txt_12
+                  text_line_space: 3
+                  text_color: 0x9AA0AD
+              # ---- Main changes of this release (changelog.h, in English) ----
+              # Placed under the errors (their height varies: update_info)
+              - label:
+                  id: lbl_changes_t
+                  x: 16
+                  y: 1400
+                  text: !lambda "return std::string(tr(S_INFO_CHANGES));"
+                  text_font: txt_12
+                  text_color: 0x5A606C
+                  text_letter_space: 3
+              - label:
+                  id: lbl_changes
+                  x: 16
+                  y: 1418
+                  width: 432
+                  long_mode: WRAP
+                  text: !lambda "return std::string(FW_CHANGES);"
                   text_font: txt_12
                   text_line_space: 3
                   text_color: 0x9AA0AD

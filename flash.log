@@ -3,263 +3,3 @@ INFO Reading configuration four.yaml...
 INFO External components are overriding built-in components:
   source: C:\Users\Eric\esphome\esphome_ext
   components: font
-WARNING The 'image:' configuration format is deprecated and will be removed in ESPHome 2027.1.0. Images are now platforms of the 'image' component. Replace your 'image:' block with:
-
-image:
-  - platform: file
-    file: icons/fan.png
-    id: ic_fan
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/grill.png
-    id: ic_grill
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/bottom.png
-    id: ic_bottom
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_s.png
-    id: ic_fan_s
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/grill_s.png
-    id: ic_grill_s
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/bottom_s.png
-    id: ic_bottom_s
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/autotune_s.png
-    id: ic_autotune_s
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r0.png
-    id: ic_fan_r0
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r1.png
-    id: ic_fan_r1
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r2.png
-    id: ic_fan_r2
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r3.png
-    id: ic_fan_r3
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r4.png
-    id: ic_fan_r4
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r5.png
-    id: ic_fan_r5
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r6.png
-    id: ic_fan_r6
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/fan_r7.png
-    id: ic_fan_r7
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/grill_v0.png
-    id: ic_grill_v0
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/grill_v1.png
-    id: ic_grill_v1
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/grill_v2.png
-    id: ic_grill_v2
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/bottom_v0.png
-    id: ic_bottom_v0
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/bottom_v1.png
-    id: ic_bottom_v1
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/bottom_v2.png
-    id: ic_bottom_v2
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_soft_5.png
-    id: ic_flake_s5
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_soft_8.png
-    id: ic_flake_s8
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r0.png
-    id: ic_flake_c12_r0
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r1.png
-    id: ic_flake_c12_r1
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r2.png
-    id: ic_flake_c12_r2
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r3.png
-    id: ic_flake_c12_r3
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r4.png
-    id: ic_flake_c12_r4
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r5.png
-    id: ic_flake_c12_r5
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r6.png
-    id: ic_flake_c12_r6
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r7.png
-    id: ic_flake_c12_r7
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r8.png
-    id: ic_flake_c12_r8
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r9.png
-    id: ic_flake_c12_r9
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r10.png
-    id: ic_flake_c12_r10
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_12_r11.png
-    id: ic_flake_c12_r11
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r0.png
-    id: ic_flake_c17_r0
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r1.png
-    id: ic_flake_c17_r1
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r2.png
-    id: ic_flake_c17_r2
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r3.png
-    id: ic_flake_c17_r3
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r4.png
-    id: ic_flake_c17_r4
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r5.png
-    id: ic_flake_c17_r5
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r6.png
-    id: ic_flake_c17_r6
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r7.png
-    id: ic_flake_c17_r7
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r8.png
-    id: ic_flake_c17_r8
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r9.png
-    id: ic_flake_c17_r9
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r10.png
-    id: ic_flake_c17_r10
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/flake_crystal_17_r11.png
-    id: ic_flake_c17_r11
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/spectrum.png
-    id: ic_spectrum
-    type: RGB565
-    transparency: alpha_channel
-  - platform: file
-    file: icons/logo_stencil.png
-    id: ic_logo_stencil
-    type: GRAYSCALE
-    transparency: alpha_channel
-
-INFO Generating C++ source...
-INFO Setting CONFIG_LWIP_MAX_SOCKETS to 14 (TCP=6 [api=3, captive_portal=3], UDP=5 [captive_portal=1, mdns=2, web_server_idf=2], TCP_LISTEN=3 [api=1, ota=1, web_server_base=1])
-INFO LVGL will use hardware rotation via display driver
-INFO Compiling app... Build path: C:\esphb\RjadVoik\build\four-g
-INFO Checking ESP-IDF 5.5.6 framework ...
-INFO Checking ESP-IDF 5.5.6 framework installation ...
-INFO Checking ESP-IDF 5.5.6 Python environment ...
-INFO Serving IDF components from the local mirror at C:\esphb\idf\component_mirror
-INFO Build configuration is up to date
-[0/2] Re-checking globbed directories...[1/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_buffer.cpp.obj[2/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/audio/audio.cpp.obj[3/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/audio/audio_decoder.cpp.obj[4/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_overflow_buffer.cpp.obj[5/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/proto.cpp.obj[6/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_frame_helper.cpp.obj[7/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_frame_helper_plaintext.cpp.obj[8/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/subscribe_state.cpp.obj[9/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_pb2.cpp.obj[10/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_pb2_service.cpp.obj[11/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/list_entities.cpp.obj[12/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ble_device_base/scan_response_merger.cpp.obj[13/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_server.cpp.obj[14/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/user_services.cpp.obj[15/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/audio/audio_resampler.cpp.obj[16/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/audio/audio_transfer_buffer.cpp.obj[17/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/audio/audio_reader.cpp.obj[18/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/api/api_connection.cpp.obj[19/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/atexit_stubs.cpp.obj[20/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/binary_sensor/binary_sensor.cpp.obj[21/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/crash_handler.cpp.obj[22/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ble_client/automation.cpp.obj[23/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/climate/climate_mode.cpp.obj[24/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ble_client/ble_client.cpp.obj[25/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/gpio.cpp.obj[26/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/vasprintf_stubs.cpp.obj[27/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ble_client/sensor/ble_rssi_sensor.cpp.obj[28/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/button/button.cpp.obj[29/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ble_device_base/ble_device.cpp.obj[30/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ble_client/sensor/ble_sensor.cpp.obj[31/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/display/display_buffer.cpp.obj[32/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/hal.cpp.obj[33/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/helpers.cpp.obj[34/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/core.cpp.obj[35/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/climate/climate.cpp.obj[36/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/captive_portal/captive_portal.cpp.obj[37/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32/preferences.cpp.obj[38/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/display/display.cpp.obj[39/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble_tracker/bluedroid_stubs.cpp.obj[40/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble/bluedroid_gattc_order.cpp.obj[41/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble/bluedroid_hex_wraps.cpp.obj[42/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble/ble.cpp.obj[43/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble_client/ble_characteristic.cpp.obj[44/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/gpio/output/gpio_binary_output.cpp.obj[45/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble_client/ble_service.cpp.obj[46/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble_client/ble_client_base.cpp.obj[47/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/i2c/i2c.cpp.obj[48/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esp32_ble_tracker/esp32_ble_tracker.cpp.obj[49/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/font/font.cpp.obj[50/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ft63x6/ft63x6.cpp.obj[51/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esphome/ota/ota_esphome_inflate_session.cpp.obj[52/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esphome/ota/ota_esphome_udp.cpp.obj[53/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/esphome/ota/ota_esphome.cpp.obj[54/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/i2s_audio/speaker/i2s_audio_speaker_standard.cpp.obj[55/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/i2c/i2c_bus_esp_idf.cpp.obj[56/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/i2s_audio/speaker/i2s_audio_speaker.cpp.obj[57/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/integration/integration_sensor.cpp.obj[58/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/image/image.cpp.obj[59/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ledc/ledc_output.cpp.obj[60/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/key_provider/key_provider.cpp.obj[61/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/esp_color_correction.cpp.obj[62/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/esp_color_view.cpp.obj[63/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/esp_hsv_color.cpp.obj[64/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/json/json_util.cpp.obj[65/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/esp_range_view.cpp.obj[66/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/automation.cpp.obj[67/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/light_color_values.cpp.obj[68/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/addressable_light.cpp.obj[69/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/light_call.cpp.obj[70/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/light_effect.cpp.obj[71/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/logger/task_log_buffer_esp32.cpp.obj[72/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/md5/md5.cpp.obj[73/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/light_output.cpp.obj[74/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/network/network_component.cpp.obj[75/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/logger/logger_esp32.cpp.obj[76/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/light/light_state.cpp.obj[77/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/logger/logger.cpp.obj[78/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/max31865/max31865.cpp.obj[79/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/lvgl/lvgl_esphome.cpp.obj[80/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/mdns/mdns_component.cpp.obj[81/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/mdns/mdns_esp32.cpp.obj[82/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/mipi_spi/mipi_spi.cpp.obj[83/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/number/automation.cpp.obj[84/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/network/util.cpp.obj[85/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ota/ota_backend.cpp.obj[86/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/output/float_output.cpp.obj[87/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/ota/ota_backend_esp_idf.cpp.obj[88/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/pid/pid_autotuner.cpp.obj[89/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/number/number.cpp.obj[90/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/number/number_call.cpp.obj[91/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/pid/pid_controller.cpp.obj[92/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/psram/psram.cpp.obj[93/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/pid/pid_climate.cpp.obj[94/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/rtttl/rtttl.cpp.obj[95/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/restart/restart.cpp.obj[96/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/safe_mode/safe_mode.cpp.obj[97/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/script/script.cpp.obj[98/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/sha256/sha256.cpp.obj[99/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/select/select.cpp.obj[100/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/select/select_call.cpp.obj[101/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/sensor/sensor.cpp.obj[102/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/sntp/sntp_component.cpp.obj[103/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/sensor/filter.cpp.obj[104/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/socket/bsd_sockets_impl.cpp.obj[105/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/socket/socket.cpp.obj[106/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/time/posix_tz.cpp.obj[107/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/switch/switch.cpp.obj[108/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/spi/spi.cpp.obj[109/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/spi/spi_esp_idf.cpp.obj[110/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/template/binary_sensor/template_binary_sensor.cpp.obj[111/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/template/number/template_number.cpp.obj[112/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/template/select/template_select.cpp.obj[113/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/template/sensor/template_sensor.cpp.obj[114/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/template/switch/template_switch.cpp.obj[115/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/template/text_sensor/template_text_sensor.cpp.obj[116/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/text_sensor/text_sensor.cpp.obj[117/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/time/automation.cpp.obj[118/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/web_server_base/dns_server_esp32_idf.cpp.obj[119/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/time/real_time_clock.cpp.obj[120/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/uptime/sensor/uptime_seconds_sensor.cpp.obj[121/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/touchscreen/touchscreen.cpp.obj[122/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/watchdog/watchdog.cpp.obj[123/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/web_server_base/origin.cpp.obj[124/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/web_server_idf/multipart.cpp.obj[125/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/web_server/ota/ota_web_server.cpp.obj[126/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/web_server_base/web_server_base.cpp.obj[127/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/build_info_data.cpp.obj[128/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/web_server_idf/web_server_idf.cpp.obj[129/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/color.cpp.obj[130/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/wifi/wifi_component_esp_idf.cpp.obj[131/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/wifi_info/wifi_info_text_sensor.cpp.obj[132/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/wifi/wifi_component.cpp.obj[133/153] Performing build step for 'bootloader'[1/1] C:\WINDOWS\system32\cmd.exe /C "cd /D C:\esphb\RjadVoik\build\four-g\build\bootloader\esp-idf\esptool_py && C:\esphb\idf\penvs\5.5.6\Scripts\python.EXE C:/esphb/idf/frameworks/5.5.6/components/partition_table/check_sizes.py --offset 0x8000 bootloader 0x0 C:/esphb/RjadVoik/build/four-g/build/bootloader/bootloader.bin"
-Bootloader binary size 0x55b0 bytes. 0x2a50 bytes (33%) free.[134/153] No install step for 'bootloader'[135/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/components/wifi_signal/wifi_signal_sensor.cpp.obj[136/153] Completed 'bootloader'[137/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/gpio.cpp.obj[138/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/application.cpp.obj[139/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/component.cpp.obj[140/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/log.cpp.obj[141/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/entity_base.cpp.obj[142/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/helpers.cpp.obj[143/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/component_iterator.cpp.obj[144/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/time.cpp.obj[145/153] Building CXX object esp-idf/src/CMakeFiles/__idf_src.dir/esphome/core/wake/wake_freertos.cpp.obj

@@ -292,6 +292,8 @@
   X(S_SET_TAB_SCREEN,   "Écran",    "Display") \
   X(S_SET_TAB_THEME,    "Thème",    "Theme") \
   X(S_SET_TAB_SOUND,    "Son",      "Sound") \
+  X(S_MENU_WIFI,        "Wi-Fi",    "Wi-Fi") \
+  X(S_MENU_BT,          "Sonde BT", "BT probe") \
   X(S_SET_SAVED_NOTE,   "Réglages enregistrés automatiquement", "Settings saved automatically") \
   \
   /* ---- Settings > Écran ---- */ \
@@ -362,11 +364,31 @@
   X(S_DIAG_TEST_PASS,  "TEST TERMINÉ : OK - TOUCHER POUR FERMER", "TEST DONE: OK - TAP TO CLOSE") \
   X(S_DIAG_TEST_WARN,  "TEST TERMINÉ : AVERTISSEMENTS - TOUCHER POUR FERMER", "TEST DONE: WARNINGS - TAP TO CLOSE") \
   X(S_DIAG_TEST_FAIL,  "TEST TERMINÉ : ÉCHEC - TOUCHER POUR FERMER", "TEST DONE: FAILED - TAP TO CLOSE") \
+  X(S_WIFI_TITLE,     "Réseau Wi-Fi", "Wi-Fi network") \
+  X(S_WIFI_NEARBY,    "RÉSEAUX À PROXIMITÉ", "NETWORKS NEARBY") \
+  X(S_WIFI_REFRESH,   "ACTUALISER", "REFRESH") \
+  X(S_WIFI_DISCONNECT, "SE DÉCONNECTER", "DISCONNECT") \
+  X(S_WIFI_TURN_ON,   "ACTIVER", "TURN ON") \
+  X(S_FMT_WIFI_CONNECTED, "Connecté à %s", "Connected to %s") \
+  X(S_FMT_WIFI_DETAIL, "IP %s   signal %d dBm", "IP %s   signal %d dBm ") \
+  X(S_FMT_WIFI_CONNECTING, "Connexion à %s...", "Connecting to %s...") \
+  X(S_FMT_WIFI_FAILED, "Échec de connexion à %s", "Could not connect to %s") \
+  X(S_WIFI_OFF,       "Wi-Fi coupé", "Wi-Fi off") \
+  X(S_WIFI_OFF_NOTE,  "Aucun réseau, même après un redémarrage", "No network, even after a restart") \
+  X(S_WIFI_SEARCHING, "Recherche des réseaux...", "Searching for networks...") \
+  X(S_WIFI_SAVED,     "mémorisé", "saved") \
+  X(S_WIFI_OPEN,      "ouvert", "open") \
+  X(S_WIFI_SAVED_OUT, "mémorisé, hors de portée", "saved, out of range") \
+  X(S_WIFI_HOME_OUT,  "réseau du firmware, hors de portée", "firmware network, out of range") \
+  X(S_FMT_WIFI_NETWORK, "Réseau : %s", "Network: %s") \
+  X(S_WIFI_PASSWORD,  "Mot de passe", "Password") \
+  X(S_WIFI_CONNECT,   "SE CONNECTER", "CONNECT") \
   X(S_SETTIME_TITLE,  "RÉGLER L'HEURE", "SET THE TIME") \
   X(S_SETTIME_NOTE,   "Heure non reçue du réseau", "No time received from the network") \
   X(S_SETTIME_LATER,  "PLUS TARD", "LATER") \
   X(S_SETTIME_OK,     "VALIDER", "SET") \
   X(S_FMT_DIAG_TEST,   "TEST : %s - TOUCHER POUR ANNULER", "TEST: %s - TAP TO CANCEL") \
+  X(S_FMT_DIAG_ARM,    "TOUCHER POUR LANCER LES TESTS (AUTO DANS %d S)", "TAP TO START THE TESTS (AUTO IN %d S)") \
   X(S_DIAG_TEST_RUNNING, "TEST EN COURS - TOUCHER POUR ANNULER", "TEST RUNNING - TAP TO CANCEL") \
   X(S_INFO_TASKS_TITLE, "CPU PAR TÂCHE, EN % D'UN CŒUR (2 S)", "CPU PER TASK, IN % OF ONE CORE (2 S)") \
   X(S_INFO_TASK_COL_NAME, "Tâche", "Task") \
@@ -376,6 +398,10 @@
   X(S_INFO_TASK_REST,   "dont reste d'ESPHome", "of which rest of ESPHome") \
   X(S_INFO_PERF_DESC,   "En bas à gauche, sur toutes les pages", "Bottom left, on every page") \
   X(S_SPLASH_TAGLINE,   "DEPUIS 1683", "SINCE 1683") \
+  X(S_SPLASH_NO_TIME,   "Heure non définie  -  toucher l'écran pour la régler", "Time not set  -  tap the screen to set it") \
+  X(S_BOOT_WIFI_SEARCH, "Recherche des réseaux Wi-Fi...", "Looking for Wi-Fi networks...") \
+  X(S_FMT_BOOT_WIFI,    "Connexion au Wi-Fi « %s »...", "Connecting to Wi-Fi \"%s\"...") \
+  X(S_FMT_BOOT_NTP,     "Attente de la synchronisation de l'heure...  %d s", "Waiting for time synchronization...  %d s") \
   X(S_FMT_PERF_OVERLAY, "CPU %d %% / %d %%   SRAM libre %s", "CPU %d%% / %d%%   free SRAM %s") \
   X(S_HW_PROBE_EMULATED_SIM, "Émulée (simulation)", "Emulated (simulation)") \
   X(S_HW_PROBE_NONE,    "Émulée : aucune sonde réelle installée", "Emulated: no real probe installed") \
@@ -426,6 +452,12 @@
   X(S_FMT_BLE_DONE,     "%d appareils trouvés : %d avec un nom, %d sans nom", "%d devices found: %d named, %d unnamed") \
   X(S_BLE_NONE,         "Aucun appareil nommé", "No named device") \
   X(S_BLE_UNNAMED,      "(sans nom)", "(no name)") \
+  X(S_FMT_BLE_IN_SLOT,  "Sonde %d",   "Probe %d") \
+  X(S_PROBE_TEMP,       "Température", "Temperature") \
+  X(S_PROBE_HUM,        "Humidité (%)", "Humidity (%)") \
+  X(S_PROBE_SENSOR_VALS, "MESURES DU CAPTEUR", "SENSOR READINGS") \
+  X(S_INFO_PROBE_TIMEOUT, "Sondes BT hors ligne après", "BT probes offline after") \
+  X(S_INFO_CHANGES,     "NOUVEAUTÉS DE CETTE VERSION", "WHAT'S NEW IN THIS VERSION") \
   \
   /* ---- Bluetooth probe page ---- */ \
   X(S_PROBE_TITLE,      "Sonde Bluetooth",       "Bluetooth probe") \
@@ -441,7 +473,8 @@
     "Run a scan, then tap the probe in the list to pair it.") \
   X(S_FMT_PROBE_SEEN,   "signal %d dBm, vue il y a %u s", "signal %d dBm, seen %u s ago") \
   X(S_PROBE_NOT_SEEN,   "pas encore vue depuis le démarrage", "not seen since startup") \
-  X(S_FMT_PROBE_DATA_AGE, "données reçues il y a %u s", "data received %u s ago") \
+  X(S_FMT_PROBE_DATA_AGE, "Vu il y a %u s", "Seen %u s ago") \
+  X(S_PROBE_DATA_NOW,   "Vu maintenant",  "Seen now") \
   X(S_PROBE_ONE_CONN, \
     "Une seule connexion à la fois : fermer l'appli de la sonde sur le téléphone.", \
     "One connection at a time: close the probe app on the phone.") \
@@ -450,7 +483,7 @@
   X(S_PROBE_AMBIENT,    "Ambiance",         "Ambient") \
   X(S_FMT_MAIN_PROBE_TIP, "Pointe %s",   "Tip %s") \
   X(S_FMT_MAIN_PROBE_AMB, "Ambiance %s", "Ambient %s") \
-  X(S_PROBE_LIFE_WAIT,  "calcul...",   "estimating") \
+  X(S_PROBE_LIFE_WAIT,  "Estimation...", "Estimating...") \
   X(S_FMT_PROBE_LIFE,   "~%d h %02d",   "~%dh %02dm") \
   X(S_PROBE_LIFE_LONG,  "> 24 h",       "> 24h") \
   X(S_PROBE_BATTERY,    "Batterie",         "Battery") \
