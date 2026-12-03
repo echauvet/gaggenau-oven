@@ -1,5 +1,2 @@
 INFO ESPHome 2026.11.1
-INFO Reading configuration four.yaml...
-INFO External components are overriding built-in components:
-  source: C:\Users\Eric\esphome\esphome_ext
-  components: font
+INFO Loaded validated config cache for four.yaml, skipping validation.

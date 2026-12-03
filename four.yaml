@@ -129,7 +129,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.1.105"
+    version: "1.1.108"
   friendly_name: Gaggenau Oven
   includes:
     - i18n.h   # on-screen text, first: used by the other headers
@@ -139,6 +139,7 @@ esphome:
     - fast_slide.h   # page slides with snapshots, screen_shown()
     - anim_step.h   # opa_step(): smooth blinking capped at 25 updates/s
     - ble_scan.h
+    - ble_link.h    # connected devices: protocol found from their services
     - chime.h
     - beep.h
     - sysinfo.h
@@ -343,8 +344,9 @@ esphome:
           lv_slider_set_value(id(sl_probe_timeout), ble_probe::timeout_s / 10, LV_ANIM_OFF);
           id(probe_timeout_show).execute();
           ble_client::BLEClient *cl[] = {id(probe_client), id(probe_client2), id(probe_client3)};
+          ble_link::attach(cl);   // protocol of each connected device (ble_link.h)
           for (int i = 0; i < ble_probe::N_PROBES; i++) {
-            // K1 probe: the client connects; passive sensor / empty slot: none
+            // Device to connect to: the client connects; passive sensor / empty slot: none
             if (ble_probe::wants_client(i)) cl[i]->set_address(ble_probe::P[i].saved.mac);
             else cl[i]->set_enabled(false);
           }
@@ -675,6 +677,10 @@ esp32_ble_tracker:
             for (auto &sd : x.get_service_datas())
               if (sd.uuid.type() == ble_device_base::ESPBTUUID::Type::UUID16)
                 ble_probe::on_service_data(mac, sd.uuid.uuid16(), sd.data.data(), sd.data.size());
+            // BBQ thermometers broadcasting their probes (iBBQ, Combustion)
+            for (auto &md : x.get_manufacturer_datas())
+              if (md.uuid.type() == ble_device_base::ESPBTUUID::Type::UUID16)
+                ble_probe::on_manufacturer_data(mac, md.uuid.uuid16(), md.data.data(), md.data.size());
             // Diagnostic capture of one device's frames (diag_ui "adv")
             if (ble_scan::adv_watch_[0] && strcasecmp(mac, ble_scan::adv_watch_) == 0) {
               std::string t;
@@ -1655,24 +1661,6 @@ interval:
                   lambda: return lv_display_get_inactive_time(nullptr) > 10000;
                 then:
                   - script.execute: close_subpage
-  # Bluetooth probes: fallback read every 5 s, only while connected
-  - interval: 5s
-    then:
-      - if:
-          condition:
-            lambda: return ble_probe::P[0].connected;
-          then:
-            - component.update: probe_ble_value
-      - if:
-          condition:
-            lambda: return ble_probe::P[1].connected;
-          then:
-            - component.update: probe_ble_value2
-      - if:
-          condition:
-            lambda: return ble_probe::P[2].connected;
-          then:
-            - component.update: probe_ble_value3
   # Bluetooth probe: top-bar icon, page refresh, pairing changes and
   # automatic listening once paired (15 s after boot, not after a BLE crash)
   - interval: 1s
@@ -1814,46 +1802,8 @@ sensor:
     # unwired module would otherwise fill the error list every second
     update_interval: never
     internal: true
-  # ---- Bluetooth probe: characteristic 0xFFF1 (notifications, plus a read
-  # every 5 s while connected, interval below). Decoding: ble_probe::on_data.
-  - platform: ble_client
-    type: characteristic
-    ble_client_id: probe_client
-    id: probe_ble_value
-    internal: true
-    service_uuid: fff0
-    characteristic_uuid: fff1
-    notify: true
-    update_interval: never
-    lambda: |-
-      ble_probe::P[0].on_data(x.data(), x.size());
-      return ble_probe::P[0].temps[0];
-  # Second probe (slot 2)
-  - platform: ble_client
-    type: characteristic
-    ble_client_id: probe_client2
-    id: probe_ble_value2
-    internal: true
-    service_uuid: fff0
-    characteristic_uuid: fff1
-    notify: true
-    update_interval: never
-    lambda: |-
-      ble_probe::P[1].on_data(x.data(), x.size());
-      return ble_probe::P[1].temps[0];
-  # Third probe (slot 3)
-  - platform: ble_client
-    type: characteristic
-    ble_client_id: probe_client3
-    id: probe_ble_value3
-    internal: true
-    service_uuid: fff0
-    characteristic_uuid: fff1
-    notify: true
-    update_interval: never
-    lambda: |-
-      ble_probe::P[2].on_data(x.data(), x.size());
-      return ble_probe::P[2].temps[0];
+  # ---- Bluetooth devices: values decoded by ble_link.h (connected devices,
+  # protocol found from their services) or ble_scan.h (advertisements)
   - platform: template
     name: "Probe tip (core)"
     icon: mdi:thermometer-probe
@@ -1872,7 +1822,7 @@ sensor:
     accuracy_decimals: 1
     update_interval: 5s
     lambda: |-
-      bool fresh = ble_probe::P[0].fresh() && ble_probe::P[0].kind == ble_probe::K1;
+      bool fresh = ble_probe::P[0].fresh() && (ble_probe::P[0].caps == ble_probe::CAP_TIP_AMB || ble_probe::P[0].caps == ble_probe::CAP_CH);
       return fresh ? ble_probe::P[0].temps[1] : NAN;
   # Passive sensor in this slot (thermometer / hygrometer): its humidity
   - platform: template
@@ -1883,7 +1833,7 @@ sensor:
     accuracy_decimals: 0
     update_interval: 30s
     lambda: |-
-      bool ok = ble_probe::P[0].fresh() && ble_probe::P[0].kind == ble_probe::ADV;
+      bool ok = ble_probe::P[0].fresh() && (ble_probe::P[0].caps == ble_probe::CAP_TEMP_HUM || ble_probe::P[0].caps == ble_probe::CAP_TEMP_SOIL);
       return ok ? ble_probe::P[0].temps[1] : NAN;
   # Probe charge: raw level (bytes 4-5) through the measured discharge curve
   # (ble_scan.h, CHARGE_CURVE): % of the time left
@@ -1939,7 +1889,7 @@ sensor:
     accuracy_decimals: 1
     update_interval: 5s
     lambda: |-
-      bool fresh = ble_probe::P[1].fresh() && ble_probe::P[1].kind == ble_probe::K1;
+      bool fresh = ble_probe::P[1].fresh() && (ble_probe::P[1].caps == ble_probe::CAP_TIP_AMB || ble_probe::P[1].caps == ble_probe::CAP_CH);
       return fresh ? ble_probe::P[1].temps[1] : NAN;
   # Passive sensor in this slot (thermometer / hygrometer): its humidity
   - platform: template
@@ -1950,7 +1900,7 @@ sensor:
     accuracy_decimals: 0
     update_interval: 30s
     lambda: |-
-      bool ok = ble_probe::P[1].fresh() && ble_probe::P[1].kind == ble_probe::ADV;
+      bool ok = ble_probe::P[1].fresh() && (ble_probe::P[1].caps == ble_probe::CAP_TEMP_HUM || ble_probe::P[1].caps == ble_probe::CAP_TEMP_SOIL);
       return ok ? ble_probe::P[1].temps[1] : NAN;
   # Probe charge: raw level (bytes 4-5) through the measured discharge curve
   # (ble_scan.h, CHARGE_CURVE): % of the time left
@@ -2006,7 +1956,7 @@ sensor:
     accuracy_decimals: 1
     update_interval: 5s
     lambda: |-
-      bool fresh = ble_probe::P[2].fresh() && ble_probe::P[2].kind == ble_probe::K1;
+      bool fresh = ble_probe::P[2].fresh() && (ble_probe::P[2].caps == ble_probe::CAP_TIP_AMB || ble_probe::P[2].caps == ble_probe::CAP_CH);
       return fresh ? ble_probe::P[2].temps[1] : NAN;
   # Passive sensor in this slot (thermometer / hygrometer): its humidity
   - platform: template
@@ -2017,7 +1967,7 @@ sensor:
     accuracy_decimals: 0
     update_interval: 30s
     lambda: |-
-      bool ok = ble_probe::P[2].fresh() && ble_probe::P[2].kind == ble_probe::ADV;
+      bool ok = ble_probe::P[2].fresh() && (ble_probe::P[2].caps == ble_probe::CAP_TEMP_HUM || ble_probe::P[2].caps == ble_probe::CAP_TEMP_SOIL);
       return ok ? ble_probe::P[2].temps[1] : NAN;
   # Probe charge: raw level (bytes 4-5) through the measured discharge curve
   # (ble_scan.h, CHARGE_CURVE): % of the time left
@@ -3727,7 +3677,7 @@ script:
               snprintf(d, sizeof(d), "%s", tr(S_PROBE_BLE_FAILED));
             else
               snprintf(d, sizeof(d), "%s  %s  %s\n%s", pr.saved.name[0] ? pr.saved.name : tr(S_BLE_UNNAMED), mac,
-                       pr.kind == ble_probe::ADV ? pr.fmt : "", sig);   // passive sensor: its format
+                       pr.fmt, sig);   // protocol / format found (K1, iBBQ, BTHome v1...)
           }
           txt(id(lbl_pr_detail), d);
           if (st == ble_probe::NONE) lv_obj_add_flag(id(btn_pr_forget), LV_OBJ_FLAG_HIDDEN);
@@ -3741,15 +3691,20 @@ script:
           // K1 probe: tip / ambient; passive sensor: temperature / humidity
           static const StrId caps_k1[] = {S_PROBE_TIP, S_PROBE_AMBIENT};
           static const StrId caps_adv[] = {S_PROBE_TEMP, S_PROBE_HUM};
-          const StrId *caps = pr.kind == ble_probe::ADV ? caps_adv : caps_k1;
-          txt(id(lbl_pr_sect), tr(pr.kind == ble_probe::ADV ? S_PROBE_SENSOR_VALS : S_PROBE_TEMPS));
+          static const StrId caps_soil[] = {S_PROBE_TEMP, S_PROBE_SOIL};   // plant sensor
+          static const StrId caps_ch[] = {S_PROBE_CH1, S_PROBE_CH2};       // multi-probe BBQ
+          bool sensor = pr.caps == ble_probe::CAP_TEMP_HUM || pr.caps == ble_probe::CAP_TEMP_SOIL;
+          const StrId *caps = pr.caps == ble_probe::CAP_TEMP_HUM ? caps_adv
+                              : pr.caps == ble_probe::CAP_TEMP_SOIL ? caps_soil
+                              : pr.caps == ble_probe::CAP_CH ? caps_ch : caps_k1;
+          txt(id(lbl_pr_sect), tr(sensor ? S_PROBE_SENSOR_VALS : S_PROBE_TEMPS));
           for (int i = 0; i < 2; i++) {
             char v[16];
             txt(cap[i], tr(caps[i]));
             if (fresh) pr.temp_text(i, v, sizeof(v));   // also "<0°", ">99°", "<16°"
             else       snprintf(v, sizeof(v), "--");
             // Humidity in the big digits: no "%" glyph there (it is in the caption)
-            if (fresh && pr.kind == ble_probe::ADV && i == 1 && !std::isnan(pr.temps[1]))
+            if (fresh && sensor && i == 1 && !std::isnan(pr.temps[1]))
               snprintf(v, sizeof(v), "%.0f", pr.temps[1]);
             txt(val[i], v);
           }
@@ -3765,7 +3720,7 @@ script:
               txt(id(lbl_pr_life), "");
             } else {
               snprintf(v, sizeof(v), "%.0f %%", p);
-              if (pr.kind == ble_probe::ADV) snprintf(u, sizeof(u), "%d %%", pr.level);   // % as sent
+              if (pr.pct_direct) snprintf(u, sizeof(u), "%d %%", pr.level);   // % as sent
               else                           snprintf(u, sizeof(u), "0x%02X", pr.level);
               txt(id(lbl_pr_bat_ic), ble_probe::battery_icon(p));
               txt(id(lbl_pr_bat), v);
@@ -3773,7 +3728,7 @@ script:
               // Estimated battery life (discharge slope, ble_scan.h)
               int m = pr.life_smoothed();
               char l[24];
-              if (pr.kind == ble_probe::ADV) l[0] = 0;   // no discharge model for it
+              if (pr.pct_direct) l[0] = 0;   // no discharge model for it
               else if (m < 0)     snprintf(l, sizeof(l), "%s", tr(S_PROBE_LIFE_WAIT));
               else if (m >= 1440) snprintf(l, sizeof(l), "%s", tr(S_PROBE_LIFE_LONG));
               else                snprintf(l, sizeof(l), tr(S_FMT_PROBE_LIFE), m / 60, m % 60);
@@ -3851,7 +3806,7 @@ script:
             char a[24], b[24], t0[12], t1[12];
             pr.temp_text(0, t0, sizeof(t0));
             pr.temp_text(1, t1, sizeof(t1));
-            if (pr.kind == ble_probe::ADV) {   // passive sensor: temperature, humidity
+            if (pr.caps != ble_probe::CAP_TIP_AMB) {   // values without "Tip" / "Ambient"
               snprintf(a, sizeof(a), "%s", t0);
               snprintf(b, sizeof(b), "%s", t1);
             } else {

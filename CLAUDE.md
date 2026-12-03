@@ -185,6 +185,14 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   (`probe_installed = true`) mais **module pas encore relié** ; vérifier les ponts 3 fils
   (« 2/3 Wire » fermé, « 2-4 » coupé, « 3-4 » soudé). Revêtement du câble à vérifier (PTFE ok, pas PVC).
 - `real_mode` et `probe_real_selected` (Infos) sont mémorisés.
+- **3 appareils Bluetooth** (1.1.101+, N_PROBES 3, probe_client3, Probe 3 …). Résultats (historique,
+  état, type) **stockés par MAC** (`mac_key_`, 1.1.105), effacés quand un autre appareil prend le
+  slot ou à l'oubli. **Capteurs passifs** (`ble_adv::decode` : BTHome v1/v2, pvvx, ATC1441,
+  MiBeacon non chiffré) détectés seuls → slot ADV (pas de connexion, température/humidité).
+  « Cellier » A4:C1:38:32:3A:CC = LYWSD03MMC pvvx en BTHome v1. Seuil hors ligne réglable (Info,
+  `probe_timeout_s` 10 s–5 min). Ligne unique sous la jauge, défilement vertical toutes les 5 s
+  (`main_probe_box`). Dernier % connu affiché dès le retour. Liste de scan : appareils nommés.
+  **`changelog.h`** : nouveautés en anglais en bas d'Infos, **à mettre à jour à chaque version**.
 - **2 sondes Bluetooth max** (1.1.94+) : `ble_probe::P[2]` (struct `Probe`, ble_scan.h), clients
   `probe_client` / `probe_client2`, `max_connections: 2`. Slot 1 garde les clés d'origine
   (`oven_bleprobe_v1`), slot 2 : `oven_bleprobe2_v1`. Page sonde : pastilles « BT 1 / BT 2 » en tête

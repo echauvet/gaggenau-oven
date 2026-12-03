@@ -455,6 +455,9 @@
   X(S_FMT_BLE_IN_SLOT,  "Sonde %d",   "Probe %d") \
   X(S_PROBE_TEMP,       "Température", "Temperature") \
   X(S_PROBE_HUM,        "Humidité (%)", "Humidity (%)") \
+  X(S_PROBE_SOIL,       "Humidité du sol (%)", "Soil moisture (%)") \
+  X(S_PROBE_CH1,        "Voie 1",      "Channel 1") \
+  X(S_PROBE_CH2,        "Voie 2",      "Channel 2") \
   X(S_PROBE_SENSOR_VALS, "MESURES DU CAPTEUR", "SENSOR READINGS") \
   X(S_INFO_PROBE_TIMEOUT, "Sondes BT hors ligne après", "BT probes offline after") \
   X(S_INFO_CHANGES,     "NOUVEAUTÉS DE CETTE VERSION", "WHAT'S NEW IN THIS VERSION") \

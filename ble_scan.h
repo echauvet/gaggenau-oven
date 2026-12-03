@@ -182,8 +182,11 @@ namespace ble_adv {
 
 struct Reading {
   float temp = NAN;     // °C
-  float hum = NAN;      // %
+  float hum = NAN;      // % (air humidity)
+  float moist = NAN;    // % (soil moisture: plant sensors, Flower Care)
   float bat = NAN;      // % (as sent)
+  float temp2 = NAN;    // °C, second channel (multi-probe BBQ thermometers)
+  int caps = -1;        // ble_probe::Caps of the values (-1: from hum / moist)
   int packet = -1;      // packet counter when sent (new measurement)
   const char *fmt = "";
 };
@@ -292,6 +295,7 @@ static inline bool decode(uint16_t uuid, const uint8_t *d, size_t n, Reading &r)
       if (i + 3 + len > n) break;
       if (type == 0x1004 && len == 2) r.temp = sle_(v, 2) * 0.1f;
       else if (type == 0x1006 && len == 2) r.hum = le_(v, 2) * 0.1f;
+      else if (type == 0x1008 && len >= 1) r.moist = v[0];   // soil moisture
       else if (type == 0x100A && len >= 1) r.bat = v[0];
       else if (type == 0x100D && len == 4) { r.temp = sle_(v, 2) * 0.1f; r.hum = le_(v + 2, 2) * 0.1f; }
       i += 3 + len;
@@ -304,7 +308,54 @@ static inline bool decode(uint16_t uuid, const uint8_t *d, size_t n, Reading &r)
   if (!std::isnan(r.temp) && (r.temp < -60.0f || r.temp > 150.0f)) r.temp = NAN;
   if (!std::isnan(r.hum) && (r.hum < 0.0f || r.hum > 100.0f)) r.hum = NAN;
   if (!std::isnan(r.bat) && (r.bat < 0.0f || r.bat > 100.0f)) r.bat = NAN;
-  return !std::isnan(r.temp) || !std::isnan(r.hum);
+  if (!std::isnan(r.moist) && (r.moist < 0.0f || r.moist > 100.0f)) r.moist = NAN;
+  return !std::isnan(r.temp) || !std::isnan(r.hum) || !std::isnan(r.moist);
+}
+
+// Manufacturer data (company id + data) -> reading, for the BBQ thermometers
+// that broadcast their probes. mac = device address (MSB first).
+//   0x0000  iBBQ (Inkbird IBT-2X / 4XS / 6XS and clones): data = MAC (6 bytes,
+//           either order) + one int16 LE per probe in 1/10 °C, 0xFFF6 /
+//           0xFFFF = probe unplugged. Recognised only if the MAC matches.
+//   0x09C7  Combustion Inc. predictive thermometer (published spec): product
+//           type, serial (4), 8 thermistors packed in 13 bits LE (13 bytes),
+//           T = raw * 0.05 - 20 °C; T1 = tip, T8 = handle (ambient).
+static inline bool decode_mfr(uint16_t company, const uint8_t *d, size_t n, uint64_t mac, Reading &r) {
+  r = Reading{};
+  if (company == 0x0000 && n >= 8 && n <= 6 + 12 && (n - 6) % 2 == 0) {
+    bool fwd = true, rev = true;
+    for (int i = 0; i < 6; i++) {
+      uint8_t b = (mac >> (8 * (5 - i))) & 0xFF;
+      if (d[i] != b) fwd = false;
+      if (d[5 - i] != b) rev = false;
+    }
+    if (!fwd && !rev) return false;
+    auto ch = [&](int k) -> float {
+      if (6 + 2 * k + 1 >= (int) n) return NAN;
+      uint16_t raw = d[6 + 2 * k] | (d[7 + 2 * k] << 8);
+      if (raw == 0xFFF6 || raw == 0xFFFF) return NAN;   // probe unplugged
+      return (int16_t) raw / 10.0f;
+    };
+    r.temp = ch(0);
+    r.temp2 = ch(1);
+    r.caps = 3;   // channel 1 / channel 2
+    r.fmt = "iBBQ";
+    return true;
+  }
+  if (company == 0x09C7 && n >= 18) {
+    auto t = [&](int k) -> float {   // 13-bit value k of the packed field (bytes 5..17)
+      int bit = k * 13;
+      uint32_t w = d[5 + bit / 8] | (d[5 + bit / 8 + 1] << 8) | ((5 + bit / 8 + 2 < (int) n ? d[5 + bit / 8 + 2] : 0) << 16);
+      uint32_t raw = (w >> (bit % 8)) & 0x1FFF;
+      return raw * 0.05f - 20.0f;
+    };
+    r.temp = t(0);
+    r.temp2 = t(7);
+    r.caps = 0;   // tip / ambient
+    r.fmt = "Combustion";
+    return true;
+  }
+  return false;
 }
 
 }  // namespace ble_adv
@@ -532,6 +583,10 @@ enum State : uint8_t { NONE, SEARCHING, CONNECTED, LOST };
 // its advertisements (ble_adv::decode: temperature, humidity, battery), no
 // connection. Saved per slot with the MAC ("oven_blekind_v1" / "...2_v1").
 enum Kind : uint8_t { K1 = 0, ADV = 1 };
+// Meaning of the two values of a slot (captions, units): tip / ambient (K1,
+// MEATER, Combustion), temperature / air humidity, temperature / soil
+// moisture (plant sensor), channel 1 / channel 2 (multi-probe BBQ, iBBQ)
+enum Caps : uint8_t { CAP_TIP_AMB = 0, CAP_TEMP_HUM = 1, CAP_TEMP_SOIL = 2, CAP_CH = 3 };
 static const uint32_t KIND_MAGIC = 0x4B494E44;   // "KIND"
 struct KindSaved {
   uint32_t magic;
@@ -544,6 +599,8 @@ struct Probe {
   int idx = 0;                  // slot (0 / 1): flash keys, life history
   Kind kind = K1;               // K1 probe (connection) or passive sensor (ADV)
   const char *fmt = "";         // ADV: format recognised (BTHome v1...)
+  uint8_t caps = CAP_TIP_AMB;   // meaning of the two values (Caps)
+  bool pct_direct = false;      // battery sent as a % (not the K1 raw level)
   int adv_packet_ = -1;         // ADV: packet counter of the last measurement
   esphome::ESPPreferenceObject kind_pref;
   Saved saved{};
@@ -595,7 +652,7 @@ struct Probe {
   // "<0°", ">99°", "<16°", "58 %", "--" (no value). Glyphs exist in temp_60
   // and the txt fonts.
   void temp_text(int i, char *b, size_t n) const {
-    if (kind == ADV && i == 1)         { if (std::isnan(temps[1])) snprintf(b, n, "--"); else snprintf(b, n, "%.0f %%", temps[1]); }
+    if ((caps == CAP_TEMP_HUM || caps == CAP_TEMP_SOIL) && i == 1) { if (std::isnan(temps[1])) snprintf(b, n, "--"); else snprintf(b, n, "%.0f %%", temps[1]); }
     else if (i == 0 && tip_range < 0) snprintf(b, n, "<0°");
     else if (i == 0 && tip_range > 0)  snprintf(b, n, ">99°");
     else if (std::isnan(temps[i]))     snprintf(b, n, "--");
@@ -904,6 +961,7 @@ struct Probe {
     level_smooth = NAN;
     pct_out_ = NAN;
     adv_packet_ = -1;
+    pct_direct = false;
     raw[0] = 0;
     raw_changed = true;
   }
@@ -967,6 +1025,13 @@ struct Probe {
       reset_runtime();
       pair_changed = true;
     }
+    adv_packet_ = rd.packet;
+    on_reading(rd, hex);
+  }
+
+  // Values of any protocol (advertisement or GATT link, ble_link.h): two
+  // values with their meaning, battery as a % if sent
+  void on_reading(const ble_adv::Reading &rd, const char *hex) {
     fmt = rd.fmt;
     if (strcmp(hex, raw) != 0) {
       snprintf(raw, sizeof(raw), "%s", hex);
@@ -976,13 +1041,29 @@ struct Probe {
     if (last_data_ms && now - last_data_ms < timeout_s * 1000UL) act_ms_ += now - last_data_ms;
     last_data_ms = now;
     was_connected = true;
-    adv_packet_ = rd.packet;
-    if (!std::isnan(rd.temp)) temps[0] = rd.temp;
-    if (!std::isnan(rd.hum)) temps[1] = rd.hum;
+    tip_range = 0;
+    amb_floor = false;
+    if (rd.caps >= 0) {   // both values given (unplugged channel = NAN)
+      caps = (uint8_t) rd.caps;
+      temps[0] = rd.temp;
+      temps[1] = rd.temp2;
+    } else {
+      if (!std::isnan(rd.temp)) temps[0] = rd.temp;
+      if (!std::isnan(rd.hum)) { temps[1] = rd.hum; caps = CAP_TEMP_HUM; }
+      else if (!std::isnan(rd.moist)) { temps[1] = rd.moist; caps = CAP_TEMP_SOIL; }
+      else if (caps == CAP_TIP_AMB) caps = CAP_TEMP_HUM;
+    }
     // Every frame received counts as a battery reading (whatever the rate of
     // the device: a repeated measurement is still a reading of its battery)
-    if (std::isnan(rd.bat)) return;
-    int b = (int) (rd.bat + 0.5f);
+    if (!std::isnan(rd.bat)) battery_pct_reading(rd.bat);
+  }
+
+  // Battery sent as a % (passive sensors, iBBQ, MEATER): robust path (max per
+  // minute, 3rd highest of 10, never up, slow drop), shown after READY_FRAMES
+  void battery_pct_reading(float bat) {
+    pct_direct = true;
+    uint32_t now = esphome::millis();
+    int b = (int) (bat + 0.5f);
     level = b;
     level_filter_adv_(b);
     if (!level_ready()) return;
@@ -1033,6 +1114,9 @@ struct Probe {
   // Value of 0xFFF1 (notification or read): raw hex + decoded temperatures
   void on_data(const uint8_t *d, size_t n) {
     if (n < 4) return;   // empty / short read: ignored (seen right after connecting)
+    caps = CAP_TIP_AMB;
+    pct_direct = false;
+    fmt = "K1";
     // Bytes in hex, without the trailing 0x00 padding (bytes 6-19 are always
     // 0x00): stops after the last non-zero byte, but keeps at least 6 bytes
     size_t used = n;
@@ -1123,6 +1207,24 @@ static inline bool on_service_data(const char *mac, uint16_t uuid, const uint8_t
   for (size_t i = 0; i < n && k + 4 < sizeof(hex); i++) k += snprintf(hex + k, sizeof(hex) - k, " %02X", d[i]);
   P[s].on_sensor(rd, hex);
   return true;
+}
+// Manufacturer data of an advertisement (BBQ thermometers broadcasting
+// their probes: iBBQ, Combustion)
+static inline bool on_manufacturer_data(const char *mac, uint16_t company, const uint8_t *d, size_t n) {
+  for (int i = 0; i < N_PROBES; i++) {
+    if (!P[i].paired) continue;
+    char m[18];
+    mac_format(P[i].saved.mac, m);
+    if (strcasecmp(m, mac) != 0) continue;
+    ble_adv::Reading rd;
+    if (!ble_adv::decode_mfr(company, d, n, P[i].saved.mac, rd)) return false;
+    char hex[80];
+    size_t k = snprintf(hex, sizeof(hex), "MD %04X:", company);
+    for (size_t j = 0; j < n && k + 4 < sizeof(hex); j++) k += snprintf(hex + k, sizeof(hex) - k, " %02X", d[j]);
+    P[i].on_sensor(rd, hex);
+    return true;
+  }
+  return false;
 }
 // Slot's BLE client must connect (K1 probe paired)
 static inline bool wants_client(int i) { return P[i].paired && P[i].kind == K1; }
