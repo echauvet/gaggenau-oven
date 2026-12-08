@@ -93,8 +93,6 @@
   X(S_TMR_REMAINING_PREFIX, "Reste ",      "Remaining ") \
   X(S_FMT_TMR_SUM_MIN,  "%s%d min",        "%s%d min") \
   X(S_FMT_TMR_SUM_HM,   "%s%d h %02d",     "%s%d hr %02d") \
-  X(S_FMT_TMR_MIN,      "Minuteur  %d min",  "Timer  %d min") \
-  X(S_FMT_TMR_HM,       "Minuteur  %dh%02d", "Timer  %dh%02d") \
   X(S_FMT_TMR_REMAINING,  "Reste %s",             "%s left") \
   X(S_FMT_TMR_COOKING_FOR, "En cuisson depuis %s", "Cooking for %s") \
   \

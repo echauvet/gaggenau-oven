@@ -96,12 +96,14 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   gauche = suivante, droite = retour au menu ; scripts `next_to_wifi/probe/info`). Icônes de la
   barre du haut (réglages, HA, BT, Wi-Fi, heure) → menu (`open_menu`). Menu sans toucher
   `menu_idle_s` (10 s) → écran principal en fondu `fade_menu_idle_ms`.
-  **Batterie sonde lissée** (`ble_scan.h`, `level_filter_`) : max par minute → 3ᵉ plus haute des
-  10 dernières minutes (`level_peak`, paliers d'autonomie) → moyenne exponentielle 20 min
-  (`level_smooth`) ; remontée ≥ 4 sur 10 lectures = recharge. **Rien publié avant 10 trames
-  reçues** (`READY_FRAMES`, `level_ready()`). % affiché/HA = `pct_update_()` : dans un palier, le % baisse avec
-  le temps depuis l'arrivée sur le palier (historique horodaté, survit au reboot) à 100 %/41 h,
-  borné au palier ; jamais en hausse (sauf recharge), baisse ≤ 0,25 %/min.
+  **Batterie K1 lissée** (`ble_scan.h`, `level_filter_`) : lectures aberrantes écartées (médiane de 15),
+  moyennes par minute, médiane de 10 minutes (`level_peak`), moyenne exponentielle 20 min (`level_smooth`) ;
+  médiane ≥ +0,10 V sur 10 lectures = recharge. **Retour du chargeur** (trou ≥ 30 s, la sonde est
+  déconnectée pendant la charge) : 10 min de détente (`RELAX_S`, tension gonflée +0,05 V retombée en
+  ~3 min, mesuré le 2026-12-08) pendant lesquelles rien ne bouge, puis recharge jugée sur la tension
+  reposée. **Rien publié avant 10 trames** (`READY_FRAMES`). % affiché/HA = `pct_update_()` : % de la
+  tension lissée, jamais en hausse (sauf recharge), baisse ≤ 0,25 %/min. (% envoyé par un appareil :
+  `level_filter_adv_`, max par minute → 3ᵉ plus haute des 10.)
   **Page Wi-Fi** (`wifi_ui.h`, `page_wifi` + `page_wifi_pass`, ouverte par l'icône Wi-Fi de la barre
   du haut) : scan, jusqu'à 5 réseaux mémorisés (`oven_wifi_v1`) + celui de `secrets.yaml` (non
   oubliable), liste ESPHome réallouée au boot (accès membre privé `sta_`), `fast_connect: false`.
@@ -253,7 +255,7 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
 - **3 appareils Bluetooth** (1.1.101+, N_PROBES 3, probe_client3, Probe 3 …). Résultats (historique,
   état, type, alarme, apprentissage) **stockés par MAC** (`mac_key_`), gardés quand l'appareil change
   de slot (1.2.10), effacés seulement par OUBLIER. Autonomie (1.2.10) : échantillon de tension lissée
-  toutes les 5 min de temps connecté (`oven_blelife_v5`, 72 max), régression sur 6 h, estimée après 30 min. **Capteurs passifs** (`ble_adv::decode` : BTHome v1/v2, pvvx, ATC1441,
+  toutes les 5 min de temps connecté (`oven_blelife_v6`, 72 max), régression sur 6 h ; affichée tout de suite (pente de référence 41 h, la pente mesurée prend le relais en 2 h). **Capteurs passifs** (`ble_adv::decode` : BTHome v1/v2, pvvx, ATC1441,
   MiBeacon non chiffré) détectés seuls → slot ADV (pas de connexion, température/humidité).
   « Cellier » A4:C1:38:32:3A:CC = LYWSD03MMC pvvx en BTHome v1. Seuil hors ligne réglable (Info,
   `probe_timeout_s` 10 s–5 min). Ligne unique sous la jauge, défilement vertical toutes les 5 s
@@ -266,22 +268,21 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   les 2 sont connectées. Entités HA « Probe 2 … ». **Identité = MAC** (noms non uniques).
   **Base de temps de la batterie = temps connecté** (`act_s()`, sauvegardé) : sonde inactive
   quand le four est coupé → ni % ni autonomie ne baissent. État (% / autonomie / niveau / temps
-  connecté) sauvé toutes les 10 min + à l'arrêt (`oven_blestate_v2`), historique des paliers
-  `oven_blelife_v4`. % publié après 10 trames ; autonomie après 3 paliers de 0,03 V au moins, comptés une fois les 10 min de médiane remplies (sinon « Estimation... »),
+  connecté) sauvé toutes les 10 min + à l'arrêt (`oven_blestate_v2`), échantillons d'autonomie
+  `oven_blelife_v6`. % publié après 10 trames ; autonomie affichée tout de suite (voir plus haut),
   lissée (τ 30 min). « Vu maintenant » si dernière trame < 5 s.
-- **Sonde Bluetooth K1-BTS** (Shenzhen Kuki, adresse 20:22:07:22:05:E1) : rien dans ses annonces,
-  il faut s'y **connecter** (`ble_client` `probe_client`), service 0xFFF0, caractéristique 0xFFF1
+- **Sonde Bluetooth K1-BTS** (Shenzhen Kuki, adresse 20:22:07:22:05:E1) : on s'y **connecte** (`ble_client` `probe_client`), service 0xFFF0, caractéristique 0xFFF1
   (read + notify, 20 octets). Trame : octets 0–1 pointe (cœur) et 2–3 ambiance (côté manche),
-  int16 LE en 1/10 °C ; octets 4–5 = **tension du supercondensateur** uint16 LE en 1/100 V (confirmé
+  int16 LE en 1/10 °C ; octets 4–5 = **tension de l'accumulateur LTO** (lithium-titanate, 1,8–2,7 V ; charge complète > 5 h,
+  1 h de charge ≈ 15 h d'autonomie) uint16 LE en 1/100 V (confirmé
   par l'utilisateur le 2026-12-07) ; % (`CHARGE_CURVE`, `ble_scan.h`)
-  linéaire : 0x00B3 = 1,79 V = 0 %, 0x010F = 2,71 V = 100 %), tension lissée (lectures
+  linéaire : 0x00B4 = 1,80 V = 0 %, 0x010E = 2,70 V = 100 %, réglé le 2026-12-08), tension lissée (lectures
   aberrantes écartées, moyennes par minute, médiane 10 min, moyenne 20 min) ; entité HA « Probe N voltage » (V) ; octets 6–19 = bourrage 0x00
   (masqué dans « Données reçues »). Pointe = 995 (E3 03) : code « hors plage » du firmware de la
   sonde (sous ~0 °C **ou** au-dessus de ~99 °C) → affiché « <0° » / « >99° » selon la dernière
-  mesure valide ; ambiance ≤ 16,0 °C = plancher, « <16° ». Autonomie estimée par les **paliers** du
-  niveau : chaque nouveau minimum horodaté NTP, débit en % de la courbe entre paliers, revu
-  à la baisse si un palier dure plus que la moyenne ; remontée ≥ 4 = recharge (remise à
-  zéro). 48 paliers / 6 h mémorisés (`oven_blelife_v2`).
+  mesure valide ; ambiance ≤ 16,0 °C = plancher, « <16° ». Autonomie : échantillons de tension
+  lissée toutes les 5 min de temps connecté, régression sur 6 h mêlée à la pente de référence (41 h).
+  Ses annonces portent aussi les valeurs (MAC puis pointe, ambiance, tension : `ble_adv::k1_adv`).
   Écran principal : ligne sonde sous la jauge (icône BT + batterie verticale + 2 temp., clic →
   page sonde), visible seulement sonde connectée. Une seule connexion
   à la fois (l'appli du téléphone doit être fermée). Code : `ble_probe` dans `ble_scan.h`, page

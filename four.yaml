@@ -210,7 +210,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.14"
+    version: "1.2.20"
   friendly_name: Gaggenau Oven
   includes:
     - i18n.h   # on-screen text, first: used by the other headers
@@ -265,15 +265,16 @@ esphome:
   # resume. No snapshot on power loss (nothing is running).
   on_shutdown:
     - lambda: id(snapshot_write).execute();
-    # Info charts and error log, with the time of the save (reboot_keep.h)
-    - lambda: |-
-        auto now = id(sntp_time).now();
-        reboot_keep::save(now.is_valid() ? (uint32_t) now.timestamp : 0);
     # Last known time (proposed by the time page if NTP doesn't come back)
     - lambda: |-
         auto now = id(sntp_time).now();
         if (now.is_valid()) id(last_epoch) = (uint32_t) now.timestamp;
         ble_probe::save_states();   // probes' charge state (ble_scan.h)
+    # Info charts and error log, with the time of the save (reboot_keep.h);
+    # last: its flash sync also writes the values above
+    - lambda: |-
+        auto now = id(sntp_time).now();
+        reboot_keep::save(now.is_valid() ? (uint32_t) now.timestamp : 0);
   on_boot:
     # ---- Right after LVGL's setup (PROCESSOR = 400), before Wi-Fi (250) ----
     # The panel RAM holds random pixels at power-up: the backlight stays off
@@ -470,7 +471,7 @@ esphome:
           lang: !lambda return id(language);
       # Bluetooth probe: saved pairing, device list of its page
       - lambda: |-
-          // Both slots: pairing and battery history (life estimate)
+          // Every slot: pairing and battery history (life estimate)
           ble_probe::load();
           ble_probe::timeout_s = std::max(10, std::min(300, id(probe_timeout_s)));
           lv_slider_set_value(id(sl_probe_timeout), ble_probe::timeout_s / 10, LV_ANIM_OFF);
@@ -775,18 +776,18 @@ ota:
           time: ${fade_ms}ms
 
 # -----------------------------------------------------------------------------
-# Bluetooth LE: on-demand scan only (probe page, SCANNER button).
-# No continuous scan: the radio stays free for Wi-Fi the rest of the time.
-# Active scan: asks each device for its name (scan response).
+# Bluetooth LE: started at boot (ble_listen_delay_s), continuous scan for the
+# paired devices and the discovery of new ones (active while a slot is free:
+# asks each device for its name); a longer active scan on request (SCAN
+# button of the probe page). Not started after a BLE crash at boot (guard).
 # -----------------------------------------------------------------------------
 # Bluedroid memory: dynamic tables, allocated in PSRAM where possible (frees
 # ~40 kB of internal RAM, which LVGL, Wi-Fi and audio already use heavily;
 # without this the BLE stack failed to start and the firmware crashed at boot).
 # Up to 3 connections (one per Bluetooth slot; a scan needs none).
-# The BLE stack is NOT started at boot by ESPHome: it is started for a scan
-# (SCANNER button, probe page) and, when a probe is paired, to listen for it
-# and stay connected (ble_monitor_start, ble_listen_delay_s after boot).
-# Without a paired probe it is stopped again after each scan and uses no RAM.
+# The BLE stack is not started by ESPHome itself: ble_monitor_start starts it
+# (ble_listen_delay_s after boot), so a crash during its start can be caught
+# (RTC mark: no automatic start at the next boot).
 esp32_ble:
   enable_on_boot: false
   use_psram: true
@@ -868,8 +869,8 @@ esp32_ble_tracker:
               for (auto &md : x.get_manufacturer_datas())
                 if (!got && md.uuid.type() == ble_device_base::ESPBTUUID::Type::UUID16) {
                   char mp[48];
-                  size_t ds = ble_probe::md_prefix(mp, sizeof(mp), md.uuid.uuid16(), md.data.data(), md.data.size(), addr);
-                  ble_probe::cand_frame(mp, md.data.data() + ds, md.data.size() - ds);
+                  ble_probe::md_prefix(mp, sizeof(mp), md.uuid.uuid16(), md.data.data(), md.data.size(), addr);
+                  ble_probe::cand_frame(mp, md.data.data(), md.data.size());
                   got = true;
                 }
             }
@@ -1918,6 +1919,7 @@ interval:
               ble_probe::disc_shown() || screen_shown() == id(page_settime)->obj || screen_shown() == id(page_lang)->obj)
             return;
           if (id(sleeping)) {   // wakes up first, proposed at the next second
+            lv_display_trigger_activity(lv_display_get_default());   // not asleep again at once
             if (!id(exit_sleep).is_running()) id(exit_sleep).execute();
             return;
           }
@@ -1985,7 +1987,7 @@ interval:
       - if:
           condition:
             lambda: |-
-              return ble_probe::listen_wanted() && !ble_probe::monitoring && !ble_scan::running
+              return !ble_probe::monitoring && !ble_scan::running
                      && !ble_probe::guard_tripped && millis() > ${ble_listen_delay_s} * 1000UL
                      && !id(ble_monitor_start).is_running();
           then:
@@ -2054,7 +2056,7 @@ interval:
 
   # Sleep: oven stopped, cooled below hot_c, and no touch for sleep_after_s
   # (a cooling oven stays displayed). Never on the pages below, nor during
-  # the boot splash or a probe alarm.
+  # the boot splash, a probe alarm or a new-device message.
   - interval: 5s
     then:
       - lambda: |-
@@ -2065,6 +2067,7 @@ interval:
           if (screen_shown() == id(page_lang)->obj) return;      // language asked at first boot
           if (splash::active()) return;                            // boot / "time not set" splash
           if (ble_probe::alarm_shown()) return;                    // probe alarm on screen
+          if (ble_probe::disc_shown()) return;                     // new-device message on screen
           float t = id(oven_temp).state;
           if (std::isnan(t) || t >= (float) ${hot_c}) return;
           if (lv_display_get_inactive_time(nullptr) < ${sleep_after_s} * 1000UL) return;
@@ -2122,8 +2125,8 @@ sensor:
     lambda: |-
       bool ok = ble_probe::P[0].fresh() && (ble_probe::P[0].caps == ble_probe::CAP_TEMP_HUM || ble_probe::P[0].caps == ble_probe::CAP_TEMP_SOIL);
       return ok ? ble_probe::P[0].temps[1] : NAN;
-  # Battery %: given by the device, or (K1 probe) its raw level through the
-  # measured discharge curve (ble_scan.h, CHARGE_CURVE), smoothed
+  # Battery %: given by the device, or (K1 probe) its smoothed voltage, linear
+  # 1.80 V = 0 % to 2.70 V = 100 % (ble_scan.h, CHARGE_CURVE)
   - platform: template
     name: "Probe 1 battery"
     icon: mdi:battery
@@ -2145,7 +2148,7 @@ sensor:
       bool fresh = ble_probe::P[0].fresh();
       int m = fresh ? ble_probe::P[0].life_smoothed() : -1;
       return m < 0 ? NAN : (float) m;
-  # Supercapacitor voltage of a K1 probe (bytes 4-5, 1/100 V), smoothed like
+  # Battery voltage of a K1 probe (LTO cell, bytes 4-5, 1/100 V), smoothed like
   # the charge above (outliers dropped, 20 min average)
   - platform: template
     name: "Probe 1 voltage"
@@ -2191,8 +2194,8 @@ sensor:
     lambda: |-
       bool ok = ble_probe::P[1].fresh() && (ble_probe::P[1].caps == ble_probe::CAP_TEMP_HUM || ble_probe::P[1].caps == ble_probe::CAP_TEMP_SOIL);
       return ok ? ble_probe::P[1].temps[1] : NAN;
-  # Battery %: given by the device, or (K1 probe) its raw level through the
-  # measured discharge curve (ble_scan.h, CHARGE_CURVE), smoothed
+  # Battery %: given by the device, or (K1 probe) its smoothed voltage, linear
+  # 1.80 V = 0 % to 2.70 V = 100 % (ble_scan.h, CHARGE_CURVE)
   - platform: template
     name: "Probe 2 battery"
     icon: mdi:battery
@@ -2214,7 +2217,7 @@ sensor:
       bool fresh = ble_probe::P[1].fresh();
       int m = fresh ? ble_probe::P[1].life_smoothed() : -1;
       return m < 0 ? NAN : (float) m;
-  # Supercapacitor voltage of a K1 probe (bytes 4-5, 1/100 V), smoothed like
+  # Battery voltage of a K1 probe (LTO cell, bytes 4-5, 1/100 V), smoothed like
   # the charge above (outliers dropped, 20 min average)
   - platform: template
     name: "Probe 2 voltage"
@@ -2260,8 +2263,8 @@ sensor:
     lambda: |-
       bool ok = ble_probe::P[2].fresh() && (ble_probe::P[2].caps == ble_probe::CAP_TEMP_HUM || ble_probe::P[2].caps == ble_probe::CAP_TEMP_SOIL);
       return ok ? ble_probe::P[2].temps[1] : NAN;
-  # Battery %: given by the device, or (K1 probe) its raw level through the
-  # measured discharge curve (ble_scan.h, CHARGE_CURVE), smoothed
+  # Battery %: given by the device, or (K1 probe) its smoothed voltage, linear
+  # 1.80 V = 0 % to 2.70 V = 100 % (ble_scan.h, CHARGE_CURVE)
   - platform: template
     name: "Probe 3 battery"
     icon: mdi:battery
@@ -2283,7 +2286,7 @@ sensor:
       bool fresh = ble_probe::P[2].fresh();
       int m = fresh ? ble_probe::P[2].life_smoothed() : -1;
       return m < 0 ? NAN : (float) m;
-  # Supercapacitor voltage of a K1 probe (bytes 4-5, 1/100 V), smoothed like
+  # Battery voltage of a K1 probe (LTO cell, bytes 4-5, 1/100 V), smoothed like
   # the charge above (outliers dropped, 20 min average)
   - platform: template
     name: "Probe 3 voltage"
@@ -4107,7 +4110,7 @@ script:
               snprintf(v, sizeof(v), "%.0f", pr.temps[1]);
             txt(val[i], v);
           }
-          // Probe charge: icon, % and, for a K1, the supercapacitor voltage
+          // Probe charge: icon, % and, for a K1, the battery voltage (LTO cell)
           // (smoothed, like the %); a % sent by the device: that % as sent
           {
             float p = fresh ? pr.battery_pct() : NAN;
@@ -4147,9 +4150,8 @@ script:
           }
 
           // Scan: status line, button, device list (tap = pair)
-          std::string n, rs, m;
           char sline[96];
-          ble_scan::columns(n, rs, m, sline, sizeof(sline), now);
+          ble_scan::status_line(sline, sizeof(sline), now);
           txt(id(lbl_ble_status), sline);
           txt(id(lbl_ble_list_status), sline);
           txt(id(lbl_ble_btn), tr(ble_scan::running ? S_BLE_BTN_SCANNING : S_BLE_BTN_SCAN));
@@ -4409,30 +4411,25 @@ script:
             - esp32_ble_tracker.start_scan:
                 continuous: true
 
-  # End of the scan-button scan: list frozen, scan stopped; then listening for the
-  # paired probe, or BLE stack stopped if no probe is paired
+  # End of the scan-button scan: list frozen, scan stopped; then the usual
+  # listening (paired devices, discovery) again
   - id: ble_scan_finish
     then:
       - lambda: ble_scan::end();
       - esp32_ble_tracker.stop_scan:
       - delay: 500ms
       - script.execute: update_probe
-      - if:
-          condition:
-            lambda: return ble_probe::listen_wanted();
-          then:
-            - script.execute: ble_monitor_start
-          else:
-            - ble.disable:
+      - script.execute: ble_monitor_start
 
-  # Listening for the paired probe: BLE on, continuous passive scan; the
-  # client connects as soon as the probe advertises. A crash during the BLE
+  # Listening: BLE on, continuous scan for the paired devices (each client
+  # connects as soon as its device advertises) and the discovery of new ones
+  # (active scan, for their names, while a slot is free). A crash during the BLE
   # start leaves a mark (RTC): no automatic restart at the next boot.
   - id: ble_monitor_start
     then:
       - if:
           condition:
-            lambda: return ble_probe::listen_wanted() && !ble_scan::running;
+            lambda: return !ble_scan::running;
           then:
             - lambda: ble_probe::monitoring = true;
             - if:
@@ -4467,8 +4464,8 @@ script:
             - esp32_ble_tracker.start_scan:
                 continuous: true
 
-  # Forget button: pairing of the slot shown erased, its connection dropped; BLE
-  # stack stopped when no probe is paired any more
+  # Forget button: pairing and results of the slot shown erased, its
+  # connection dropped (listening and discovery go on)
   - id: ble_forget
     then:
       - lambda: |-
@@ -4476,15 +4473,7 @@ script:
           cl[ble_probe::sel]->set_enabled(false);
           ble_probe::P[ble_probe::sel].forget();
           ble_probe::P[ble_probe::sel].pair_changed = false;   // done here
-          if (!ble_probe::listen_wanted()) ble_probe::monitoring = false;   // (a slot free: discovery goes on)
       - script.execute: flash_commit
-      - if:
-          condition:
-            lambda: return !ble_scan::running && !ble_probe::listen_wanted();
-          then:
-            - esp32_ble_tracker.stop_scan:
-            - delay: 500ms
-            - ble.disable:
       - script.execute: update_probe
 
   # ---- Reset ------------------------------------------------------------------
@@ -4944,11 +4933,11 @@ script:
       - lambda: |-
           // a step turns the bound on; the two bounds never cross
           if (hi) {
-            id(alarm_hi_edit) = std::max(-20, std::min(300, id(alarm_hi_edit) + delta));
+            id(alarm_hi_edit) = std::max(-19, std::min(300, id(alarm_hi_edit) + delta));
             id(alarm_hi_on) = true;
             if (id(alarm_lo_edit) >= id(alarm_hi_edit)) id(alarm_lo_edit) = id(alarm_hi_edit) - 1;
           } else {
-            id(alarm_lo_edit) = std::max(-20, std::min(300, id(alarm_lo_edit) + delta));
+            id(alarm_lo_edit) = std::max(-20, std::min(299, id(alarm_lo_edit) + delta));
             id(alarm_lo_on) = true;
             if (id(alarm_hi_edit) <= id(alarm_lo_edit)) id(alarm_hi_edit) = id(alarm_lo_edit) + 1;
           }

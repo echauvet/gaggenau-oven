@@ -3,8 +3,8 @@
 // services the device exposes once connected (its name only confirms iBBQ).
 //
 //   K1      Shenzhen Kuki K1-BTS (and same protocol): service 0xFFF0, 0xFFF1
-//           (notify + read, 20 bytes: tip / ambient int16 LE 1/10 °C, raw
-//           charge level). Read every 5 s as a fallback. Decoding: ble_probe
+//           (notify + read, 20 bytes: tip / ambient int16 LE 1/10 °C,
+//           battery voltage uint16 LE 1/100 V). Read every 5 s as a fallback. Decoding: ble_probe
 //           ::Probe::on_data (ble_scan.h).
 //   iBBQ    Inkbird IBT-2X / 4XS / 6XS and the many clones named "iBBQ":
 //           service 0xFFF0 with 0xFFF4 (real-time data). Login on 0xFFF2
@@ -61,9 +61,11 @@ class ProbeLink : public esphome::ble_client::BLEClientNode {
  public:
   int slot = 0;
   Proto proto = P_NONE;
-  // diagnostics (diag_ui "ble"): last read status, encryption asked
+  // last read status, encryption asked once for a protected value
   int last_read_status = -1;
   bool enc_asked = false;
+#if FW_INSTRUMENTED
+  // diagnostics (diag_ui "ble" / "gatt*" of instrumentation.yaml)
   uint16_t battery_handle() const { return this->h_bat_; }
   int reads() const { return this->n_reads_; }
   // last value read (any handle, diag_ui "gattread" / "gattval")
@@ -90,6 +92,7 @@ class ProbeLink : public esphome::ble_client::BLEClientNode {
   }
   bool subscribe(uint16_t h) { return this->parent()->register_for_notify(h) == ESP_OK; }
   void secure() { esp_ble_set_encryption(this->parent()->get_remote_bda(), ESP_BLE_SEC_ENCRYPT_NO_MITM); }
+#endif
 
   void gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_if,
                            esp_ble_gattc_cb_param_t *param) override {
@@ -118,6 +121,7 @@ class ProbeLink : public esphome::ble_client::BLEClientNode {
         break;
       case ESP_GATTC_NOTIFY_EVT:
         if (param->notify.conn_id != c->get_conn_id()) break;
+#if FW_INSTRUMENTED
         {
           // diagnostic copy (newest last), then the protocol
           char pre[12];
@@ -127,19 +131,24 @@ class ProbeLink : public esphome::ble_client::BLEClientNode {
           this->notes_head = (this->notes_head + 1) % NOTES_N;
           if (this->notes_n < NOTES_N) this->notes_n++;
         }
+#endif
         this->data_(param->notify.handle, param->notify.value, param->notify.value_len);
         break;
+#if FW_INSTRUMENTED
       case ESP_GATTC_WRITE_CHAR_EVT:
         if (param->write.conn_id != c->get_conn_id()) break;
         this->dbg_write_status = param->write.status;
         break;
+#endif
       case ESP_GATTC_READ_CHAR_EVT:
         if (param->read.conn_id != c->get_conn_id()) break;
         this->last_read_status = param->read.status;
+#if FW_INSTRUMENTED
         if (param->read.handle == this->dbg_h) {   // diagnostic read
           this->dbg_status = param->read.status;
           ble_probe::hex_dump(this->dbg_val, sizeof(this->dbg_val), "", param->read.value, param->read.value_len);
         }
+#endif
         if (param->read.status == ESP_GATT_INSUF_AUTHENTICATION || param->read.status == ESP_GATT_INSUF_ENCRYPTION) {
           // Protected value (battery of earbuds...): link encryption asked once
           // ("just works" pairing, no code), the 5 s poll reads it again
@@ -308,9 +317,6 @@ class ProbeLink : public esphome::ble_client::BLEClientNode {
   void explore_() {
     auto *c = this->parent();
     auto &pr = ble_probe::P[this->slot];
-    // Fast Pair device (earbuds, headphones): only its battery is wanted,
-    // nothing to learn (its characteristics are not measurements)
-    const bool fast_pair = pr.fmt != nullptr && strcmp(pr.fmt, "Fast Pair") == 0;
     // ~1 KB: not on the loop stack, and in PSRAM (internal RAM is scarce)
     EXT_RAM_BSS_ATTR static esp_gattc_char_elem_t el[MAX_CHARS];
     uint16_t count = MAX_CHARS;
@@ -365,18 +371,11 @@ class ProbeLink : public esphome::ble_client::BLEClientNode {
       }
       // GAP / GATT / device information / time: not values
       if (u && ((u >= 0x2A00 && u <= 0x2A0F) || (u >= 0x2A23 && u <= 0x2A2A) || u == 0x2A50 || u == 0x2A2B)) continue;
-      if (fast_pair) continue;
       if (nt && this->n_learn_ < MAX_LEARN) {
         this->learn_[this->n_learn_++] = h;
         this->notify_(h);
       }
       if (rd && this->n_reads_ < MAX_READS) this->reads_[this->n_reads_++] = h;
-    }
-    if (fast_pair) {   // battery only (standard Battery Level, read every 5 s)
-      this->proto = P_STD;
-      pr.learning = false;
-      ESP_LOGI("ble_link", "Slot %d: Fast Pair, battery %s", this->slot + 1, this->h_bat_ ? "found" : "not exposed");
-      return;
     }
     bool is_std = this->h_std_m_ || this->h_std_t_;
     this->proto = is_std ? P_STD : P_AUTO;

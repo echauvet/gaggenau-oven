@@ -47,7 +47,14 @@ static inline esphome::ESPPreferenceObject &pref_() {
 }
 
 // on_shutdown: everything saved and written at once (sync)
+static inline void apply_charts(uint32_t now_epoch, uint32_t uptime_s);
 static inline void save(uint32_t epoch) {
+  // restored charts not put back yet (time synced just now): first put them
+  // back, as buf_ is reused below
+  if (charts_pending_) {
+    if (epoch == 0) return;
+    apply_charts(epoch, esphome::millis() / 1000);
+  }
   Saved &s = buf_;
   memset(&s, 0, sizeof(s));
   s.magic = MAGIC;

@@ -118,11 +118,12 @@ footer{margin-top:34px;text-align:center;font-size:11px;letter-spacing:.2em;colo
  // Oven name: mDNS-compatible characters only (accents dropped, spaces -> "-")
  function mdns(v){return v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\s_]+/g,"-").replace(/[^A-Za-z0-9-]/g,"").slice(0,24);}
  document.getElementById("oven").oninput=function(){var v=mdns(this.value);if(v!==this.value)this.value=v;};
+ function on_changed(){var o=document.getElementById("oven");return o.value!==(o.dataset.orig||"")?o.value:"";}
  function load(){
   fetch("/config.json",{cache:"no-store"}).then(function(r){return r.json();}).then(function(c){
    if(c.name)document.getElementById("foot").textContent="EB 838 · "+c.name.toUpperCase();
    if(!picked&&c.lang>=0&&c.lang!==lang){lang=c.lang;apply();}   // the oven's, once chosen
-   var on=document.getElementById("oven");if(c.oven&&!on.value&&document.activeElement!==on)on.value=mdns(c.oven);
+   var on=document.getElementById("oven");if(c.oven&&!on.value&&document.activeElement!==on){on.value=mdns(c.oven);on.dataset.orig=on.value;}
    var seen={},aps=(c.aps||[]).filter(function(a){if(!a.ssid||seen[a.ssid])return false;seen[a.ssid]=1;return true;});
    aps.sort(function(a,b){return b.rssi-a.rssi;});
    if(!aps.length){list.innerHTML='<div class="empty">'+L.none+"</div>";return;}
@@ -136,7 +137,9 @@ footer{margin-top:34px;text-align:center;font-size:11px;letter-spacing:.2em;colo
  document.getElementById("show").onchange=function(){psk.type=this.checked?"text":"password";};
  f.onsubmit=function(e){e.preventDefault();go.disabled=true;
   fetch("/wifisave?ssid="+encodeURIComponent(ssid.value)+"&psk="+encodeURIComponent(psk.value)+
-   "&name="+encodeURIComponent(document.getElementById("oven").value)+"&lang="+lang)
+   // the oven's name only when changed here (a name set in Info, with spaces or
+   // accents, is not replaced by its mDNS form)
+   "&name="+encodeURIComponent(on_changed())+"&lang="+lang)
   .then(function(r){if(!r.ok)throw 0;msg.textContent=L.saved.replace("%s",ssid.value);msg.className="msg ok";})
   .catch(function(){msg.textContent=L.err;go.disabled=false;});};
  load();setInterval(function(){if(!f.classList.contains("show"))load();},10000);

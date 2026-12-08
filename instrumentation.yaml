@@ -430,7 +430,7 @@ api:
                   ble_probe::mac_format(pr.saved.mac, mac);
                   o["mac"] = mac;
                   o["name"] = pr.saved.name;
-                  o["kind"] = pr.kind == ble_probe::K1 ? "K1" : "ADV";
+                  o["kind"] = pr.kind == ble_probe::K1 ? "GATT" : "ADV";   // connected or advertisements
                   o["fmt"] = pr.fmt ? pr.fmt : "";
                   o["state"] = (int) pr.state();
                   o["connected"] = pr.connected;
@@ -456,7 +456,7 @@ api:
                   o["enc_asked"] = lk.enc_asked;
                   o["life_shown"] = pr.life_out_;
                   auto &l = pr.life();
-                  JsonArray st = o["steps"].to<JsonArray>();
+                  JsonArray st = o["samples"].to<JsonArray>();   // life samples: [voltage 1/1000 V, act_s]
                   for (int k = 0; k < l.count; k++) {
                     JsonArray e = st.add<JsonArray>();
                     e.add(l.cv[k]);
@@ -473,7 +473,7 @@ api:
                 ok = true;
               } else if (cmd == "alarm") {
                 // Tip alarm panel of the probe page (screenshots), slot = arg (1-3)
-                if (!arg.empty()) ble_probe::sel = std::max(0, std::min(2, atoi(arg.c_str()) - 1));
+                if (!arg.empty()) ble_probe::sel = std::max(0, std::min(ble_probe::N_PROBES - 1, atoi(arg.c_str()) - 1));
                 id(alarm_open).execute();
                 ok = true;
               } else if (cmd == "mark") {
