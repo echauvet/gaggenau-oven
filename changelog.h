@@ -4,6 +4,7 @@
 #pragma once
 
 static const char FW_CHANGES[] =
+    "- Production build (no instrumentation).\n"
     "- Battery life: samples restart at any charge (0.02 V rise, or a charge found "
     "after a boot); measured slope kept within 1/2..2x the reference (41 h).\n"
     "- K1: the charge shown goes up when the smoothed voltage is 0.02 V above "
