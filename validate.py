@@ -85,7 +85,8 @@ STATE = ["unknown"]   # oven state during the run: part of the reference keys
 class Cancelled(Exception):
     """The user tapped the "test running" pill on the screen."""
 
-measured = {}  # "page/idle" -> {"loop": x, "draw": y}
+
+measured = {}  # "state:page/idle" -> {"loop": x, "draw": y}
 
 
 def report(status, check, detail=""):
@@ -95,7 +96,8 @@ def report(status, check, detail=""):
 
 def local_build_time():
     try:
-        txt = open(BUILD_INFO, encoding="utf-8").read()
+        with open(BUILD_INFO, encoding="utf-8") as f:
+            txt = f.read()
         m = re.search(r'ESPHOME_BUILD_TIME_STR\[\][^=]*=\s*"([^"]+)"', txt)
         return m.group(1) if m else None
     except OSError:
@@ -240,7 +242,8 @@ async def check_health(dev):
                                 ("sram_block", MIN_SRAM_BLOCK_KB, "largest internal RAM block (kB)"),
                                 ("psram", MIN_FREE_PSRAM_KB, "free PSRAM (kB)")):
             v = s.get(key)
-            report("PASS" if v is not None and v >= lim else "FAIL", label, f"{v:.1f} (min {lim})")
+            shown = f"{v:.1f}" if v is not None else "missing"
+            report("PASS" if v is not None and v >= lim else "FAIL", label, f"{shown} (min {lim})")
     else:
         report("WARN", "RAM", "instrumentation package off: not measured")
     w = num(dev, "wi-fi_signal")
@@ -465,6 +468,13 @@ async def smoothness(dev):
     for i in range(1, 4):
         await dev.ui("sleep_screen", "")
         await asyncio.sleep(1.0)   # backlight fade over
+        # The seconds bar sweeps for 900 ms each second but jumps back to 0
+        # without animation at the minute change: about 1 s with nothing to
+        # draw, not a hitch. The 4.4 s window is kept clear of it (both
+        # clocks on NTP).
+        s = time.time() % 60
+        if s > 54:
+            await asyncio.sleep(61 - s)
         await dev.ui("mark", "")
         await asyncio.sleep(4.4)
         st = await dev.stats()
@@ -569,7 +579,8 @@ async def main():
             else:
                 base = {}
                 if os.path.exists(BASELINE):
-                    base = json.load(open(BASELINE, encoding="utf-8")).get("loads", {})
+                    with open(BASELINE, encoding="utf-8") as f:
+                        base = json.load(f).get("loads", {})
                 try:
                     await screens(dev, base)
                     await actions(dev, base)
@@ -602,11 +613,13 @@ async def main():
             i = await dev.c.device_info()
             loads = {}
             if os.path.exists(BASELINE):
-                loads = json.load(open(BASELINE, encoding="utf-8")).get("loads", {})
+                with open(BASELINE, encoding="utf-8") as f:
+                    loads = json.load(f).get("loads", {})
             loads.update(measured)
-            json.dump({"version": i.project_version, "build": i.compilation_time,
-                       "saved": time.strftime("%Y-%m-%d %H:%M"), "loads": loads},
-                      open(BASELINE, "w", encoding="utf-8"), indent=2, sort_keys=True)
+            with open(BASELINE, "w", encoding="utf-8") as f:
+                json.dump({"version": i.project_version, "build": i.compilation_time,
+                           "saved": time.strftime("%Y-%m-%d %H:%M"), "loads": loads},
+                          f, indent=2, sort_keys=True)
             print(f"   reference saved: {BASELINE}")
     except Exception as e:
         report("FAIL", "API session", f"{type(e).__name__}: {e}")

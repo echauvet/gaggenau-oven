@@ -18,7 +18,7 @@ Appareil réseau : `four-g` (`four-g.local`), friendly name « Gaggenau Oven ».
 
 ## Build & flash
 
-ESPHome 2026.11.1, ESP-IDF 5.5.6, LVGL 9.6 — on réutilise ceux d'ESPHome Builder (ne rien réinstaller) :
+ESPHome 2026.11.2 (depuis le 2026-12-03), ESP-IDF 5.5.6, LVGL 9.6 — on réutilise ceux d'ESPHome Builder (ne rien réinstaller) :
 
 ```bash
 ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
@@ -98,8 +98,8 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   `menu_idle_s` (10 s) → écran principal en fondu `fade_menu_idle_ms`.
   **Batterie sonde lissée** (`ble_scan.h`, `level_filter_`) : max par minute → 3ᵉ plus haute des
   10 dernières minutes (`level_peak`, paliers d'autonomie) → moyenne exponentielle 20 min
-  (`level_smooth`) ; remontée ≥ 4 sur 10 lectures = recharge. **Rien publié avant 10 min de
-  mesures** (`level_ready()`). % affiché/HA = `pct_update_()` : dans un palier, le % baisse avec
+  (`level_smooth`) ; remontée ≥ 4 sur 10 lectures = recharge. **Rien publié avant 10 trames
+  reçues** (`READY_FRAMES`, `level_ready()`). % affiché/HA = `pct_update_()` : dans un palier, le % baisse avec
   le temps depuis l'arrivée sur le palier (historique horodaté, survit au reboot) à 100 %/41 h,
   borné au palier ; jamais en hausse (sauf recharge), baisse ≤ 0,25 %/min.
   **Page Wi-Fi** (`wifi_ui.h`, `page_wifi` + `page_wifi_pass`, ouverte par l'icône Wi-Fi de la barre
@@ -116,8 +116,48 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   à chaque image (~70/s) — mesuré 40 % du cœur 1 sur l'écran principal. Infos : tableau « CPU par tâche »
   (`task_stats` dans `sysinfo.h`, compteurs FreeRTOS sur 2 s, loopTask scindé en temps de
   rafraîchissement LVGL — `LV_EVENT_REFR_START/READY` — et reste d'ESPHome) ; aussi instrumentation.
+- **`reboot_keep.h`** : courbes d'Infos + journal d'erreurs sauvés dans `on_shutdown` (OTA, REDÉMARRER) et toutes les `snapshot_period_s` en cuisson,
+  horodatés NTP (`oven_rebootkeep_v1`) ; journal remis au boot, courbes à la synchro NTP avec le trou
+  du redémarrage (abandonnées au-delà de 10 min). Coupure hors cuisson : courbes trop vieilles, abandonnées.
 - Bouton HA diagnostic **« Simulate power loss »** (RTC_NOINIT, `resume.h`) pour tester la reprise.
 - Heredocs Bash : ils abîment antislashs et guillemets → écrire les scripts de patch Python avec Write.
+
+## Production (1.1.132, 2026-12-03)
+
+- **Build de production** = ligne `instrumentation:` commentée sous `packages:` (`{}` à la place) en tête de
+  `four.yaml` : plus de services API de test (diag_stats/diag_ui), ni profilage, ni capture BLE, ni bouton
+  « Simulate power loss » (déplacé dans `instrumentation.yaml`), ni tableau CPU par tâche (`#if
+  FW_INSTRUMENTED`). `validate.py` en production : santé + journal seulement (pas de pages ni d'actions).
+  Pour une validation complète : réactiver la ligne, flasher, `validate.py`, puis la recommenter.
+- **Réglages en tête de `four.yaml`** (substitutions) : consigne min/max, marge de préchauffe, armement de
+  l'autotune, seuil « four chaud », modèle thermique (J/°C, W/°C), reprise après coupure (fenêtre,
+  rattrapage), période du snapshot, veille, fermeture des pages alerte/autotune, délai d'écoute BLE,
+  rotation des sondes.
+- Revue de code complète (4 relectures) : Wi-Fi (liste mémorisée abîmée en choisissant le réseau du
+  firmware), fin de glissement périmée (`fast_slide::gen_`), splash idle, neige (flottant), fuites
+  (préférences BLE recréées, lignes de listes bornées : BLE 20, Wi-Fi 12), débordements 49 j, usure flash
+  (« Heating energy » sans restore, snapshot 60 s en cuisson / 300 s à chaud), scripts relancés.
+
+## Depuis 1.1.133 (2026-12-04/06)
+
+- **Plus de réseau Wi-Fi dans `four.yaml`** : réseaux mémorisés (`wifi_ui.h`, `oven_wifi_v1`, 5 max), page
+  Wi-Fi ou **portail captif** « GAGGENAU OVEN » (point d'accès ouvert quand aucun réseau connu n'est à
+  portée). Portail = copie locale `esphome_ext/captive_portal` (page `www/index.html` → `make_index.py` →
+  `captive_index.h`, style du splash, FR/EN selon le téléphone) ; le réseau choisi passe par
+  `captive_portal::on_save_` → `wifi_ui::connect`. À revérifier à chaque mise à jour d'ESPHome.
+- **Langue proposée** au premier boot / après réinitialisation (`page_lang`, global `lang_ask` : 1 demander,
+  0 choisi, 2 indécis → décidé au boot par `last_epoch`). Script `first_page` (page d'heure ou principale).
+- **Bouton REDÉMARRER** dans Infos (2 appuis, `reboot_press`).
+- **Splash** : icônes Wi-Fi / horloge animées pendant l'attente (`boot_step_`), pochoirs comme le logo
+  (`gen_splash_icons.py` → `icons/wifi_stencil.png`, `clock_stencil.png`), **un seul reflet pour tout
+  l'écran** (`sweep_cb_`, coordonnées écran), toutes les 4 s pendant l'attente ; apparition par voile noir
+  (pas d'opacité d'objet : faisait apparaître la plaque en carré). Test : `diag_ui splash_step 1|2|0`.
+- Écran principal : batterie < `bat_blink_pct` clignote en douceur ; police `probe_15` ; ambiance sans
+  libellé ; zone tactile = toute la largeur sous jauge/minuteur (`main_probe_band`).
+- **Correctif veille** : au boot `sleeping` restait vrai → plus jamais de veille avant une cuisson.
+- **Flash sans vérifier l'état du four** (consigne du 2026-12-08, remplace « jamais pendant une
+  cuisson ») : le firmware reprend la cuisson au redémarrage (instantané horodaté NTP, `resume.h`).
+  Garder cet horodatage si on touche à la reprise.
 
 ## Fichiers
 
@@ -128,15 +168,15 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   dans Réglages > Écran et select HA « Display language » (global `language`, mémorisé). Changement
   à chaud par le script `set_language` (`i18n_relabel` sur toutes les pages + relance des scripts
   d'affichage). Tout nouveau texte : les deux colonnes, mêmes `%` dans le même ordre, textes uniques
-  par colonne, caractères présents dans les glyphes de la police (états en majuscules : A-Z seulement).
+  par colonne, caractères présents dans les glyphes de la police (vérifier les glyphes des polices grasses).
   Vérif : `i18n_check.py` (scratchpad de la session du 2026-11-30, à recréer si besoin).
   Toute nouvelle page LVGL doit être ajoutée à la liste `pages[]` de `set_language`.
 - Headers inclus : `beep.h` (son de fin de préchauffage « bip biiiiip » 2 kHz, synthétisé),
   `chime.h` (ancien carillon, gardé mais inutilisé), `click.h` (clic clavier
   haptique), `energy.h` (kWh par cycle + total), `errors.h`,
   `gestures.h` (swipes), `charts.h` (courbe temp/consigne), `sysinfo.h`, `snow.h` (flocons en
-  refroidissement), `pid_autotune.h`, `resume.h` (reprise après coupure), `ota_view.h` (tâche FreeRTOS
-  de dessin de la progression OTA — **pile 16 Ko**, 4 Ko faisait planter).
+  refroidissement), `pid_autotune.h`, `resume.h` (reprise après coupure), `ota_view.h` (écran de
+  progression OTA, redessiné à chaque rapport de progression ; plus de tâche dédiée).
 - `early_boot.h` : constructeur global (avant `app_main`) qui force à 0 les lignes I2S (35/36/37,
   souffle de l'ampli) et le rétroéclairage (45). Rétroéclairage `ALWAYS_OFF`, allumé par le
   `on_boot` priorité 370 (juste après LVGL) une fois une image noire propre envoyée à l'écran.
@@ -147,6 +187,9 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   volume « carillon »), sur la couche top LVGL. **Désactivable : `BOOT_SPLASH_ENABLED 0`** en tête
   de `splash.h` (le « toc » de démarrage revient). Script `play_splash`, image `ic_logo_stencil`.
 - `components/lvgl_simd_esp32s3` : routines de dessin SIMD d'Espressif branchées dans LVGL.
+- `gen_oui.py manuf company_identifiers.yaml` → `oui_table.h` (fabricant d'après la MAC, registre IEEE via `manuf`
+  de Wireshark ; blocs de 512 en deflate brut, 282 Ko) ; `oui.h` : recherche, bloc décompressé par
+  le tinfl de la ROM en PSRAM, cache 8. Adresses BLE aléatoires : pas de fabricant.
 - `gen_icons.py` → `icons/` ; `gen_logo.py` → `icons/logo_stencil.png` (pochoir du logo) ;
   `gen_chime.py` → carillon.
 
@@ -185,9 +228,32 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   (`probe_installed = true`) mais **module pas encore relié** ; vérifier les ponts 3 fils
   (« 2/3 Wire » fermé, « 2-4 » coupé, « 3-4 » soudé). Revêtement du câble à vérifier (PTFE ok, pas PVC).
 - `real_mode` et `probe_real_selected` (Infos) sont mémorisés.
+- **N'importe quelle sonde BLE** (1.1.117+) : services standard (0x2A1C Health Thermometer, 0x2A6E/0x2A6F
+  Environmental Sensing, 0x2A19 batterie) ; sinon **apprentissage** (`ble_learn`, ble_scan.h) : toutes les
+  notifs / lectures / annonces de l'appareil, champs « température » trouvés seuls, figés après 30 trames
+  et mémorisés par MAC (`oven_blelearn_v3_<mac>`, températures + batterie : octet % ou mV 16 bits). Simulation des cas : `learn_sim.py` (scratchpad).
+  Limites : champs big-endian collés, chauffe parfaitement linéaire à l'appairage, appareils à
+  authentification (iGrill) ou commande d'ouverture propriétaire (ThermoPro).
+- **Alarme de pointe** (1.1.124+) par appareil, stockée par MAC (`oven_blealarm_v3_<mac>`) : deux bornes
+  optionnelles « pas en dessous de » / « pas au-dessus de » ; **armée seulement une fois la pointe entrée
+  dans la plage** (marge 2 °C, moins si plage étroite), déclenche à la sortie (message sur la couche top,
+  toucher n'importe où = arrêt, sonnerie répétée, réveil de l'écran, pas de veille). **Ne touche jamais
+  au four.** Réglage : appui sur la grande température de pointe (page sonde, panneau `pr_alarm_panel`).
+  Tendance °C/min (régression 3 min, `Probe::rate`) → temps estimé jusqu'à la borne (ligne du bas de
+  la carte). Test d'écran : `diag_ui alarm <slot>`.
+- **Son du splash** : volume propre (global `volume_splash`, page Son « Démarrage », 1re valeur =
+  substitution `splash_volume`) ; l'accord **résonne tant que le Wi-Fi n'est pas connecté**
+  (`splash::sound_hold_`, mis à jour dans le wait_until de `play_splash`), fondu 1,5 s, 60 s max.
+- **Appareils connectés : `ble_link.h`** (1.1.108) : un `ProbeLink` (BLEClientNode) par slot, protocole
+  trouvé d'après les services : K1 (FFF0/FFF1), iBBQ (FFF4+FFF5 **et** nom iBBQ/IBT/Inkbird : login FFF2,
+  temps réel, batterie), MEATER (service a75cc7fc). Plus de capteurs `ble_client` YAML. Annonces BBQ :
+  iBBQ (données fabricant 0x0000 + MAC) et Combustion Inc (0x09C7). `Probe::caps` = sens des 2 valeurs
+  (pointe/ambiance, temp/humidité, temp/sol, voie 1/2), `pct_direct` = batterie en %. Barre d'état :
+  points sous l'icône BT (1 par appareil connecté, dès 2). Ligne sous la jauge : police `probe_16`.
 - **3 appareils Bluetooth** (1.1.101+, N_PROBES 3, probe_client3, Probe 3 …). Résultats (historique,
-  état, type) **stockés par MAC** (`mac_key_`, 1.1.105), effacés quand un autre appareil prend le
-  slot ou à l'oubli. **Capteurs passifs** (`ble_adv::decode` : BTHome v1/v2, pvvx, ATC1441,
+  état, type, alarme, apprentissage) **stockés par MAC** (`mac_key_`), gardés quand l'appareil change
+  de slot (1.2.10), effacés seulement par OUBLIER. Autonomie (1.2.10) : échantillon de tension lissée
+  toutes les 5 min de temps connecté (`oven_blelife_v5`, 72 max), régression sur 6 h, estimée après 30 min. **Capteurs passifs** (`ble_adv::decode` : BTHome v1/v2, pvvx, ATC1441,
   MiBeacon non chiffré) détectés seuls → slot ADV (pas de connexion, température/humidité).
   « Cellier » A4:C1:38:32:3A:CC = LYWSD03MMC pvvx en BTHome v1. Seuil hors ligne réglable (Info,
   `probe_timeout_s` 10 s–5 min). Ligne unique sous la jauge, défilement vertical toutes les 5 s
@@ -201,15 +267,15 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   **Base de temps de la batterie = temps connecté** (`act_s()`, sauvegardé) : sonde inactive
   quand le four est coupé → ni % ni autonomie ne baissent. État (% / autonomie / niveau / temps
   connecté) sauvé toutes les 10 min + à l'arrêt (`oven_blestate_v2`), historique des paliers
-  `oven_blelife_v3`. % publié après 10 trames ; autonomie après 3 paliers (sinon « Estimation... »),
+  `oven_blelife_v4`. % publié après 10 trames ; autonomie après 3 paliers de 0,03 V au moins, comptés une fois les 10 min de médiane remplies (sinon « Estimation... »),
   lissée (τ 30 min). « Vu maintenant » si dernière trame < 5 s.
 - **Sonde Bluetooth K1-BTS** (Shenzhen Kuki, adresse 20:22:07:22:05:E1) : rien dans ses annonces,
   il faut s'y **connecter** (`ble_client` `probe_client`), service 0xFFF0, caractéristique 0xFFF1
   (read + notify, 20 octets). Trame : octets 0–1 pointe (cœur) et 2–3 ambiance (côté manche),
-  int16 LE en 1/10 °C ; octets 4–5 = **niveau de charge brut** uint16 LE 0x00–0xFF (unité inconnue,
-  **ce n'est pas une tension**) ; % = courbe de décharge mesurée (`CHARGE_CURVE`, `ble_scan.h`,
-  % du temps restant, 0xFC = 100 %, 0xC3 = 0 %), sur le niveau sans ses creux brefs (max sur
-  1–2 min) ; entité HA « Probe charge raw » = valeur brute ; octets 6–19 = bourrage 0x00
+  int16 LE en 1/10 °C ; octets 4–5 = **tension du supercondensateur** uint16 LE en 1/100 V (confirmé
+  par l'utilisateur le 2026-12-07) ; % (`CHARGE_CURVE`, `ble_scan.h`)
+  linéaire : 0x00B3 = 1,79 V = 0 %, 0x010F = 2,71 V = 100 %), tension lissée (lectures
+  aberrantes écartées, moyennes par minute, médiane 10 min, moyenne 20 min) ; entité HA « Probe N voltage » (V) ; octets 6–19 = bourrage 0x00
   (masqué dans « Données reçues »). Pointe = 995 (E3 03) : code « hors plage » du firmware de la
   sonde (sous ~0 °C **ou** au-dessus de ~99 °C) → affiché « <0° » / « >99° » selon la dernière
   mesure valide ; ambiance ≤ 16,0 °C = plancher, « <16° ». Autonomie estimée par les **paliers** du

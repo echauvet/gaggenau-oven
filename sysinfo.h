@@ -9,6 +9,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "lvgl.h"
 #include "i18n.h"
 
 // Cause of the last reboot, in plain words
@@ -27,7 +28,7 @@ static inline const char *info_reset_reason() {
   }
 }
 
-// Bytes -> "12,3 Mo" / "85 Ko"
+// Bytes -> "12.3 MB" / "85 KB" (formats and units from i18n.h)
 static inline void info_size(char *b, size_t n, size_t bytes) {
   if (bytes >= 1024 * 1024)
     snprintf(b, n, tr(S_FMT_SIZE_MB), bytes / (1024.0 * 1024.0));
@@ -78,7 +79,6 @@ static inline void cpu_text(char *b, size_t n) {
 #include <algorithm>
 #include "esp_attr.h"
 #include "freertos/idf_additions.h"
-#include "lvgl.h"
 
 // LVGL profile (defined below, after task_stats)
 static inline void lvprof_main_task(TaskHandle_t h);
@@ -247,7 +247,12 @@ static inline void text(char *names, size_t nn, char *cores, size_t nc, char *pc
     if (strncmp(r.name, "IDLE", 4) == 0) continue;
     auto add = [&](const char *nm, const char *co, float p) {
       size_t a = strlen(names), b = strlen(cores), c = strlen(pcts);
-      snprintf(names + a, nn - a, "\n%s", nm);
+      if (a + 1 < nn) {   // "\n" + name, cut to the space left
+        names[a] = '\n';
+        size_t l = std::min(strlen(nm), nn - a - 2);
+        memcpy(names + a + 1, nm, l);
+        names[a + 1 + l] = 0;
+      }
       snprintf(cores + b, nc - b, "\n%s", co);
       snprintf(pcts + c, np - c, p < 0.05f ? "\n0" : "\n%.1f", p);
     };
@@ -410,7 +415,7 @@ static inline void summary(char *b, size_t n) {
                       : lv_obj_check_type(o, &lv_button_class) ? "button"
                       : lv_obj_check_type(o, &lv_obj_class)    ? "obj"
                                                                : "other";
-    len += snprintf(b + len, n - len, "%s%s %d,%d %dx%d %.1f%%@%.0f", len ? " | " : "", cls ? cls : "?",
+    len += snprintf(b + len, n - len, "%s%s %d,%d %dx%d %.1f%%@%.0f", len ? " | " : "", cls,
                     (int) a.x1, (int) a.y1, (int) lv_area_get_width(&a), (int) lv_area_get_height(&a),
                     last_[i].pct, last_[i].per_s);
     if (len >= n) break;

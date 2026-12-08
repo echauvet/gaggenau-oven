@@ -105,7 +105,7 @@ static inline void parse(const char *p, size_t len, FwInfo &f) {
   tmp[len] = 0;
   char *bar1 = strchr(tmp, '|');
   if (bar1) *bar1 = 0;
-  snprintf(f.ver, sizeof(f.ver), "%s", tmp[0] ? tmp : "?");
+  snprintf(f.ver, sizeof(f.ver), "%.*s", (int) sizeof(f.ver) - 1, tmp[0] ? tmp : "?");
   if (bar1 == nullptr) return;
   char *dt = bar1 + 1;
   char *bar2 = strchr(dt, '|');
@@ -185,9 +185,9 @@ static inline void confirm() {
   lv_label_set_text(c_cur_, b);
   snprintf(b, sizeof(b), tr(S_FMT_OTA_NEW), new_known_ ? new_.ver : "?", new_known_ ? new_.when : "");
   lv_label_set_text(c_new_, b);
-  if (new_known_ && new_.instr) lv_obj_remove_flag(c_instr_, LV_OBJ_FLAG_HIDDEN);
-  else                          lv_obj_add_flag(c_instr_, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_remove_flag(c_panel_, LV_OBJ_FLAG_HIDDEN);
+  if (new_known_ && new_.instr) lv_obj_set_hidden(c_instr_, false);
+  else                          lv_obj_set_hidden(c_instr_, true);
+  lv_obj_set_hidden(c_panel_, false);
   lv_obj_move_foreground(c_panel_);
   cancel_req_ = false;
   uint32_t t0 = esphome::millis();
@@ -207,7 +207,7 @@ static inline void confirm() {
     esphome::App.feed_wdt();
     esphome::delay(15);
   }
-  lv_obj_add_flag(c_panel_, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(c_panel_, true);
   lv_refr_now(nullptr);
   if (cancel_req_ && ota_ != nullptr) {
     cancelled_ = true;

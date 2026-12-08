@@ -46,7 +46,7 @@ static std::string label_;   // nature of the test in progress, given by validat
 static inline void set_label(const std::string &label) { label_ = label; }
 
 static void hide_() {
-  if (pill_ != nullptr && !lv_obj_has_flag(pill_, LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(pill_, LV_OBJ_FLAG_HIDDEN);
+  if (pill_ != nullptr && !lv_obj_is_hidden(pill_)) lv_obj_set_hidden(pill_, true);
 }
 
 // Colors (background, border, text) and text of the pill
@@ -108,17 +108,17 @@ static void build_() {
   lv_obj_set_style_radius(pill_, LV_RADIUS_CIRCLE, LV_PART_MAIN);
   lv_obj_set_style_pad_hor(pill_, 12, LV_PART_MAIN);
   lv_obj_set_style_pad_ver(pill_, 6, LV_PART_MAIN);
-  lv_obj_add_flag(pill_, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_remove_flag(pill_, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_remove_flag(pill_, LV_OBJ_FLAG_GESTURE_BUBBLE);   // a drag is not a page swipe
+  lv_obj_set_clickable(pill_, true);
+  lv_obj_set_scrollable(pill_, false);
+  lv_obj_set_gesture_bubble(pill_, false);   // a drag is not a page swipe
   lv_obj_set_ext_click_area(pill_, 8);
   lv_obj_t *l = lv_label_create(pill_);
   lv_label_set_text(l, "");
   lv_obj_set_style_text_font(l, font_, LV_PART_MAIN);
   lv_obj_set_style_text_letter_space(l, 1, LV_PART_MAIN);
-  lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_clickable(l, false);
   lv_obj_align(pill_, LV_ALIGN_BOTTOM_MID, 0, -6);
-  lv_obj_add_flag(pill_, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(pill_, true);
   lv_obj_add_event_cb(pill_, event_, LV_EVENT_PRESSED, nullptr);
   lv_obj_add_event_cb(pill_, event_, LV_EVENT_PRESSING, nullptr);
   lv_obj_add_event_cb(pill_, event_, LV_EVENT_CLICKED, nullptr);
@@ -136,7 +136,7 @@ static void build_() {
 }
 
 static void show_() {
-  if (lv_obj_has_flag(pill_, LV_OBJ_FLAG_HIDDEN)) lv_obj_remove_flag(pill_, LV_OBJ_FLAG_HIDDEN);
+  if (lv_obj_is_hidden(pill_)) lv_obj_set_hidden(pill_, false);
   lv_obj_move_foreground(pill_);
 }
 
@@ -147,7 +147,7 @@ static inline bool arm(const lv_font_t *font, uint32_t seconds) {
   font_ = font;
   if (pill_ == nullptr) build_();
   last_ms_ = esphome::millis();
-  lv_display_trigger_activity(nullptr);   // no sleep screen while waiting
+  lv_display_trigger_activity(lv_display_get_default());   // no sleep screen while waiting
   cancelled_ = false;
   if (state_ != ARMED) {
     state_ = ARMED;
@@ -168,7 +168,7 @@ static inline bool keepalive(const lv_font_t *font) {
   last_ms_ = esphome::millis();
   // Counts as a touch: no sleep screen in the middle of a test (the oven
   // goes to sleep after 1 min without touch when it is off)
-  lv_display_trigger_activity(nullptr);
+  lv_display_trigger_activity(lv_display_get_default());
   if (cancelled_) return true;
   state_ = RUNNING;
   look_(0x3A1418, 0xFF5A5A, 0xFF8A8A, S_DIAG_TEST_RUNNING);   // also follows the language

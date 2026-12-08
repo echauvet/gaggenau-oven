@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>GAGGENAU OVEN</title>
+<!-- Captive portal of the oven (esphome_ext/captive_portal, served gzipped from
+     captive_index.h, made by make_index.py). Same look as the boot splash:
+     black, brushed-steel GAGGENAU, thin line, "DEPUIS 1683". API of ESPHome's
+     portal, extended: GET /config.json (networks, plus the oven's name "oven"
+     and language "lang", -1 if not chosen yet), GET /wifisave?ssid=&psk=&name=&lang=
+     (lang: 0 French, 1 English) -->
+<style>
+:root{--bg:#000;--card:#111317;--card2:#181b21;--line:#2a2e36;--txt:#e8eaf0;--mut:#8a8f98;--dim:#5a606c;--steel:#b4b8c0;--ok:#3ddc84}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--txt);font:15px/1.45 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;display:flex;justify-content:center;padding:28px 16px 40px}
+main{width:100%;max-width:420px}
+header{text-align:center;margin:18px 0 30px}
+.logo{font-weight:800;font-size:clamp(34px,11vw,46px);letter-spacing:.06em;line-height:1;
+ background:linear-gradient(100deg,#6f747d 0%,#c9cdd6 35%,#f4f5f7 48%,#9ea3ac 60%,#6f747d 100%);
+ background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+ animation:shine 4.5s ease-in-out 1 both}
+@keyframes shine{from{background-position:100% 0}to{background-position:0 0}}
+.rule{height:1px;margin:14px auto 10px;width:0;background:linear-gradient(90deg,transparent,#9ea3ac,transparent);animation:open 1.3s .4s ease-out forwards}
+@keyframes open{to{width:100%}}
+.tag{font-size:11px;letter-spacing:.42em;color:var(--mut);opacity:0;animation:in .8s 1.2s ease-out forwards}
+@keyframes in{to{opacity:1}}
+#oven{margin-bottom:22px}
+.seg{display:flex;gap:10px;margin-bottom:18px}
+.seg button{flex:1;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--mut);font:inherit;cursor:pointer}
+.seg button.on{color:var(--txt);border-color:var(--steel);background:var(--card2)}
+h2{font-size:11px;font-weight:600;letter-spacing:.3em;color:var(--dim);margin:0 4px 10px;text-transform:uppercase}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.net{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;background:none;border:0;border-top:1px solid var(--line);color:var(--txt);font:inherit;text-align:left;cursor:pointer}
+.net:first-child{border-top:0}
+.net:active,.net.sel{background:var(--card2)}
+.ssid{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lock{width:12px;height:14px;opacity:.55}
+.bars{display:flex;align-items:flex-end;gap:2px;height:14px}
+.bars i{width:3px;background:#3a3f4a;border-radius:1px}
+.bars i:nth-child(1){height:4px}.bars i:nth-child(2){height:7px}.bars i:nth-child(3){height:10px}.bars i:nth-child(4){height:14px}
+.bars i.on{background:var(--steel)}
+.empty{padding:18px 16px;color:var(--mut);text-align:center}
+form{margin-top:22px;display:none}
+form.show{display:block}
+label{display:block;font-size:11px;letter-spacing:.3em;color:var(--dim);margin:0 4px 8px;text-transform:uppercase}
+input{width:100%;padding:14px 16px;margin-bottom:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;outline:none}
+input:focus{border-color:var(--steel)}
+.row{display:flex;gap:10px;align-items:center;margin:-4px 4px 14px;color:var(--mut);font-size:13px}
+.row input{width:auto;margin:0}
+button.go{width:100%;padding:15px;border:0;border-radius:26px;font:600 14px/1 inherit;letter-spacing:.18em;color:#0b0c0e;
+ background:linear-gradient(100deg,#8e939c,#e6e8ec 50%,#9ea3ac);cursor:pointer}
+button.go:disabled{opacity:.5}
+.msg{margin-top:18px;text-align:center;color:var(--mut);min-height:1.4em}
+.msg.ok{color:var(--ok)}
+.other{display:block;margin:14px auto 0;background:none;border:0;color:var(--mut);font:inherit;text-decoration:underline;cursor:pointer}
+footer{margin-top:34px;text-align:center;font-size:11px;letter-spacing:.2em;color:var(--dim)}
+</style>
+</head>
+<body>
+<main>
+ <header>
+  <div class="logo">GAGGENAU</div>
+  <div class="rule"></div>
+  <div class="tag" id="tag">DEPUIS 1683</div>
+ </header>
+
+ <label id="t_lang">Langue du four</label>
+ <div class="seg" id="seg"><button type="button" id="l_fr">Français</button><button type="button" id="l_en">English</button></div>
+ <label id="t_oven" for="oven">Nom du four</label>
+ <!-- mDNS-compatible: letters, digits and hyphen (filtered while typing) -->
+ <input id="oven" maxlength="24" placeholder="Cuisine" autocomplete="off" pattern="[A-Za-z0-9-]*" autocapitalize="off">
+
+ <h2 id="t_nets">Réseaux Wi-Fi</h2>
+ <div class="card" id="list"><div class="empty" id="t_scan">Recherche des réseaux…</div></div>
+ <button class="other" id="t_other" type="button">Autre réseau (caché)</button>
+
+ <form id="f" autocomplete="off">
+  <label id="t_ssid" for="ssid">Réseau</label>
+  <input id="ssid" name="ssid" maxlength="32" required>
+  <label id="t_pass" for="psk">Mot de passe</label>
+  <input id="psk" name="psk" type="password" maxlength="64">
+  <div class="row"><input id="show" type="checkbox"><span id="t_show">Afficher le mot de passe</span></div>
+  <button class="go" id="go" type="submit">SE CONNECTER</button>
+ </form>
+ <div class="msg" id="msg"></div>
+
+ <footer id="foot">EB 838</footer>
+</main>
+<script>
+(function(){
+ var TX={fr:{t_nets:"Réseaux Wi-Fi",t_scan:"Recherche des réseaux…",t_other:"Autre réseau (caché)",t_ssid:"Réseau",
+   t_pass:"Mot de passe",t_oven:"Nom du four",t_lang:"Langue du four",t_show:"Afficher le mot de passe",go:"SE CONNECTER",tag:"DEPUIS 1683",
+   none:"Aucun réseau trouvé",saved:"Enregistré. Le four se connecte au réseau « %s » : son écran confirmera la connexion. Vous pouvez fermer cette page.",
+   err:"Échec de l'envoi, réessayez.",ph:"Cuisine"},
+  en:{t_nets:"Wi-Fi networks",t_scan:"Looking for networks…",t_other:"Other network (hidden)",t_ssid:"Network",
+   t_pass:"Password",t_oven:"Oven name",t_lang:"Oven language",t_show:"Show the password",go:"CONNECT",tag:"SINCE 1683",
+   none:"No network found",saved:"Saved. The oven is connecting to “%s”: its screen will confirm. You can close this page.",
+   err:"Sending failed, please retry.",ph:"Kitchen"}};
+ var lang=(navigator.language||"fr").toLowerCase().indexOf("fr")===0?0:1,picked=false,L;
+ function apply(){L=TX[lang?"en":"fr"];
+  for(var k in L){var e=document.getElementById(k);if(e)e.textContent=L[k];}
+  document.getElementById("oven").placeholder=L.ph;document.documentElement.lang=lang?"en":"fr";
+  document.getElementById("l_fr").className=lang?"":"on";document.getElementById("l_en").className=lang?"on":"";}
+ document.getElementById("l_fr").onclick=function(){lang=0;picked=true;apply();};
+ document.getElementById("l_en").onclick=function(){lang=1;picked=true;apply();};
+ apply();
+ var list=document.getElementById("list"),f=document.getElementById("f"),ssid=document.getElementById("ssid"),
+  psk=document.getElementById("psk"),msg=document.getElementById("msg"),go=document.getElementById("go");
+ function bars(r){var n=r>=-55?4:r>=-67?3:r>=-78?2:r>=-90?1:0,h="";for(var i=0;i<4;i++)h+="<i"+(i<n?' class="on"':"")+"></i>";return h;}
+ var LOCK='<svg class="lock" viewBox="0 0 12 14"><path fill="#b4b8c0" d="M3 6V4a3 3 0 0 1 6 0v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zm1.5 0h3V4a1.5 1.5 0 0 0-3 0z"/></svg>';
+ function esc(s){return s.replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+ function pick(b,s,lock){var o=list.querySelectorAll(".net");for(var i=0;i<o.length;i++)o[i].classList.remove("sel");
+  if(b)b.classList.add("sel");ssid.value=s;f.classList.add("show");psk.value="";psk.required=!!lock;
+  (lock?psk:go).focus();msg.textContent="";msg.className="msg";}
+ // Oven name: mDNS-compatible characters only (accents dropped, spaces -> "-")
+ function mdns(v){return v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\s_]+/g,"-").replace(/[^A-Za-z0-9-]/g,"").slice(0,24);}
+ document.getElementById("oven").oninput=function(){var v=mdns(this.value);if(v!==this.value)this.value=v;};
+ function load(){
+  fetch("/config.json",{cache:"no-store"}).then(function(r){return r.json();}).then(function(c){
+   if(c.name)document.getElementById("foot").textContent="EB 838 · "+c.name.toUpperCase();
+   if(!picked&&c.lang>=0&&c.lang!==lang){lang=c.lang;apply();}   // the oven's, once chosen
+   var on=document.getElementById("oven");if(c.oven&&!on.value&&document.activeElement!==on)on.value=mdns(c.oven);
+   var seen={},aps=(c.aps||[]).filter(function(a){if(!a.ssid||seen[a.ssid])return false;seen[a.ssid]=1;return true;});
+   aps.sort(function(a,b){return b.rssi-a.rssi;});
+   if(!aps.length){list.innerHTML='<div class="empty">'+L.none+"</div>";return;}
+   list.innerHTML="";
+   aps.forEach(function(a){var b=document.createElement("button");b.type="button";b.className="net";
+    b.innerHTML='<span class="ssid">'+esc(a.ssid)+"</span>"+(a.lock?LOCK:"")+'<span class="bars">'+bars(a.rssi)+"</span>";
+    b.onclick=function(){pick(b,a.ssid,a.lock);};list.appendChild(b);});
+  }).catch(function(){setTimeout(load,3000);});
+ }
+ document.getElementById("t_other").onclick=function(){pick(null,"",true);ssid.focus();};
+ document.getElementById("show").onchange=function(){psk.type=this.checked?"text":"password";};
+ f.onsubmit=function(e){e.preventDefault();go.disabled=true;
+  fetch("/wifisave?ssid="+encodeURIComponent(ssid.value)+"&psk="+encodeURIComponent(psk.value)+
+   "&name="+encodeURIComponent(document.getElementById("oven").value)+"&lang="+lang)
+  .then(function(r){if(!r.ok)throw 0;msg.textContent=L.saved.replace("%s",ssid.value);msg.className="msg ok";})
+  .catch(function(){msg.textContent=L.err;go.disabled=false;});};
+ load();setInterval(function(){if(!f.classList.contains("show"))load();},10000);
+})();
+</script>
+</body>
+</html>

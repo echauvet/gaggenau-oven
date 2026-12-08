@@ -5,9 +5,10 @@
 # that line out to build a firmware without any instrumentation.
 # See instrumentation.h for everything this switches.
 #
-# Nothing here adds entities to Home Assistant: the measurements (RAM
-# included) and the screen control used by validate.py go through two API
-# actions (called by the script, answered in JSON). While they are used, a
+# The only Home Assistant entity added here is the diagnostic button
+# "Simulate power loss" (end of file): the measurements (RAM included) and
+# the screen control used by validate.py go through two API actions
+# (called by the script, answered in JSON). While they are used, a
 # "test running" pill is shown (diag_pill.h): drag it away, or tap it to
 # cancel the run and get the screen back.
 
@@ -60,7 +61,8 @@ api:
                     {id(page_timer)->obj, "timer"},       {id(page_settings)->obj, "settings"},
                     {id(page_sound)->obj, "sound"},       {id(page_theme)->obj, "theme"},
                     {id(page_powers)->obj, "powers"},     {id(page_probe)->obj, "probe"},
-                    {id(page_info)->obj, "info"},         {id(page_settime)->obj, "settime"}, {id(page_settings_menu)->obj, "menu"}, {id(page_wifi)->obj, "wifi"}};
+                    {id(page_info)->obj, "info"},         {id(page_settime)->obj, "settime"},
+                    {id(page_settings_menu)->obj, "menu"}, {id(page_wifi)->obj, "wifi"}};
                 for (auto &p : pages)
                   if (p.first == s) pg = p.second;
               }
@@ -87,17 +89,18 @@ api:
               root["uptime"] = (uint32_t) (millis() / 1000);
 
     # Screen control for measurement / validation runs (validate.py):
-    #  cmd "page", arg = main | settings | info | probe | sound | theme |
-    #      powers | setpoint | timer | autotune | alert  (slide transition)
+    #  cmd "page", arg = main | menu | settings | sound | theme | powers |
+    #      wifi | probe | info | setpoint | timer | autotune | alert | settime
+    #      (slide transition)
     #  cmd "scroll", arg = down | up | <y>: every scrollable container of the page
     #      shown, smoothly to its end / back to its start / at once to y
     #  cmd "sleep_screen": the sleep screen (clock), WITHOUT the dimming of a
     #      real sleep (smoothness test); "page main" brings the main back
     #  cmd "splash": replays the boot animation with its sound (smoothness test)
-    #  cmd "go", arg = "page/anim": page with a given transition, anim =
+    #  cmd "go", arg = "page/anim": page with a given transition (pages of
+    #      "page" without autotune / alert, plus sleep and wifipass), anim =
     #      left | right | top | bottom | over_top | over_bottom | out_top |
-    #      out_bottom | fade | none   (stress test "mode fou")
-    #  (a real sleep in progress is left like a touch would: brightness back)
+    #      out_bottom | fade | none   (transition stress test)
     #  cmd "mark": smoothness measured from now on (diag_stats m_fps,
     #      m_frame_max_ms, m_gap_max_ms): one animation exactly
     #  cmd "arm", arg = seconds: blue pill "tap to start the tests", answers
@@ -105,8 +108,27 @@ api:
     #  cmd "label", arg = nature of the test in progress, shown in the pill
     #  cmd "done", arg = pass | warn | fail: end of the run, the pill takes
     #      the verdict's color and stays until tapped
+    #  cmd "shot", arg = first row: screenshot in strips of 2 rows (shot.py)
+    #  cmd "kb": keys and mode of the Wi-Fi password keyboard
+    #  cmd "adv", arg = MAC (start) or empty (read): advertisements of a device
+    #  cmd "gatt", arg = slot 1-3: services and characteristics of the
+    #      connected device (uuid, handles, properties)
+    #  cmd "gattread", arg = "slot,handle": read a characteristic (async);
+    #  cmd "gattval", arg = slot: last value read (status, hex)
+    #  cmd "gattsub", arg = "slot,handle": notifications of a characteristic on
+    #  cmd "gattwrite", arg = "slot,handle,hex[,nr]": write bytes (nr: without
+    #      response); "gattnotes", arg = slot: last notifications + write status
+    #  cmd "gattsecure", arg = slot: link encryption asked ("just works")
+    #  cmd "ble": Bluetooth internals: advertisement handling cost since the
+    #      last call (count / s, mean and longest time in the main loop) and,
+    #      per slot, state, protocol, maker, voltage smoothing, life history
+    #  cmd "wifi_saved": remembered Wi-Fi networks (SSIDs only)
+    #  cmd "splash_step", arg = 1 (Wi-Fi) | 2 (clock) | 0: splash step icon held
+    #  cmd "alarm", arg = slot 1-3: tip alarm panel of the probe page
     # Answer: {"ok": bool, "scrollables": n, "page": arg, "cancelled": bool}
     # (nothing is done once the test has been cancelled from the pill)
+    # Any command but "arm" ends a real sleep in progress like a touch would
+    # (brightness back).
     - action: diag_ui
       supports_response: only
       variables:
@@ -168,8 +190,8 @@ api:
                     {id(page_sound)->obj, "sound"},       {id(page_theme)->obj, "theme"},
                     {id(page_powers)->obj, "powers"},     {id(page_setpoint)->obj, "setpoint"},
                     {id(page_timer)->obj, "timer"},       {id(page_sleep)->obj, "sleep"},
-                    {id(page_settime)->obj, "settime"}, {id(page_settings_menu)->obj, "menu"}, {id(page_wifi)->obj, "wifi"},
-                    {id(page_wifi_pass)->obj, "wifipass"}};
+                    {id(page_settime)->obj, "settime"},   {id(page_settings_menu)->obj, "menu"},
+                    {id(page_wifi)->obj, "wifi"},         {id(page_wifi_pass)->obj, "wifipass"}};
                 for (auto &p : pages)
                   if (pg == p.second) {
                     if (p.first == id(page_info)->obj) id(update_info).execute();
@@ -183,7 +205,8 @@ api:
                     {id(page_sound)->obj, "sound"},       {id(page_theme)->obj, "theme"},
                     {id(page_powers)->obj, "powers"},     {id(page_setpoint)->obj, "setpoint"},
                     {id(page_timer)->obj, "timer"},       {id(page_autotune)->obj, "autotune"},
-                    {id(page_alert)->obj, "alert"},       {id(page_settime)->obj, "settime"}, {id(page_settings_menu)->obj, "menu"}, {id(page_wifi)->obj, "wifi"}};
+                    {id(page_alert)->obj, "alert"},       {id(page_settime)->obj, "settime"},
+                    {id(page_settings_menu)->obj, "menu"}, {id(page_wifi)->obj, "wifi"}};
                 for (auto &p : pages)
                   if (arg == p.second) {
                     if (p.first == id(page_info)->obj) id(update_info).execute();
@@ -280,6 +303,179 @@ api:
                 JsonArray a = root["adv"].to<JsonArray>();
                 for (auto &l : ble_scan::adv_log_) a.add(l);
                 ok = true;
+              } else if (cmd == "gattsecure") {
+                int sl = atoi(arg.c_str()) - 1;
+                if (sl >= 0 && sl < ble_probe::N_PROBES && ble_link::links[sl].parent()->connected()) {
+                  ble_link::links[sl].secure();
+                  ok = true;
+                }
+              } else if (cmd == "gatt" || cmd == "gattread" || cmd == "gattval" || cmd == "gattsub" ||
+                         cmd == "gattwrite" || cmd == "gattnotes") {
+                int sl = atoi(arg.c_str()) - 1;
+                if (sl >= 0 && sl < ble_probe::N_PROBES) {
+                  auto &lk = ble_link::links[sl];
+                  auto *cl = lk.parent();
+                  root["connected"] = cl->connected();
+                  auto uuid_str = [](const esp_bt_uuid_t &u, char *o, size_t n) {
+                    if (u.len == ESP_UUID_LEN_16) snprintf(o, n, "%04X", u.uuid.uuid16);
+                    else if (u.len == ESP_UUID_LEN_32) snprintf(o, n, "%08X", (unsigned) u.uuid.uuid32);
+                    else {
+                      const uint8_t *b = u.uuid.uuid128;   // little endian -> usual text
+                      snprintf(o, n, "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x", b[15], b[14],
+                               b[13], b[12], b[11], b[10], b[9], b[8], b[7], b[6], b[5], b[4], b[3], b[2], b[1], b[0]);
+                    }
+                  };
+                  if (cmd == "gattsub" || cmd == "gattwrite") {
+                    const char *c1 = strchr(arg.c_str(), ',');
+                    if (c1 != nullptr && cl->connected()) {
+                      uint16_t h = (uint16_t) strtol(c1 + 1, nullptr, 0);
+                      if (cmd == "gattsub") {
+                        ok = lk.subscribe(h);
+                      } else {
+                        const char *c2 = strchr(c1 + 1, ',');
+                        uint8_t buf[128];
+                        uint16_t n = 0;
+                        bool rsp = true;
+                        if (c2 != nullptr) {
+                          for (const char *q = c2 + 1; *q && n < sizeof(buf);) {
+                            if (*q == ',') { rsp = strncmp(q + 1, "nr", 2) != 0; break; }
+                            if (!isxdigit((unsigned char) q[0]) || !isxdigit((unsigned char) q[1])) { q++; continue; }
+                            char hx[3] = {q[0], q[1], 0};
+                            buf[n++] = (uint8_t) strtol(hx, nullptr, 16);
+                            q += 2;
+                          }
+                          lk.write_handle(h, buf, n, rsp);
+                          root["bytes"] = n;
+                          ok = true;
+                        }
+                      }
+                    }
+                  } else if (cmd == "gattnotes") {
+                    JsonArray na = root["notes"].to<JsonArray>();
+                    for (int q = 0; q < lk.notes_n; q++)
+                      na.add(lk.notes[(lk.notes_head - lk.notes_n + q + ble_link::ProbeLink::NOTES_N) % ble_link::ProbeLink::NOTES_N]);
+                    root["write_status"] = lk.dbg_write_status;
+                    ok = true;
+                  } else if (cmd == "gattval") {
+                    root["handle"] = lk.dbg_h;
+                    root["status"] = lk.dbg_status;
+                    root["value"] = lk.dbg_val;
+                    ok = true;
+                  } else if (cmd == "gattread") {
+                    const char *c = strchr(arg.c_str(), ',');
+                    if (c != nullptr && cl->connected()) {
+                      lk.read_handle((uint16_t) strtol(c + 1, nullptr, 0));
+                      ok = true;
+                    }
+                  } else if (cl->connected()) {
+                    EXT_RAM_BSS_ATTR static esp_gattc_service_elem_t svc[24];
+                    EXT_RAM_BSS_ATTR static esp_gattc_char_elem_t ch[40];
+                    uint16_t ns = 24;
+                    if (esp_ble_gattc_get_service(cl->get_gattc_if(), cl->get_conn_id(), nullptr, svc, &ns, 0) != ESP_GATT_OK) ns = 0;
+                    JsonArray sa = root["services"].to<JsonArray>();
+                    for (int i = 0; i < ns; i++) {
+                      JsonObject so = sa.add<JsonObject>();
+                      char u[40];
+                      uuid_str(svc[i].uuid, u, sizeof(u));
+                      so["uuid"] = u;
+                      so["start"] = svc[i].start_handle;
+                      so["end"] = svc[i].end_handle;
+                      uint16_t nc = 40;
+                      if (esp_ble_gattc_get_all_char(cl->get_gattc_if(), cl->get_conn_id(), svc[i].start_handle,
+                                                     svc[i].end_handle, ch, &nc, 0) != ESP_GATT_OK) nc = 0;
+                      JsonArray ca = so["chars"].to<JsonArray>();
+                      for (int j = 0; j < nc; j++) {
+                        JsonObject co = ca.add<JsonObject>();
+                        uuid_str(ch[j].uuid, u, sizeof(u));
+                        co["uuid"] = u;
+                        co["h"] = ch[j].char_handle;
+                        char pr[8];
+                        int q = 0;
+                        auto pp = ch[j].properties;
+                        if (pp & ESP_GATT_CHAR_PROP_BIT_READ) pr[q++] = 'R';
+                        if (pp & ESP_GATT_CHAR_PROP_BIT_WRITE) pr[q++] = 'W';
+                        if (pp & ESP_GATT_CHAR_PROP_BIT_WRITE_NR) pr[q++] = 'w';
+                        if (pp & ESP_GATT_CHAR_PROP_BIT_NOTIFY) pr[q++] = 'N';
+                        if (pp & ESP_GATT_CHAR_PROP_BIT_INDICATE) pr[q++] = 'I';
+                        pr[q] = 0;
+                        co["p"] = pr;
+                      }
+                    }
+                    ok = true;
+                  }
+                }
+              } else if (cmd == "ble") {
+                // Advertisement cost since the previous call, then reset
+                auto &c = ble_scan::adv_cost_;
+                uint32_t now = millis();
+                float win_s = c.since_ms ? (now - c.since_ms) / 1000.0f : 0.0f;
+                JsonObject a = root["adv"].to<JsonObject>();
+                a["window_s"] = win_s;
+                a["n"] = c.n;
+                a["per_s"] = win_s > 0 ? c.n / win_s : 0.0f;
+                a["paired"] = c.n_slot;
+                a["discovery"] = c.n_disc;
+                a["mean_us"] = c.n ? (int32_t) (c.us / c.n) : 0;
+                a["max_us"] = c.us_max;
+                a["loop_pct"] = win_s > 0 ? c.us / (win_s * 1e4f) : 0.0f;   // % of the main loop time
+                c = ble_scan::AdvCost{};
+                c.since_ms = now;
+                JsonArray sl = root["slots"].to<JsonArray>();
+                for (int i = 0; i < ble_probe::N_PROBES; i++) {
+                  auto &pr = ble_probe::P[i];
+                  JsonObject o = sl.add<JsonObject>();
+                  o["paired"] = pr.paired;
+                  if (!pr.paired) continue;
+                  char mac[18];
+                  ble_probe::mac_format(pr.saved.mac, mac);
+                  o["mac"] = mac;
+                  o["name"] = pr.saved.name;
+                  o["kind"] = pr.kind == ble_probe::K1 ? "K1" : "ADV";
+                  o["fmt"] = pr.fmt ? pr.fmt : "";
+                  o["state"] = (int) pr.state();
+                  o["connected"] = pr.connected;
+                  o["learning"] = pr.learning;
+                  o["random_addr"] = pr.addr_random;
+                  o["company"] = pr.company_id;
+                  const char *v = ble_probe::vendor_of(pr.saved.mac, pr.addr_random, pr.company_id);
+                  o["maker"] = v ? v : "";
+                  o["rssi"] = pr.rssi;
+                  o["level"] = pr.level;
+                  o["level_peak"] = pr.level_peak;
+                  o["level_smooth"] = pr.level_smooth;
+                  o["peak_n"] = pr.peak_n_;
+                  o["ready"] = pr.level_ready();
+                  o["pct"] = pr.pct_out_;
+                  o["act_s"] = pr.act_s();
+                  o["life_min"] = pr.life_minutes();
+                  auto &lk = ble_link::links[i];
+                  o["proto"] = ble_link::PROTO_NAME[lk.proto];
+                  o["bat_handle"] = lk.battery_handle();
+                  o["reads"] = lk.reads();
+                  o["read_status"] = lk.last_read_status;
+                  o["enc_asked"] = lk.enc_asked;
+                  o["life_shown"] = pr.life_out_;
+                  auto &l = pr.life();
+                  JsonArray st = o["steps"].to<JsonArray>();
+                  for (int k = 0; k < l.count; k++) {
+                    JsonArray e = st.add<JsonArray>();
+                    e.add(l.cv[k]);
+                    e.add(l.t[k]);
+                  }
+                }
+                ok = true;
+              } else if (cmd == "wifi_saved") {
+                root["saved"] = wifi_ui::saved_list();   // remembered networks (SSIDs only)
+                ok = true;
+              } else if (cmd == "splash_step") {
+                // Boot splash held on a step icon (1 Wi-Fi, 2 clock; 0 = released)
+                splash::test_step_ = atoi(arg.c_str());
+                ok = true;
+              } else if (cmd == "alarm") {
+                // Tip alarm panel of the probe page (screenshots), slot = arg (1-3)
+                if (!arg.empty()) ble_probe::sel = std::max(0, std::min(2, atoi(arg.c_str()) - 1));
+                id(alarm_open).execute();
+                ok = true;
               } else if (cmd == "mark") {
                 task_stats::mark();   // smoothness measured from now (m_* in diag_stats)
                 ok = true;
@@ -298,7 +494,7 @@ api:
                 // Depth-first walk of the screen shown: every container
                 // that can scroll (content larger than itself)
                 std::function<void(lv_obj_t *)> walk = [&](lv_obj_t *o) {
-                  if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) && !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) {
+                  if (lv_obj_is_scrollable(o) && !lv_obj_is_hidden(o)) {
                     int32_t top = lv_obj_get_scroll_top(o), bottom = lv_obj_get_scroll_bottom(o);
                     int32_t left = lv_obj_get_scroll_left(o), right = lv_obj_get_scroll_right(o);
                     if (top + bottom > 0 && to_y) {
@@ -320,3 +516,16 @@ api:
               root["ok"] = ok;
               root["scrollables"] = n_scroll;
               root["page"] = arg.c_str();
+
+# Test of the resume after a power loss (resume.h)
+button:
+  # Diagnostic: immediate reboot handled like a power loss (no shutdown
+  # snapshot, resume decided at time sync), to test the resume
+  - platform: template
+    name: "Simulate power loss"
+    icon: mdi:power-plug-off
+    entity_category: diagnostic
+    on_press:
+      - lambda: |-
+          simulate_power_loss_magic = SIMULATE_POWER_LOSS;
+          esp_restart();

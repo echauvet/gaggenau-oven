@@ -15,9 +15,6 @@
 #pragma once
 #include "driver/gpio.h"
 #include "esp_rom_gpio.h"
-#include "esp_heap_caps.h"
-#include "esp_system.h"
-#include <cstring>
 
 namespace early_boot {
 
@@ -32,7 +29,8 @@ static inline int quiet_pins() {
   return 0;
 }
 
-// Global constructor: evaluated during start-up, before app_main()
+// Global constructor: evaluated during start-up, before app_main() (the
+// value itself is never read)
 static const int done_ = quiet_pins();
 
 }  // namespace early_boot

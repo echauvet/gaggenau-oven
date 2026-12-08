@@ -2,7 +2,9 @@
 // black screen, the wordmark revealed by a soft wipe, a brushed-steel shine
 // running over the letters, a thin light line, "SINCE 1683", the firmware
 // version in the bottom-right corner, the oven model bottom-left, then a fade to the first page.
-// With a synthesized sound (whoosh, warm chord strike, shimmer). 5 s in all.
+// With a synthesized sound (whoosh, warm chord strike, shimmer). 5 s, longer
+// while held (boot not ready: up to settime_delay_s; the chord resonates
+// while Wi-Fi is not connected, up to 60 s).
 //
 // ===== ON / OFF =============================================================
 // BOOT_SPLASH_ENABLED 0: no animation and no sound at boot (silent boot).
@@ -18,13 +20,13 @@
 // picture and the sound start together):
 //      0-1000  whoosh rising                    250-1450  logo wipe reveal
 //   1000       chord strike (logo revealed)     600-1900  light line opens
-//   1600-2700  shimmer                         1600-2650  shine on the letters
-//   4100-4800  sound fades out                 2100-2900  tagline, version
-//                                               4000-4300  backlight down (bl_fade.h)
-//                                               4300-4650  page shown, backlight up
-//                                               4550-5000  page fades in
+//   1600-2700  shimmer                         1520-2770  shine sweeping the screen
+//   4100-4800  sound fades out                 2100-2900  tagline, version, model
+//                                               4000      end, or hold (boot not ready)
+//   then: backlight down, splash removed, page shown, backlight up
+//   (SPLASH_FADE_MS in all, bl_fade.h)
 //
-// Layers: the letters are a steel plate (logo_box background) seen through
+// Layers: the letters are a steel plate (box_ background) seen through
 // a stencil (icons/logo_stencil.png, gen_logo.py: black, letters cut out).
 // The shine band slides on the plate *under* the stencil, so it only lights
 // the letters. The wipe cover (black, soft left edge) slides over it all.
@@ -62,13 +64,25 @@ static int logo_w_ = 0, line_w_ = 0;
 // unset: the splash ends after its 5 s as before.
 static std::function<bool()> boot_ready_;
 static std::function<std::string()> boot_status_;
+// Current step shown as an animated icon instead of the text: 1 = Wi-Fi
+// connecting (arcs lighting up one after the other), 2 = waiting for the
+// network time (clock with turning hands), 0 = the text of boot_status_()
+static std::function<int()> boot_step_;
+// Bottom-left text: the oven's name given by its user (oven_name.h), else the model
+static std::string model_text_;
+static lv_obj_t *wifi_box_ = nullptr, *wifi_arc_[3] = {nullptr, nullptr, nullptr}, *clock_box_ = nullptr,
+                *hand_m_ = nullptr, *hand_h_ = nullptr;
+static int step_shown_ = -1;
+static void build_icons_();
+// Test (instrumentation, diag_ui "splash_step"): splash held on this step
+static int test_step_ = 0;
 // Called in the dark, just before the splash is removed (first page choice)
 static std::function<void()> on_end_;
 static lv_obj_t *status_ = nullptr;
 // Called once the first frame of the animation is on the panel (four.yaml:
 // the backlight goes on then, never on an older picture)
 static std::function<void()> on_first_frame_;
-static void first_frame_cb_(lv_event_t *e) {
+static void first_frame_cb_(lv_event_t *) {
   lv_display_remove_event_cb_with_user_data(lv_display_get_default(), first_frame_cb_, nullptr);
   if (on_first_frame_) {
     auto f = on_first_frame_;
@@ -86,8 +100,8 @@ static lv_timer_t *hold_timer_ = nullptr;
 static bool running_ = false;
 
 static void no_input_(lv_obj_t *o) {
-  lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_clickable(o, false);
+  lv_obj_set_scrollable(o, false);
 }
 
 static lv_obj_t *rect_(lv_obj_t *parent, uint32_t color) {
@@ -123,8 +137,8 @@ static inline void build(const lv_image_dsc_t *stencil, const lv_font_t *font, u
   logo_w_ = stencil->header.w;
   int logo_h = stencil->header.h;
   root_ = rect_(lv_layer_top(), 0x000000);
-  lv_obj_add_flag(root_, LV_OBJ_FLAG_CLICKABLE);   // swallows touches meanwhile
-  lv_obj_remove_flag(root_, LV_OBJ_FLAG_GESTURE_BUBBLE);
+  lv_obj_set_clickable(root_, true);   // swallows touches meanwhile
+  lv_obj_set_gesture_bubble(root_, false);
   lv_obj_set_size(root_, LV_PCT(100), LV_PCT(100));
 
   // Logo: steel plate + shine + stencil + wipe cover, clipped to the plate
@@ -173,7 +187,7 @@ static inline void build(const lv_image_dsc_t *stencil, const lv_font_t *font, u
   no_input_(ver_);
   // Oven model in the opposite corner (a reference, not translated)
   model_ = lv_label_create(root_);
-  lv_label_set_text(model_, "EB 838-120");
+  lv_label_set_text(model_, model_text_.empty() ? "EB 838-120" : model_text_.c_str());
   lv_obj_set_style_text_font(model_, font, LV_PART_MAIN);
   lv_obj_set_style_text_color(model_, lv_color_hex(0x5A606C), LV_PART_MAIN);
   lv_obj_set_style_text_letter_space(model_, 2, LV_PART_MAIN);
@@ -193,10 +207,198 @@ static inline void build(const lv_image_dsc_t *stencil, const lv_font_t *font, u
   lv_obj_align(status_, LV_ALIGN_BOTTOM_MID, 0, -40);
   no_input_(status_);
 
+  // Step icons (hidden until the splash has to wait), under the logo
+  build_icons_();
+
   // Final fade to black (in front of everything)
   fade_ = rect_(root_, 0x000000);
   lv_obj_set_size(fade_, LV_PCT(100), LV_PCT(100));
   lv_obj_set_style_bg_opa(fade_, LV_OPA_TRANSP, LV_PART_MAIN);
+}
+
+// ---- Step icons (boot hold) -------------------------------------------------
+// Same steel gray as the GAGGENAU letters (STEEL), unlit parts in dark steel
+static constexpr uint32_t ICON_ON = STEEL, ICON_OFF = 0x2C2F34;
+static constexpr int ICON_W = 76, ICON_H = 56;
+// Each icon is built like the logo: a steel plate, its own copy of the shine
+// band, and a stencil on top (black, transparent where the icon is: made by
+// gen_splash_icons.py, same geometry). One band crosses the whole screen
+// (sweep_cb_): logo and icons show it at the same place, at the same time.
+static const lv_image_dsc_t *wifi_st_ = nullptr, *clock_st_ = nullptr;
+static lv_obj_t *ish_l_[2] = {nullptr, nullptr}, *ish_r_[2] = {nullptr, nullptr};
+static lv_obj_t *clock_dot_ = nullptr;
+// Black veil on top of each icon: its fade-in (no object opacity, which drew the
+// whole plate through a layer and could flash it as a square)
+static lv_obj_t *veil_[2] = {nullptr, nullptr};
+static lv_obj_t *veil_make_(lv_obj_t *box) {
+  lv_obj_t *v = rect_(box, 0x000000);
+  lv_obj_set_size(v, ICON_W, ICON_H);
+  lv_obj_set_pos(v, 0, 0);
+  return v;
+}
+// four.yaml, before build(): the two stencils (images ic_wifi_stencil, ic_clock_stencil)
+static inline void set_icon_stencils(const lv_image_dsc_t *wifi, const lv_image_dsc_t *clock) {
+  wifi_st_ = wifi;
+  clock_st_ = clock;
+}
+static lv_obj_t *icon_box_(int k, const lv_image_dsc_t *stencil) {
+  lv_obj_t *b = rect_(root_, STEEL);   // steel plate (shows through the stencil)
+  lv_obj_set_size(b, ICON_W, ICON_H);
+  lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, -26);
+  lv_obj_set_hidden(b, true);
+  ish_l_[k] = rect_(b, 0xFFFFFF);
+  ish_r_[k] = rect_(b, 0xFFFFFF);
+  lv_obj_set_size(ish_l_[k], BAND, ICON_H);
+  lv_obj_set_size(ish_r_[k], BAND, ICON_H);
+  hgrad_(ish_l_[k], 0xFFFFFF, LV_OPA_TRANSP, 230);
+  hgrad_(ish_r_[k], 0xFFFFFF, 230, LV_OPA_TRANSP);
+  lv_obj_set_pos(ish_l_[k], -2 * BAND, 0);
+  lv_obj_set_pos(ish_r_[k], -BAND, 0);
+  if (stencil != nullptr) {
+    lv_obj_t *img = lv_image_create(b);
+    lv_image_set_src(img, stencil);
+    lv_obj_set_pos(img, 0, 0);
+    no_input_(img);
+  }
+  return b;
+}
+static lv_obj_t *dot_(lv_obj_t *parent, int d, int cx, int cy) {
+  lv_obj_t *o = lv_obj_create(parent);
+  lv_obj_remove_style_all(o);
+  lv_obj_set_size(o, d, d);
+  lv_obj_set_pos(o, cx - d / 2, cy - d / 2);
+  lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+  lv_obj_set_style_bg_color(o, lv_color_hex(ICON_ON), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_clickable(o, false);
+  return o;
+}
+static void build_icons_() {
+  // Wi-Fi: stencil (dot + 3 arcs); over it, 3 black arcs of the same shape
+  // whose opacity makes the wave (the arcs dim and come back, outwards)
+  wifi_box_ = icon_box_(0, wifi_st_);
+  const int cx = ICON_W / 2, cy = ICON_H - 6;
+  static const int RADIUS[3] = {16, 29, 42};   // gen_splash_icons.py
+  for (int i = 0; i < 3; i++) {
+    lv_obj_t *a = lv_arc_create(wifi_box_);
+    int rr = RADIUS[i];
+    lv_obj_set_size(a, 2 * rr, 2 * rr);
+    lv_obj_set_pos(a, cx - rr, cy - rr);
+    lv_arc_set_bg_angles(a, 225, 315);
+    lv_arc_set_angles(a, 225, 315);
+    lv_obj_remove_style(a, nullptr, LV_PART_KNOB);
+    lv_obj_set_clickable(a, false);
+    lv_obj_set_style_pad_all(a, 0, LV_PART_MAIN);
+    lv_obj_set_style_arc_opa(a, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(a, 5, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_rounded(a, true, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(a, lv_color_hex(0x000000), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_opa(a, LV_OPA_TRANSP, LV_PART_INDICATOR);
+    wifi_arc_[i] = a;
+  }
+  // Clock: stencil (ring); hands and center over it, lit by the band as it
+  // passes the center (sweep_cb_)
+  clock_box_ = icon_box_(1, clock_st_);
+  const int ccx = ICON_W / 2, ccy = ICON_H / 2;
+  auto hand = [&](int w, int len) {
+    lv_obj_t *h = lv_obj_create(clock_box_);
+    lv_obj_remove_style_all(h);
+    lv_obj_set_size(h, w, len);
+    lv_obj_set_pos(h, ccx - w / 2, ccy - len);   // bottom end on the center
+    lv_obj_set_style_radius(h, w / 2, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(h, lv_color_hex(ICON_ON), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(h, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_transform_pivot_x(h, w / 2, LV_PART_MAIN);
+    lv_obj_set_style_transform_pivot_y(h, len, LV_PART_MAIN);
+    lv_obj_set_clickable(h, false);
+    return h;
+  };
+  hand_h_ = hand(3, 11);
+  hand_m_ = hand(2, 16);
+  clock_dot_ = dot_(clock_box_, 6, ccx, ccy);
+  veil_[0] = veil_make_(wifi_box_);    // last children: on top of everything
+  veil_[1] = veil_make_(clock_box_);
+}
+// Wi-Fi: v = 0..999 per cycle; each arc dims and comes back smoothly, the
+// wave going outwards (raised cosine, inner arc first)
+static void wifi_cb_(void *, int32_t v) {
+  static uint8_t prev[3] = {255, 255, 255};
+  for (int i = 0; i < 3; i++) {
+    float ph = v / 1000.0f - i * 0.18f;
+    float k = 0.5f - 0.5f * cosf(2.0f * (float) M_PI * ph);   // 1 = fully lit
+    uint8_t dim = (uint8_t) ((1.0f - k) * 190.0f + 0.5f);     // black over the arc
+    if (dim / 3 == prev[i] / 3) continue;   // no redraw for nothing
+    prev[i] = dim;
+    lv_obj_set_style_arc_opa(wifi_arc_[i], dim, LV_PART_INDICATOR);
+  }
+}
+// The shine, in SCREEN coordinates: v = x of the band's left edge. Each steel
+// plate (logo, icons) places its copy of the band at the same screen place.
+static void sweep_cb_(void *, int32_t v) {
+  lv_area_t a;
+  if (box_ != nullptr) {
+    lv_obj_get_coords(box_, &a);
+    lv_obj_set_x(shine_l_, v - a.x1);
+    lv_obj_set_x(shine_r_, v + BAND - a.x1);
+  }
+  lv_obj_t *boxes[2] = {wifi_box_, clock_box_};
+  for (int k = 0; k < 2; k++) {
+    if (boxes[k] == nullptr || lv_obj_is_hidden(boxes[k])) continue;
+    lv_obj_get_coords(boxes[k], &a);
+    lv_obj_set_x(ish_l_[k], v - a.x1);
+    lv_obj_set_x(ish_r_[k], v + BAND - a.x1);
+    if (k == 1 && hand_m_ != nullptr) {   // hands: lit as the band passes the center
+      int d = std::abs(v + BAND - (a.x1 + ICON_W / 2));
+      int mix = d >= BAND ? 0 : 230 * (BAND - d) / BAND;
+      lv_color_t col = lv_color_mix(lv_color_hex(0xFFFFFF), lv_color_hex(ICON_ON), (uint8_t) mix);
+      for (lv_obj_t *o : {hand_m_, hand_h_, clock_dot_}) lv_obj_set_style_bg_color(o, col, LV_PART_MAIN);
+    }
+  }
+}
+static void sweep_(uint32_t delay, uint32_t dur);
+static void rot_cb_(void *o, int32_t v) { lv_obj_set_style_transform_rotation((lv_obj_t *) o, v, LV_PART_MAIN); }
+static void bg_opa_cb_(void *o, int32_t v);   // (below, with the other animation callbacks)
+static void loop_anim_(void *var, lv_anim_exec_xcb_t cb, int32_t a, int32_t b, uint32_t dur, bool ease) {
+  lv_anim_t an;
+  lv_anim_init(&an);
+  lv_anim_set_var(&an, var);
+  lv_anim_set_exec_cb(&an, cb);
+  lv_anim_set_values(&an, a, b);
+  lv_anim_set_duration(&an, dur);
+  lv_anim_set_path_cb(&an, ease ? lv_anim_path_ease_in_out : lv_anim_path_linear);
+  lv_anim_set_repeat_count(&an, LV_ANIM_REPEAT_INFINITE);
+  lv_anim_start(&an);
+}
+// Shows the icon of step (1 Wi-Fi, 2 clock, 0 none), the other one stopped
+static void show_step_(int step) {
+  if (step == step_shown_ || wifi_box_ == nullptr) return;
+  step_shown_ = step;
+  lv_obj_t *boxes[2] = {wifi_box_, clock_box_};
+  for (int i = 0; i < 2; i++) {
+    lv_obj_t *b = boxes[i];
+    if (step == i + 1) {
+      lv_obj_set_style_bg_opa(veil_[i], LV_OPA_COVER, LV_PART_MAIN);   // fully veiled first
+      lv_obj_set_hidden(b, false);
+      lv_anim_t an;   // fade in: the black veil fades out
+      lv_anim_init(&an);
+      lv_anim_set_var(&an, veil_[i]);
+      lv_anim_set_exec_cb(&an, bg_opa_cb_);
+      lv_anim_set_values(&an, LV_OPA_COVER, LV_OPA_TRANSP);
+      lv_anim_set_duration(&an, 400);
+      lv_anim_start(&an);
+    } else {
+      lv_obj_set_hidden(b, true);
+    }
+  }
+  lv_anim_delete(wifi_arc_[0], wifi_cb_);
+  lv_anim_delete(hand_m_, rot_cb_);
+  lv_anim_delete(hand_h_, rot_cb_);
+  if (step == 1) {
+    loop_anim_(wifi_arc_[0], wifi_cb_, 0, 999, 2000, false);
+  } else if (step == 2) {
+    loop_anim_(hand_m_, rot_cb_, 0, 3600, 2000, false);
+    loop_anim_(hand_h_, rot_cb_, 0, 3600, 24000, false);
+  }
 }
 
 // ---- Animation callbacks ----------------------------------------------------
@@ -217,7 +419,14 @@ static void shine_cb_(void *, int32_t v) {
 }
 
 static void anim_(void *var, lv_anim_exec_xcb_t cb, int32_t a, int32_t b, uint32_t delay, uint32_t dur,
-                  lv_anim_path_cb_t path, lv_anim_completed_cb_t done = nullptr) {
+                  lv_anim_path_cb_t path, lv_anim_completed_cb_t done = nullptr);
+// One shine band across the whole screen (left edge -> beyond the right edge)
+static void sweep_(uint32_t delay, uint32_t dur) {
+  int32_t w = lv_display_get_horizontal_resolution(lv_display_get_default());
+  anim_(root_, sweep_cb_, -2 * BAND, w, delay, dur, lv_anim_path_ease_in_out);
+}
+static void anim_(void *var, lv_anim_exec_xcb_t cb, int32_t a, int32_t b, uint32_t delay, uint32_t dur,
+                  lv_anim_path_cb_t path, lv_anim_completed_cb_t done) {
   lv_anim_t an;
   lv_anim_init(&an);
   lv_anim_set_var(&an, var);
@@ -232,9 +441,18 @@ static void anim_(void *var, lv_anim_exec_xcb_t cb, int32_t a, int32_t b, uint32
 
 // End: the root is deleted, the page underneath is now visible
 static void end_cb_(lv_anim_t *) {
+  // Icon animations stopped first: the backlight path (bl_down_) gets here
+  // without black_cb_, and wifi_cb_ reads wifi_arc_[], cleared below while
+  // the objects (and their animations) live until the async delete
+  show_step_(0);
   if (on_end_) on_end_();
   lv_obj_delete_async(root_);
   root_ = box_ = cover_ = shine_l_ = shine_r_ = line_ = tag_ = ver_ = model_ = fade_ = status_ = nullptr;
+  wifi_box_ = clock_box_ = hand_m_ = hand_h_ = clock_dot_ = nullptr;   // deleted with root_ (and their animations)
+  ish_l_[0] = ish_l_[1] = ish_r_[0] = ish_r_[1] = nullptr;
+  veil_[0] = veil_[1] = nullptr;
+  for (auto &a : wifi_arc_) a = nullptr;
+  step_shown_ = -1;
   running_ = false;
   idle_ = false;
 }
@@ -243,7 +461,9 @@ static void end_cb_(lv_anim_t *) {
 // callback of fade_'s own animation), then lets the page appear through
 // the root's fading background
 static void black_cb_(lv_anim_t *) {
-  for (lv_obj_t *o : {box_, line_, tag_, ver_, model_, fade_, status_}) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+  for (lv_obj_t *o : {box_, line_, tag_, ver_, model_, fade_, status_, wifi_box_, clock_box_})
+    if (o != nullptr) lv_obj_set_hidden(o, true);
+  show_step_(0);   // icon animations stopped
   anim_(root_, bg_opa_cb_, LV_OPA_COVER, LV_OPA_TRANSP, 0, 450, lv_anim_path_ease_in, end_cb_);
 }
 
@@ -276,8 +496,14 @@ static void end_now_() {
   else anim_(fade_, bg_opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 0, 550, lv_anim_path_ease_in, black_cb_);
 }
 static void hold_tick_(lv_timer_t *) {
-  if (root_ == nullptr) return;
-  if (!boot_ready_ || boot_ready_()) {
+  if (root_ == nullptr) {   // splash gone meanwhile: the hold timer too
+    if (hold_timer_ != nullptr) {
+      lv_timer_delete(hold_timer_);
+      hold_timer_ = nullptr;
+    }
+    return;
+  }
+  if (test_step_ == 0 && (!boot_ready_ || boot_ready_())) {
     if (hold_timer_ != nullptr) {
       lv_timer_delete(hold_timer_);
       hold_timer_ = nullptr;
@@ -289,7 +515,19 @@ static void hold_tick_(lv_timer_t *) {
     hold_timer_ = lv_timer_create(hold_tick_, 200, nullptr);
     anim_(status_, opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 0, 400, lv_anim_path_ease_out);
   }
-  std::string s = boot_status_ ? boot_status_() : std::string();
+  // Wi-Fi connecting / time awaited: an animated icon instead of the text
+  int step = test_step_ != 0 ? test_step_ : (boot_step_ ? boot_step_() : 0);
+  show_step_(step);
+  // While waiting: the shine sweeps over the letters again every ~4 s
+  {
+    static uint32_t last_shine = 0;
+    uint32_t now = esphome::millis();
+    if (root_ != nullptr && now - last_shine > 4200 && lv_anim_get(root_, sweep_cb_) == nullptr) {
+      last_shine = now;
+      sweep_(0, 1500);
+    }
+  }
+  std::string s = step == 0 && boot_status_ ? boot_status_() : std::string();
   if (s != lv_label_get_text(status_)) lv_label_set_text(status_, s.c_str());
 }
 
@@ -299,7 +537,7 @@ static inline void run() {
   running_ = true;
   anim_(cover_, x_cb_, -EDGE, logo_w_, 250, 1200, lv_anim_path_ease_in_out);
   anim_(line_, line_cb_, 0, line_w_, 600, 1300, lv_anim_path_ease_out);
-  anim_(shine_l_, shine_cb_, -2 * BAND, logo_w_, 1600, 1050, lv_anim_path_ease_in_out);
+  sweep_(1520, 1250);   // the shine over the letters (one band for the whole screen)
   anim_(tag_, opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 2100, 800, lv_anim_path_ease_out);
   anim_(ver_, opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 2300, 600, lv_anim_path_ease_out);
   anim_(model_, opa_cb_, LV_OPA_TRANSP, LV_OPA_COVER, 2300, 600, lv_anim_path_ease_out);
@@ -333,6 +571,7 @@ static void idle_build_() {
   lv_obj_add_event_cb(root_, idle_click_, LV_EVENT_CLICKED, nullptr);
 }
 // Shows the idle splash with a message, with a backlight fade
+static bool idle_pending_ = false;   // idle splash being faded in (320 ms)
 static inline void show_idle(const char *text) {
   if (!ENABLED || stencil_ == nullptr) return;
   idle_text_ = text;
@@ -340,13 +579,18 @@ static inline void show_idle(const char *text) {
     if (idle_) lv_label_set_text(status_, text);
     return;
   }
+  // Called again while fading in: the text is updated, nothing else (a second
+  // take_level() would keep the screen dark)
+  if (idle_pending_) return;
   if (!bl_fade::ready()) {
     idle_build_();
     return;
   }
   bl_level_ = bl_fade::take_level();
   bl_fade::set_(bl_fade::DARK, 300);
+  idle_pending_ = true;
   one_shot_([](lv_timer_t *) {
+    idle_pending_ = false;
     idle_build_();
     bl_fade::set_(bl_level_, 350);
   }, 320);
@@ -364,6 +608,10 @@ static inline void show_first_frame() {
 // (reset / feed / done). Small speaker: nothing useful under ~200 Hz, so the
 // "weight" comes from the 220 Hz chord and its harmonics, not from a bass.
 // Sine partials use rotating phasors (4 multiplications per sample, no sinf).
+// While true, the chord keeps resonating after the strike instead of fading
+// (four.yaml, play_splash: boot splash shown and Wi-Fi not connected yet)
+static volatile bool sound_hold_ = false;
+
 class Sound {
  public:
   static constexpr int SR = 16000;
@@ -373,13 +621,22 @@ class Sound {
   static constexpr float T_SH0 = 1.60f, T_SH1 = 2.70f;   // shimmer (shine)
   static constexpr float T_REL = 4.10f;            // final fade-out start
   static constexpr float LEVEL = 0.85f;
+  // Resonance while waiting (sound_hold_): the low partials of the chord glide
+  // to a floor (HOLD_LEVEL of their strike) and breathe slowly (0.25 Hz);
+  // when the hold ends, 1.5 s fade-out. Never longer than MAX_T in all.
+  static constexpr float HOLD_LEVEL = 0.22f;
+  static constexpr float HOLD_REL = 1.5f;
+  static constexpr float MAX_T = 60.0f;
 
   void reset() {
     pos_ = 0;
+    end_ = N_SAMPLES;
+    t_rel_ = T_REL;
+    rel_len_ = LEN - T_REL;
+    sustain_ = false;
     off_ = len_ = 0;
     lp1_ = lp2_ = 0.0f;
     rnd_ = 0x1234567u;
-    sweep_ph_ = 0.0f;
     sweep_ = {1.0f, 0.0f, 1.0f, 0.0f};
     // Chord strike: A major add9 around A3, with a slightly detuned double of
     // the root for warmth, and a short metallic "ping" on top
@@ -395,6 +652,7 @@ class Sound {
       osc_init_(hit_[i], P[i][0]);
       hit_amp_[i] = P[i][1];
       hit_dec_[i] = expf(-1.0f / (P[i][2] * SR));
+      hit_floor_[i] = i < 8 ? P[i][1] * HOLD_LEVEL : 0.0f;   // the "ping" partials do not resonate
     }
     n_sh_ = sizeof(S) / sizeof(S[0]);
     for (int i = 0; i < n_sh_; i++) {
@@ -403,7 +661,7 @@ class Sound {
     }
   }
 
-  bool finished() const { return pos_ >= N_SAMPLES; }
+  bool finished() const { return pos_ >= end_; }
   bool done() const { return finished() && off_ >= len_; }
 
   // Sends the speaker what it accepts, but at most 2 slices of 512 samples
@@ -429,7 +687,7 @@ class Sound {
   // Slowly varying parameters (envelopes, filter coefficients, sweep
   // frequency), computed every 32 samples (2 ms) instead of every sample:
   // the expf / powf / sinf calls were most of the synthesis time
-  struct Ctl { float w_env, a1, sweep_amp, sh_env, rel, click; };
+  struct Ctl { float w_env, a1, sweep_amp, sh_env, rel, click, breath; };
   Ctl ctl_{};
   void control_(float t) {
     Ctl &c = ctl_;
@@ -449,7 +707,15 @@ class Sound {
       float x = sinf((float) M_PI * (t - T_SH0) / (T_SH1 - T_SH0));
       c.sh_env = x * x * (1.0f + 0.3f * sinf(2.0f * (float) M_PI * 7.0f * t));
     }
-    c.rel = t > T_REL ? 0.5f + 0.5f * cosf((float) M_PI * (t - T_REL) / (LEN - T_REL)) : 1.0f;
+    // Held: the fade-out start moves on with time; released: fade-out
+    if (t >= t_rel_ - 0.05f && sound_hold_ && t < MAX_T) {
+      sustain_ = true;
+      t_rel_ = t + 0.1f;
+      rel_len_ = HOLD_REL;
+      end_ = (int) ((t_rel_ + rel_len_) * SR);
+    }
+    c.rel = t > t_rel_ ? 0.5f + 0.5f * cosf((float) M_PI * std::fmin(1.0f, (t - t_rel_) / rel_len_)) : 1.0f;
+    c.breath = sustain_ ? 0.8f + 0.2f * sinf(2.0f * (float) M_PI * 0.25f * t) : 1.0f;
     float dt = t - T_HIT;
     c.click = (dt >= 0.0f && dt < 0.03f) ? 0.30f * expf(-dt / 0.006f) : 0.0f;
   }
@@ -457,7 +723,7 @@ class Sound {
   int fill(int16_t *buf, int max) {
     int n = 0;
     static const float A2 = 1.0f - expf(-2.0f * (float) M_PI * 180.0f / SR);
-    while (n < max && pos_ < N_SAMPLES) {
+    while (n < max && pos_ < end_) {
       float t = (float) pos_ / SR, v = 0.0f;
       if ((pos_ & 31) == 0) control_(t);
       const Ctl &c = ctl_;
@@ -486,9 +752,10 @@ class Sound {
         float s = 0.0f;
         for (int i = 0; i < n_hit_; i++) {
           s += hit_amp_[i] * osc_step_(hit_[i]);
-          hit_amp_[i] *= hit_dec_[i];
+          if (sustain_) hit_amp_[i] += (hit_floor_[i] - hit_amp_[i]) * 5e-5f;   // glide (~1.2 s)
+          else hit_amp_[i] *= hit_dec_[i];
         }
-        v += att * s;
+        v += att * c.breath * s;
         if (c.click > 0.0f) v += c.click * noise_();
       }
 
@@ -553,10 +820,13 @@ class Sound {
   int16_t buffer_[BUFFER];
   int pos_ = 0;
   size_t off_ = 0, len_ = 0;
-  float lp1_ = 0, lp2_ = 0, sweep_ph_ = 0;
+  float lp1_ = 0, lp2_ = 0;
   uint32_t rnd_ = 1;
   Osc hit_[12], sh_[4];
-  float hit_amp_[12], hit_dec_[12], sh_amp_[4];
+  float hit_amp_[12], hit_dec_[12], sh_amp_[4], hit_floor_[12];
+  int end_ = N_SAMPLES;                     // last sample (moves on while held)
+  float t_rel_ = T_REL, rel_len_ = LEN - T_REL;
+  bool sustain_ = false;
   int n_hit_ = 0, n_sh_ = 0;
 };
 

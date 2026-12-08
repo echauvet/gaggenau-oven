@@ -1,18 +1,19 @@
 /*
- * Liaison LVGL 9.6 <-> routines SIMD ESP32-S3 d'Espressif (esp_lvgl_port 2.9.2).
+ * Glue between LVGL 9.6 and Espressif's ESP32-S3 SIMD drawing routines
+ * (esp_lvgl_port 2.9.2).
  *
- * Inclus par LVGL via LV_DRAW_SW_ASM_CUSTOM_INCLUDE (voir build_flags de four.yaml).
- * Espressif ne branche ces routines que pour LVGL 9.1.x ; en 9.6 les points
- * d'accroche ont gardé le même contrat (appelés seulement sans masque, opacité
- * pleine, mode normal), les champs utiles ont les mêmes noms et les pas de
- * ligne sont toujours en octets. Seul ce fichier de liaison est réécrit :
- * les macros passent les champs un par un, car les structures LVGL ne sont
- * pas encore complètes à l'endroit où ce fichier est inclus.
+ * Included by LVGL through LV_DRAW_SW_ASM_CUSTOM_INCLUDE (see the build flags
+ * in four.yaml). Espressif only hooks these routines up for LVGL 9.1.x; in 9.6
+ * the hooks kept the same contract (called only without a mask, at full
+ * opacity, in normal blend mode), the fields used kept their names and the
+ * strides are still in bytes. Only this glue file is rewritten: the macros
+ * pass the fields one by one, because the LVGL structures are not complete
+ * yet where this file is included.
  *
- * Seules les opérations RGB565 sont accélérées (format de l'écran) :
- *   - remplissage d'une couleur unie (fonds, cartes, boutons, barres) ;
- *   - copie d'image RGB565 -> RGB565.
- * Les autres cas (masques, transparence, polices) restent en C.
+ * Only RGB565 operations (the display's format) are accelerated:
+ *   - fill with a plain color (backgrounds, cards, buttons, bars);
+ *   - RGB565 -> RGB565 image copy.
+ * Every other case (masks, transparency, fonts) stays in C.
  */
 #pragma once
 
@@ -22,7 +23,7 @@
 extern "C" {
 #endif
 
-/* Descripteur attendu par l'assembleur (identique à esp_lvgl_port_lv_blend.h) */
+/* Descriptor expected by the assembly code (same as esp_lvgl_port_lv_blend.h) */
 typedef struct {
     uint32_t opa;
     void *dst_buf;
@@ -38,7 +39,7 @@ typedef struct {
 extern int lv_color_blend_to_rgb565_esp(lv_simd_asm_dsc_t *asm_dsc);
 extern int lv_rgb565_blend_normal_to_rgb565_esp(lv_simd_asm_dsc_t *asm_dsc);
 
-/* Remplissage : color pointe sur un lv_color_t (bleu, vert, rouge) */
+/* Fill: color points to an lv_color_t (blue, green, red) */
 static inline int lv_simd_fill_rgb565(void *dst, int32_t w, int32_t h, int32_t stride, const void *color)
 {
     lv_simd_asm_dsc_t d = {
@@ -49,7 +50,7 @@ static inline int lv_simd_fill_rgb565(void *dst, int32_t w, int32_t h, int32_t s
     return lv_color_blend_to_rgb565_esp(&d);
 }
 
-/* Copie d'image RGB565 -> RGB565 */
+/* RGB565 -> RGB565 image copy */
 static inline int lv_simd_copy_rgb565(void *dst, int32_t w, int32_t h, int32_t stride,
                                       const void *src, int32_t src_stride)
 {

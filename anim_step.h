@@ -30,7 +30,7 @@ static constexpr uint32_t OPA_STEP_MS = 40;   // max 25 updates/s per object
 // The text's color is taken at the first call and again whenever someone
 // else changed it (theme, state color) while blinking.
 struct TextBlink { void *o; lv_color_t base, last; lv_opa_t q; };
-static TextBlink text_blink_[4] = {};
+static TextBlink text_blink_[4] = {};   // o == nullptr: free slot
 
 static inline TextBlink *text_blink_slot_(void *o) {
   for (auto &t : text_blink_)
@@ -79,8 +79,9 @@ static inline void text_blink_stop(lv_obj_t *o) {
 // setpoint and the paused timer) change in the SAME LVGL frame, so one
 // refresh (fixed cost ~0.4 ms in the loop task) redraws both.
 static inline lv_opa_t opa_step(void *obj, int32_t v, lv_opa_t cur) {
+  // Last update slot of each animated object (8 at most: the oldest is reused)
   static struct { void *o; uint32_t tick; } last[8] = {};
-  int32_t q = (v + 4) / 8 * 8;
+  int32_t q = (v + 4) / 8 * 8;   // opacity rounded to a multiple of 8
   if (v >= 252) q = 255;
   q = q > 255 ? 255 : (q < 0 ? 0 : q);
   if (q == cur) return cur;
@@ -90,7 +91,9 @@ static inline lv_opa_t opa_step(void *obj, int32_t v, lv_opa_t cur) {
     if (last[i].o == obj) { slot = i; break; }
     if (last[i].tick < last[free_slot].tick) free_slot = i;   // oldest
   }
-  bool end = (v >= 252 || v <= 52);   // reach the extremes exactly
+  // Near either end of the fade (52 = just above LV_OPA_20, the lowest end
+  // used in four.yaml): never skipped, so the fade really reaches its ends
+  bool end = (v >= 252 || v <= 52);
   if (slot >= 0 && !end && last[slot].tick == tick) return cur;   // already updated in this slot
   if (slot < 0) { slot = free_slot; last[slot].o = obj; }
   last[slot].tick = tick;

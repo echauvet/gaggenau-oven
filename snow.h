@@ -92,6 +92,10 @@ static bool update_vis_(Field &c, int i) {
 
 static void frame(lv_timer_t *) {
   elapsed += 0.05f;
+  // Kept small: a float stops advancing in steps of 0.05 beyond ~1e6 (about
+  // 10 days of snow, sleep screen left on); instead, a one-off jump of the
+  // wind and sway phases every few hours
+  if (elapsed > 10000.0f) elapsed -= 10000.0f;
   // Gusty wind: sum of two slow oscillations (px per frame)
   float wind = 0.55f * std::sin(elapsed * 0.21f) + 0.35f * std::sin(elapsed * 0.53f + 1.7f);
   lv_obj_t *screen = lv_screen_active();

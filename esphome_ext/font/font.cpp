@@ -92,11 +92,38 @@ const void *Font::get_glyph_bitmap(lv_font_glyph_dsc_t *dsc, lv_draw_buf_t *draw
   return draw_buf;
 }
 
+// LOCAL ADDITION (four.yaml): a character missing from the font is drawn as
+// the nearest one it has (accented letter -> its base letter, typographic
+// quote / dash / ellipsis -> ASCII), else as a space; never LVGL's
+// placeholder box. Control characters stay "not found".
+static uint32_t nearest_letter(uint32_t c) {
+  // U+00C0..U+00FF: base letter of each Latin-1 accented letter ('?' = none)
+  static const char LATIN1[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTs"   // C0..DF
+                               "aaaaaaaceeeeiiiidnooooo/ouuuuyty";  // E0..FF
+  if (c >= 0xC0 && c <= 0xFF) return (uint8_t) LATIN1[c - 0xC0];
+  if (c >= 0x100 && c <= 0x17F) {   // Latin Extended-A: pairs upper / lower
+    static const char EXT_A[] = "AaAaAaCcCcCcCcDdDdEeEeEeEeEeGgGgGgGgHhHhIiIiIiIiIiIiJjKkkLlLlLlLlLlNnNnNnnNnOoOoOoOoRrRrRrSsSsSsSsTtTtTtUuUuUuUuUuUuWwYyYZzZzZzs";
+    return (uint8_t) EXT_A[c - 0x100];
+  }
+  switch (c) {
+    case 0x2018: case 0x2019: case 0x201A: case 0x2032: return '\'';
+    case 0x201C: case 0x201D: case 0x201E: case 0x00AB: case 0x00BB: return '"';
+    case 0x2010: case 0x2011: case 0x2012: case 0x2013: case 0x2014: case 0x2212: return '-';
+    case 0x2026: return '.';
+    case 0x00A0: case 0x202F: case 0x2009: return ' ';
+    default: return ' ';
+  }
+}
+
 bool Font::get_glyph_dsc_cb(const lv_font_t *font, lv_font_glyph_dsc_t *dsc, uint32_t unicode_letter, uint32_t next) {
   auto *fe = (Font *) font->dsc;
   const auto *gd = fe->get_glyph_data_(unicode_letter);
   if (gd == nullptr) {
-    return false;
+    if (unicode_letter < 0x20 || unicode_letter == 0x7F) return false;   // control characters
+    unicode_letter = nearest_letter(unicode_letter);
+    gd = fe->get_glyph_data_(unicode_letter);
+    if (gd == nullptr && unicode_letter != ' ') gd = fe->get_glyph_data_(unicode_letter = ' ');
+    if (gd == nullptr) return false;
   }
   dsc->adv_w = gd->advance;
   dsc->ofs_x = gd->offset_x;
@@ -109,7 +136,8 @@ bool Font::get_glyph_dsc_cb(const lv_font_t *font, lv_font_glyph_dsc_t *dsc, uin
   return true;
 }
 
-// LOCAL OVERRIDE (four.yaml, esphome_ext/font, copy of ESPHome 2026.11.1):
+// LOCAL OVERRIDE (four.yaml, esphome_ext/font, copy of ESPHome 2026.11.1,
+// checked identical apart from this function in 2026.11.2):
 // the one-entry cache (last_letter_ / last_data_) is not used any more.
 // With LVGL drawing on two cores (esphome_ext/lvgl_dual_core), two draw
 // tasks look glyphs up at the same time: one could read a matching

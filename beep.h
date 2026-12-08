@@ -17,7 +17,8 @@ class Beep {
   // Beeps: start and length in seconds
   struct Tone { float t0, len; };
   static constexpr Tone TONES[2] = {{0.00f, 0.12f}, {0.24f, 0.70f}};
-  static constexpr int N_SAMPLES = (int) ((0.24f + 0.70f + 0.05f) * SR);   // + short tail of silence
+  // End of the last beep + a short tail of silence
+  static constexpr int N_SAMPLES = (int) ((TONES[1].t0 + TONES[1].len + 0.05f) * SR);
   static constexpr int FADE = SR * 5 / 1000;                                // 5 ms
 
   // Prepares a new playback from the start
@@ -67,10 +68,10 @@ class Beep {
   }
 
  private:
-  static constexpr int BUFFER = 512;
+  static constexpr int BUFFER = 512;   // samples synthesized at a time
   int16_t buffer_[BUFFER];
-  int pos_ = 0;
-  size_t off_ = 0, len_ = 0;
+  int pos_ = 0;                // next sample to synthesize
+  size_t off_ = 0, len_ = 0;   // in bytes, within buffer_
 };
 
 // In PSRAM: the speaker copies the samples (play()), no DMA on this buffer

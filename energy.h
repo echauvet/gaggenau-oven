@@ -1,17 +1,19 @@
 // Energy used by the current cooking cycle, persisted (four.yaml).
-// Written directly to flash (like resume.h): every 60 s while heating,
-// at cycle start / stop, and at the start of an OTA (with an immediate
-// write, since the ESPHome loop is blocked during the OTA).
+// Saved as an ESPHome preference: every 60 s while heating and at cycle
+// start / stop (written to flash by ESPHome's periodic flash write), and at
+// the start of an OTA with an immediate write (the ESPHome loop is blocked
+// during the OTA).
 // On reboot: after an OTA, the cycle resumes with its energy count;
 // after a power loss, the interrupted cycle is closed and added to the total.
 #pragma once
 #include <cstdint>
+#include <cstring>
 #include "esphome/core/helpers.h"
 #include "esphome/core/preferences.h"
 
 struct EnergyCycle {
-  uint8_t active;     // 1 = a cycle was in progress
-  float kwh;         // energy used by the cycle so far
+  uint8_t active;       // 1 = a cycle was in progress
+  float kwh;            // energy used by the cycle so far
   int32_t duration_s;   // cycle duration so far
 };
 
@@ -21,9 +23,13 @@ static inline esphome::ESPPreferenceObject &energy_pref() {
   return pref;
 }
 
-// immediate = write to flash right away (OTA, end of cycle)
+// immediate = write to flash right away (OTA)
 static inline void energy_write(bool active, float kwh, int32_t duration_s, bool immediate) {
-  EnergyCycle e{(uint8_t) (active ? 1 : 0), kwh, duration_s};
+  EnergyCycle e;
+  memset(&e, 0, sizeof(e));   // padding bytes too: identical data is not rewritten to flash
+  e.active = active ? 1 : 0;
+  e.kwh = kwh;
+  e.duration_s = duration_s;
   energy_pref().save(&e);
   if (immediate) esphome::global_preferences->sync();
 }

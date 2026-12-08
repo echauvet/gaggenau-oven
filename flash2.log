@@ -1,0 +1,13 @@
+INFO ESPHome 2026.11.2
+INFO Loaded validated config cache for four.yaml, skipping validation.
+INFO Connecting to 192.168.68.65 port 3232...
+INFO Connected to 192.168.68.65
+INFO Uploading C:\esphb\RjadVoik\build\four-g\build\four-g.bin (2903488 bytes)
+INFO Connection established; device supports OTA version 2
+INFO Compressed to 1893055 bytes (deflate)
+INFO Handshake complete
+INFO Preparing for upload took 0.37 seconds
+INFO Upload took 53.26 seconds, waiting for result...
+INFO Update took 54.10 seconds (prepare 0.37, upload 53.26, commit 0.47)
+INFO OTA successful
+INFO Successfully uploaded program.

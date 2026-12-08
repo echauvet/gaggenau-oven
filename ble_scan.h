@@ -1,45 +1,71 @@
-// On-demand Bluetooth LE scan, listed on the Settings > Info page.
+// Bluetooth LE devices: on-request scan (ble_scan), passive sensor decoding
+// (ble_adv), temperature learning of unknown devices (ble_learn) and the
+// paired devices of the oven's slots (ble_probe). The connected-device
+// protocols are in ble_link.h.
 //
-// The scan only runs when the SCAN button is pressed (10 s, see
-// esp32_ble_tracker in four.yaml): no continuous scan, the radio stays
-// free for Wi-Fi the rest of the time. Advertisements arrive in the main
-// loop (ESPHome tracker), so no locking is needed here.
+// The device scan only runs on request (SCAN button of the probe page, until
+// the results panel is closed: scripts ble_scan_start / ble_scan_finish in
+// four.yaml); the rest of the time only a passive listening for the paired
+// devices runs. Advertisements and GATT events are handled in the main loop
+// (ESPHome tracker and BLE client queues), like the LVGL objects created
+// here, so no locking is needed.
 #pragma once
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-#include <ctime>
 #include <string>
 #include <strings.h>
 #include <vector>
+#include <functional>
 #include "esp_attr.h"
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/preferences.h"
 #include "lvgl.h"
 #include "i18n.h"
+#include "instrumentation.h"   // FW_INSTRUMENTED
+#include "oui.h"               // manufacturer from the MAC address
 
 namespace ble_scan {
 
 struct Device {
   char mac[18];        // "AA:BB:CC:DD:EE:FF"
   std::string name;    // empty until the device sends one (scan response)
-  int rssi;            // last signal strength (dBm)
+  int rssi;            // last signal strength (dBm), NOT_HEARD until heard
+  bool later = false;  // proposed earlier, left without an answer (ble_probe::later_*)
 };
+static const int NOT_HEARD = -1000;   // rssi of a listed device not heard yet
 
-static const size_t MAX_DEVICES = 60;   // memory bound in a crowded area
-static const size_t NAME_LEN_MAX = 22;      // fits the name column
+static const size_t MAX_DEVICES = 60;    // memory bound in a crowded area
+static const size_t NAME_LEN_MAX = 22;   // fits the name column
 static std::vector<Device> devices;
 static bool running = false;
 static uint32_t started_ms = 0;
 static bool done_once = false;
 
+#if FW_INSTRUMENTED
 // Diagnostic (diag_ui "adv", instrumentation): advertisements of one device,
 // to decode its frames. Distinct payloads only, last ADV_LOG_N kept.
 static char adv_watch_[18] = "";
 static std::vector<std::string> adv_log_;
 static uint32_t adv_n_ = 0;
 static const size_t ADV_LOG_N = 8;
+// Cost of the advertisement handling in the main loop (on_ble_advertise of
+// four.yaml): count, total and longest time; read and reset by diag_ui "ble"
+struct AdvCost {
+  uint32_t n = 0, n_slot = 0, n_disc = 0;   // all, of paired devices, examined for discovery
+  int64_t us = 0;                           // total time (us)
+  int32_t us_max = 0;                       // longest single advertisement (us)
+  uint32_t since_ms = 0;                    // start of the counting window
+};
+static AdvCost adv_cost_;
+static inline void adv_cost_add(int64_t us, bool slot, bool disc) {
+  adv_cost_.n++;
+  adv_cost_.n_slot += slot;
+  adv_cost_.n_disc += disc;
+  adv_cost_.us += us;
+  if (us > adv_cost_.us_max) adv_cost_.us_max = (int32_t) us;
+}
 static inline void adv_capture(const char *mac, const std::string &payload) {
   if (!adv_watch_[0] || strcasecmp(mac, adv_watch_) != 0) return;
   adv_n_++;
@@ -48,6 +74,7 @@ static inline void adv_capture(const char *mac, const std::string &payload) {
   if (adv_log_.size() >= ADV_LOG_N) adv_log_.erase(adv_log_.begin());
   adv_log_.push_back(payload);
 }
+#endif
 
 // New scan: list emptied
 static inline void begin(uint32_t now_ms) {
@@ -61,16 +88,35 @@ static inline void end() {
   done_once = true;
 }
 
-// One advertisement: device added or updated (a name, once seen, is kept)
+// Device proposed earlier and left without an answer: listed at the top of a
+// new scan (begin() then this), even before it is heard
+static inline void add_later(const char *mac, const char *name) {
+  for (auto &d : devices)
+    if (strcmp(d.mac, mac) == 0) return;
+  Device d;
+  snprintf(d.mac, sizeof(d.mac), "%s", mac);
+  d.name.assign(name, std::min(strlen(name), NAME_LEN_MAX));
+  d.rssi = NOT_HEARD;
+  d.later = true;
+  devices.push_back(d);
+}
+static inline int heard_count() {
+  int n = 0;
+  for (auto &d : devices) n += d.rssi != NOT_HEARD;
+  return n;
+}
+
+// One advertisement: device added (with the first name seen) or its signal
+// updated. Devices without a name are not listed (user's choice).
 static inline void add(const char *mac, const char *name, size_t name_len, int rssi) {
   if (!running) return;
   for (auto &d : devices) {
     if (strcmp(d.mac, mac) == 0) {
       d.rssi = rssi;
-      if (d.name.empty() && name_len > 0) d.name.assign(name, std::min(name_len, NAME_LEN_MAX));
       return;
     }
   }
+  if (name_len == 0) return;
   if (devices.size() >= MAX_DEVICES) return;
   Device d;
   snprintf(d.mac, sizeof(d.mac), "%s", mac);
@@ -79,7 +125,7 @@ static inline void add(const char *mac, const char *name, size_t name_len, int r
   devices.push_back(d);
 }
 
-// Name drawable with the Inter fonts. Device names are UTF-8 and often padded:
+// Name drawable with the Inter fonts of the screen. Device names are UTF-8 and often padded:
 //  - stops at the first zero byte (padding sent by some devices),
 //  - keeps printable ASCII and valid 2-byte UTF-8 Latin letters (é, ü...,
 //    U+00A0..U+00FF; the fonts have the French ones),
@@ -116,7 +162,7 @@ static inline std::string clean(const std::string &s) {
 // Three columns (name, signal, address), named devices only, strongest first;
 // plus the status line. Returns the number of listed rows.
 static inline int columns(std::string &names, std::string &rssi, std::string &macs, char *status, size_t n,
-                          uint32_t now_ms, uint32_t duration_ms) {
+                          uint32_t now_ms) {
   std::vector<const Device *> named;
   for (auto &d : devices)
     if (!d.name.empty()) named.push_back(&d);
@@ -132,17 +178,18 @@ static inline int columns(std::string &names, std::string &rssi, std::string &ma
       macs += '\n';
     }
     names += clean(named[i]->name);
-    snprintf(b, sizeof(b), "%d dBm", named[i]->rssi);
+    if (named[i]->rssi == NOT_HEARD) snprintf(b, sizeof(b), "--");
+    else snprintf(b, sizeof(b), "%d dBm", named[i]->rssi);
     rssi += b;
     macs += named[i]->mac;
   }
   int unnamed = (int) (devices.size() - named.size());
-  (void) duration_ms;   // continuous scan: elapsed time shown
+  int heard = heard_count();   // devices proposed earlier but not heard: not counted
   if (running) {
     int elapsed = (int) ((now_ms - started_ms) / 1000);
-    snprintf(status, n, tr(S_FMT_BLE_RUNNING), elapsed, (int) devices.size());
+    snprintf(status, n, tr(S_FMT_BLE_RUNNING), elapsed, heard);
   } else if (done_once) {
-    snprintf(status, n, tr(S_FMT_BLE_DONE), (int) devices.size(), (int) named.size(), unnamed);
+    snprintf(status, n, tr(S_FMT_BLE_DONE), heard, (int) named.size(), unnamed);
   } else {
     snprintf(status, n, "%s", tr(S_BLE_IDLE));
   }
@@ -150,13 +197,13 @@ static inline int columns(std::string &names, std::string &rssi, std::string &ma
   return (int) named.size();
 }
 
-// All devices for the list of the probe page: named ones first, then the
-// unnamed ones, each in discovery order. A stable order, so rows do not move
-// under the finger when the signal changes (only once, when a name arrives).
+// Devices for the list of the probe page: named ones only (user's choice), in
+// discovery order. A stable order, so rows do not move under the finger when
+// the signal changes.
 static inline std::vector<const Device *> device_list() {
   std::vector<const Device *> v;
   for (auto &d : devices)
-    if (!d.name.empty()) v.push_back(&d);   // named devices only (user's choice)
+    if (!d.name.empty()) v.push_back(&d);
   return v;
 }
 
@@ -187,7 +234,7 @@ struct Reading {
   float bat = NAN;      // % (as sent)
   float temp2 = NAN;    // °C, second channel (multi-probe BBQ thermometers)
   int caps = -1;        // ble_probe::Caps of the values (-1: from hum / moist)
-  int packet = -1;      // packet counter when sent (new measurement)
+  int packet = -1;      // packet counter when sent (decoded, not used yet)
   const char *fmt = "";
 };
 
@@ -216,7 +263,8 @@ static inline void bthome_obj_(uint8_t id, const uint8_t *d, int n, bool sgn, Re
   }
 }
 
-// BTHome v2 data size of an object id (0 = unknown: the rest cannot be read)
+// BTHome v2 data size of an object id (0 = unknown or variable length: the
+// rest of the frame cannot be read). Objects come in increasing id order.
 static inline int bthome2_size_(uint8_t id) {
   switch (id) {
     case 0x00: case 0x01: case 0x09: case 0x0F: case 0x10: case 0x11: case 0x15: case 0x16:
@@ -226,28 +274,70 @@ static inline int bthome2_size_(uint8_t id) {
     case 0x2F: case 0x3A: case 0x46: case 0x57: case 0x58: case 0x59: case 0x60:
       return 1;
     case 0x02: case 0x03: case 0x06: case 0x07: case 0x08: case 0x0C: case 0x0D: case 0x0E:
-    case 0x12: case 0x13: case 0x14: case 0x3D: case 0x3F: case 0x40: case 0x41: case 0x43:
-    case 0x44: case 0x45: case 0x47: case 0x48: case 0x51: case 0x52: case 0x56: case 0x5E: case 0x61:
+    case 0x12: case 0x13: case 0x14: case 0x3C: case 0x3D: case 0x3F: case 0x40: case 0x41:
+    case 0x43: case 0x44: case 0x45: case 0x47: case 0x48: case 0x49: case 0x4A: case 0x51:
+    case 0x52: case 0x56: case 0x5A: case 0x5D: case 0x5E: case 0x5F: case 0x61: case 0xF0:
       return 2;
-    case 0x04: case 0x05: case 0x0A: case 0x0B: case 0x42: case 0x49: case 0x4A:
+    case 0x04: case 0x05: case 0x0A: case 0x0B: case 0x42: case 0x4B: case 0xF2:
       return 3;
-    case 0x3E: case 0x4B: case 0x4C: case 0x4D: case 0x4E: case 0x4F: case 0x50: case 0x55:
+    case 0x3E: case 0x4C: case 0x4D: case 0x4E: case 0x4F: case 0x50: case 0x55: case 0x5B:
+    case 0x5C: case 0xF1:
       return 4;
     default:
       return 0;
   }
 }
 
+// Plant sensor (Xiaomi Mi Flora / Flower Care HHCCJCY01, Flower Pot
+// HHCCPOT002, Grow Care Garden): MiBeacon product id, or "Flower" in the
+// name. Not a cooking thermometer: never proposed by the discovery.
+static inline bool plant_sensor(const std::string &name, uint16_t uuid, const uint8_t *d, size_t n) {
+  for (size_t i = 0; i + 6 <= name.size(); i++)
+    if (strncasecmp(name.c_str() + i, "flower", 6) == 0) return true;
+  if (uuid != 0xFE95 || n < 4) return false;
+  uint16_t pid = d[2] | (d[3] << 8);
+  return pid == 0x0098 || pid == 0x015D || pid == 0x03BC;
+}
+
 // Service data (16-bit UUID) -> reading. false = not a known sensor frame
 // (or encrypted, or nothing useful in it).
+// Google Fast Pair (service 0xFE2C: earbuds, headphones, speakers). Not
+// discoverable: flags byte, then fields "length << 4 | type": 0 / 2 account
+// key filter, 1 salt, 3 / 4 battery (shown / hidden by the phone): one byte
+// per part (left, right, case), bit 7 = charging, bits 0-6 = %, 0x7F unknown.
+// Discoverable: the 3-byte model id only. Battery = lowest earbud (the case
+// when it is the only one).
+static inline bool fast_pair_(const uint8_t *d, size_t n, Reading &r) {
+  r.fmt = "Fast Pair";
+  if (n <= 3) return true;   // model id (pairing mode): nothing more
+  size_t i = 1;
+  while (i < n) {
+    int len = d[i] >> 4, type = d[i] & 0x0F;
+    if (i + 1 + len > n) break;
+    if ((type == 3 || type == 4) && len >= 1) {
+      float lo = NAN;
+      for (int k = 0; k < len && k < 2; k++) {   // earbuds (left, right)
+        int v = d[i + 1 + k] & 0x7F;
+        if (v <= 100 && (std::isnan(lo) || v < lo)) lo = (float) v;
+      }
+      if (std::isnan(lo) && len >= 3 && (d[i + 3] & 0x7F) <= 100) lo = (float) (d[i + 3] & 0x7F);   // case
+      r.bat = lo;
+    }
+    i += 1 + len;
+  }
+  return true;
+}
+
 static inline bool decode(uint16_t uuid, const uint8_t *d, size_t n, Reading &r) {
   r = Reading{};
+  if (uuid == 0xFE2C) return fast_pair_(d, n, r);   // no temperature: never proposed (four.yaml)
   if (uuid == 0x181C) {                       // BTHome v1, unencrypted
     size_t i = 0;
     while (i < n) {
       uint8_t ctrl = d[i];
       int len = ctrl & 0x1F, fmt = ctrl >> 5;  // len = id + data
       if (len < 2 || i + 1 + len > n) break;
+      if (fmt == 2 || len - 1 > 4) { i += 1 + len; continue; }   // float / long object: skipped
       bthome_obj_(d[i + 1], d + i + 2, len - 1, fmt == 1, r);
       i += 1 + len;
     }
@@ -320,6 +410,43 @@ static inline bool decode(uint16_t uuid, const uint8_t *d, size_t n, Reading &r)
 //   0x09C7  Combustion Inc. predictive thermometer (published spec): product
 //           type, serial (4), 8 thermistors packed in 13 bits LE (13 bytes),
 //           T = raw * 0.05 - 20 °C; T1 = tip, T8 = handle (ambient).
+// K1-BT advertisement (manufacturer data): its MAC address (the first two
+// bytes read as the company id, the other four at the start of the data), then
+// tip, ambient and voltage as in its 0xFFF1 frame. E.g. 20:22:07:22:05:E1:
+// "MD 2220: 07 22 05 E1 CD 00 DF 00 F7 00" = 20.5 °C, 22.3 °C, 2.47 V.
+// Length of the device's own MAC address at the start of an advertisement
+// payload (most BLE formats send it, then their data): the whole address
+// (forward or reversed: 6 bytes), or its last 4 bytes when the first two are
+// the company id of manufacturer data (company >= 0); 0 when absent. Skipped
+// by the learner: address bytes are not values.
+static inline size_t mac_prefix_len(int company, const uint8_t *d, size_t n, uint64_t mac) {
+  uint8_t m[6];
+  for (int i = 0; i < 6; i++) m[i] = (mac >> (8 * (5 - i))) & 0xFF;
+  if (n >= 6) {
+    bool fwd = true, rev = true;
+    for (int i = 0; i < 6; i++) {
+      if (d[i] != m[i]) fwd = false;
+      if (d[5 - i] != m[i]) rev = false;
+    }
+    if (fwd || rev) return 6;
+  }
+  if (company >= 0 && n >= 4) {
+    if ((company & 0xFF) == m[0] && (company >> 8) == m[1] && memcmp(d, m + 2, 4) == 0) return 4;
+    // reversed: company = last two bytes, data = the four others reversed
+    if ((company & 0xFF) == m[5] && (company >> 8) == m[4] && d[0] == m[3] && d[1] == m[2] && d[2] == m[1] &&
+        d[3] == m[0])
+      return 4;
+  }
+  return 0;
+}
+
+static inline bool k1_adv(uint16_t company, const uint8_t *d, size_t n, uint64_t mac) {
+  if (n < 4 + 6) return false;
+  uint8_t m[6];
+  for (int i = 0; i < 6; i++) m[i] = (mac >> (8 * (5 - i))) & 0xFF;
+  return (company & 0xFF) == m[0] && (company >> 8) == m[1] && memcmp(d, m + 2, 4) == 0;
+}
+
 static inline bool decode_mfr(uint16_t company, const uint8_t *d, size_t n, uint64_t mac, Reading &r) {
   r = Reading{};
   if (company == 0x0000 && n >= 8 && n <= 6 + 12 && (n - 6) % 2 == 0) {
@@ -340,9 +467,7 @@ static inline bool decode_mfr(uint16_t company, const uint8_t *d, size_t n, uint
     r.temp2 = ch(1);
     r.caps = 3;   // channel 1 / channel 2
     r.fmt = "iBBQ";
-    return true;
-  }
-  if (company == 0x09C7 && n >= 18) {
+  } else if (company == 0x09C7 && n >= 18) {
     auto t = [&](int k) -> float {   // 13-bit value k of the packed field (bytes 5..17)
       int bit = k * 13;
       uint32_t w = d[5 + bit / 8] | (d[5 + bit / 8 + 1] << 8) | ((5 + bit / 8 + 2 < (int) n ? d[5 + bit / 8 + 2] : 0) << 16);
@@ -353,31 +478,332 @@ static inline bool decode_mfr(uint16_t company, const uint8_t *d, size_t n, uint
     r.temp2 = t(7);
     r.caps = 0;   // tip / ambient
     r.fmt = "Combustion";
-    return true;
+  } else {
+    return false;
   }
-  return false;
+  // Plausible values only (raw 0 of an unplugged Combustion sensor = -20 °C)
+  for (float *v : {&r.temp, &r.temp2})
+    if (!std::isnan(*v) && (*v <= -19.99f || *v > 320.0f)) *v = NAN;
+  return true;
 }
 
 }  // namespace ble_adv
 
 // =============================================================================
-// Bluetooth cooking probes (K1-BTS, Shenzhen Kuki Elect), "Sonde Bluetooth" page.
-// Up to 3 probes at once (N_PROBES slots: several dishes in the pulsed hot
-// air): one ble_client per slot in four.yaml (probe_client, probe_client2).
+// Learning the temperatures of an UNKNOWN device (any BLE probe): the frames
+// it sends (notifications, reads, advertisements) are watched, every
+// position x encoding is tried, and the fields that behave like a
+// temperature are kept:
+//   - always in -30..320 °C, never jumping by more than 8 °C between frames,
+//   - not a counter (the same non-zero step 20 frames in a row), "no value"
+//     codes (0xFFF6, 0xFFFF, 0x8000, 0x7FFF: probe unplugged) ignored,
+//   - a constant only at room temperature (12-40 °C: paired at rest),
+//     preferably moving a little (a real sensor wanders), with small steps
+//     (a mean step over 1 °C = bytes of two neighbouring fields).
+// Checked on simulated frames (scratchpad learn_sim.py, 2026-12-03): K1,
+// BTHome, 4-channel BBQ with unplugged channels, 1-byte counter. Known
+// limits: tight big-endian fields, a perfectly linear heating at pairing.
+// Encodings tried: int16 LE / BE in 1/10 and 1/100 °C, uint16 LE (raw + 8)/16
+// (MEATER-like). Best field = value 1, best non-overlapping one in the same
+// source = value 2. Shown as soon as a field qualifies ("Auto (learning)"),
+// fixed after LOCK_FRAMES frames and saved by MAC ("Auto").
+// Battery, in the same source, outside the temperature fields: a byte that
+// is a % (5-100, steps of 3 at most, never more than 2 above its first
+// value), or else 16-bit millivolts (2000-4300 mV, LE or BE, steps of 60 mV
+// at most, never rising): Li-ion 3.3-4.2 V or coin cell 2.0-3.0 V by its
+// first value. Given only once the mapping is fixed (LOCK_FRAMES), and only
+// when the choice is clear (at most 2 candidates with the best score).
+// =============================================================================
+namespace ble_learn {
+
+enum Enc : uint8_t { S16LE_10, S16LE_100, S16BE_10, S16BE_100, U16LE_16, N_ENC };
+static const int MAX_SRC = 4;        // sources followed: characteristics / adv data
+static const int MAX_OFF = 20;       // byte positions tried
+static const int MIN_FRAMES = 6;     // frames before a field can be shown
+static const int LOCK_FRAMES = 30;   // frames before the choice is fixed and saved
+
+static inline float decode(Enc e, const uint8_t *d) {
+  switch (e) {
+    case S16LE_10: return (int16_t) (d[0] | (d[1] << 8)) / 10.0f;
+    case S16LE_100: return (int16_t) (d[0] | (d[1] << 8)) / 100.0f;
+    case S16BE_10: return (int16_t) ((d[0] << 8) | d[1]) / 10.0f;
+    case S16BE_100: return (int16_t) ((d[0] << 8) | d[1]) / 100.0f;
+    case U16LE_16: return ((d[0] | (d[1] << 8)) + 8) / 16.0f;
+    default: return NAN;
+  }
+}
+
+struct Cand {
+  float last = NAN, first = NAN, step = NAN;
+  float sumdv = 0;      // sum of the steps (mean step: two fields' bytes jump)
+  uint16_t n = 0, moves = 0, skip = 0;   // skip = "no value" codes seen
+  uint16_t same_step = 0;
+  bool bad = false;
+};
+// Battery candidate: a % byte, or 16-bit millivolts
+enum BatEnc : uint8_t { BAT_PCT, BAT_MV_LE, BAT_MV_BE, N_BAT };
+struct BatCand {
+  uint16_t first = 0, last = 0;
+  uint16_t n = 0, moves = 0;
+  bool bad = false;
+};
+struct Src {
+  uint32_t id = 0;     // 0 = free; characteristic handle, or 0x10000 | company, 0x20000 | uuid
+  uint16_t frames = 0;
+  Cand c[MAX_OFF][N_ENC];
+  BatCand b[MAX_OFF + 1][N_BAT];   // a % byte can be the frame's last byte
+};
+struct Map {
+  uint32_t src = 0;
+  uint8_t off = 0, enc = 0;   // enc: Enc (temperatures) or BatEnc (battery)
+  bool ok = false;
+};
+
+// Battery value (%) of a frame with a battery mapping, NAN if none
+static inline float bat_decode(uint8_t enc, const uint8_t *d, float first_mv) {
+  if (enc == BAT_PCT) return d[0];
+  float mv = enc == BAT_MV_LE ? (float) (d[0] | (d[1] << 8)) : (float) ((d[0] << 8) | d[1]);
+  bool li_ion = first_mv >= 3300.0f;
+  float lo = li_ion ? 3300.0f : 2000.0f, hi = li_ion ? 4200.0f : 3000.0f;
+  float p = (mv - lo) * 100.0f / (hi - lo);
+  return p < 0.0f ? 0.0f : (p > 100.0f ? 100.0f : p);
+}
+
+static inline void clear_src_(Src &x) {   // in place: Src is ~3.3 KB
+  x.id = 0;
+  x.frames = 0;
+  for (auto &row : x.c)
+    for (auto &c : row) c = Cand{};
+  for (auto &row : x.b)
+    for (auto &c : row) c = BatCand{};
+}
+
+struct Learner {
+  Src src[MAX_SRC];
+  Map m[2];
+  Map bat;                 // battery field (enc = BatEnc)
+  uint16_t bat_first = 0;  // first millivolts seen (battery type), 0 for a %
+  bool locked = false;
+
+  void reset() {
+    for (auto &s : src) clear_src_(s);
+    m[0] = m[1] = bat = Map{};
+    bat_first = 0;
+    locked = false;
+  }
+
+  // One frame of a source; true if the mapping changed
+  bool feed(uint32_t id, const uint8_t *d, size_t n) {
+    if (this->locked || n < 2) return false;
+    Src *s = nullptr;
+    for (auto &x : this->src)
+      if (x.id == id) s = &x;
+    if (s == nullptr) {
+      for (auto &x : this->src)
+        if (x.id == 0) { clear_src_(x); x.id = id; s = &x; break; }
+    }
+    if (s == nullptr) return false;   // too many sources: the first ones are followed
+    s->frames++;
+    int offs = std::min((int) n - 1, MAX_OFF);
+    for (int o = 0; o < offs; o++) {
+      for (int e = 0; e < N_ENC; e++) {
+        Cand &c = s->c[o][e];
+        if (c.bad) continue;
+        // "No value" codes (probe unplugged...): ignored, not values
+        uint16_t raw = (e == S16BE_10 || e == S16BE_100) ? (uint16_t) ((d[o] << 8) | d[o + 1])
+                                                           : (uint16_t) (d[o] | (d[o + 1] << 8));
+        if (raw == 0xFFFF || raw == 0xFFF6 || raw == 0x8000 || raw == 0x7FFF) {
+          c.skip++;
+          continue;
+        }
+        float v = decode((Enc) e, d + o);
+        if (std::isnan(v) || v < -30.0f || v > 320.0f) { c.bad = true; continue; }
+        if (c.n > 0) {
+          float dv = v - c.last;
+          if (fabsf(dv) > 8.0f) { c.bad = true; continue; }
+          if (dv != 0.0f) {   // any change of the raw value
+            c.moves++;
+            c.sumdv += fabsf(dv);
+            // counter: the same non-zero step 20 times in a row
+            if (!std::isnan(c.step) && fabsf(dv - c.step) < 0.001f) {
+              if (++c.same_step >= 20) { c.bad = true; continue; }
+            } else {
+              c.same_step = 0;
+            }
+            c.step = dv;
+          }
+        } else {
+          c.first = v;
+        }
+        c.last = v;
+        c.n++;
+      }
+    }
+    // Battery candidates
+    int boffs = std::min((int) n, MAX_OFF + 1);
+    for (int o = 0; o < boffs; o++) {
+      for (int e = 0; e < N_BAT; e++) {
+        BatCand &c = s->b[o][e];
+        if (c.bad) continue;
+        if (e != BAT_PCT && o + 1 >= (int) n) { c.bad = true; continue; }
+        int v = e == BAT_PCT ? d[o] : (e == BAT_MV_LE ? (d[o] | (d[o + 1] << 8)) : ((d[o] << 8) | d[o + 1]));
+        bool pct = e == BAT_PCT;
+        int lo = pct ? 5 : 2000, hi = pct ? 100 : 4300, step = pct ? 3 : 60, up = pct ? 2 : 60;
+        if (v < lo || v > hi) { c.bad = true; continue; }
+        if (c.n > 0) {
+          if (abs(v - (int) c.last) > step || v > (int) c.first + up) { c.bad = true; continue; }
+          if (v != c.last) c.moves++;
+        } else {
+          c.first = (uint16_t) v;
+        }
+        c.last = (uint16_t) v;
+        c.n++;
+      }
+    }
+    // Fields past the frame's end (shorter frame): not usable any more
+    for (int o = offs; o < MAX_OFF; o++)
+      for (int e = 0; e < N_ENC; e++)
+        if (s->c[o][e].n > 0) s->c[o][e].bad = true;
+    for (int o = boffs; o < MAX_OFF + 1; o++)
+      for (int e = 0; e < N_BAT; e++)
+        if (s->b[o][e].n > 0) s->b[o][e].bad = true;
+    return this->choose_();
+  }
+
+  // Value k (0 / 1) of this frame with the learned mapping, NAN if none
+  float value(int k, uint32_t id, const uint8_t *d, size_t n) const {
+    const Map &mp = this->m[k];
+    if (!mp.ok || mp.src != id || (size_t) mp.off + 2 > n) return NAN;
+    return decode((Enc) mp.enc, d + mp.off);
+  }
+
+  // Battery (%) of this frame, NAN if none (only once the mapping is fixed)
+  float battery(uint32_t id, const uint8_t *d, size_t n) const {
+    const Map &mp = this->bat;
+    size_t w = mp.enc == BAT_PCT ? 1 : 2;
+    if (!this->locked || !mp.ok || mp.src != id || (size_t) mp.off + w > n) return NAN;
+    return bat_decode(mp.enc, d + mp.off, this->bat_first);
+  }
+
+ protected:
+  static int score_(const Cand &c, int enc, uint16_t frames) {
+    if (c.bad || c.n + c.skip < frames || c.n < MIN_FRAMES) return -1;
+    bool room = c.first >= 12.0f && c.first <= 40.0f;        // paired at rest
+    if (c.moves == 0 && !room) return -1;                    // constant: only at room temperature
+    static const int pref[N_ENC] = {5, 4, 3, 2, 1};
+    int sc = pref[enc];
+    if (c.moves > 0) sc += 10;                               // a real sensor wanders
+    if (room) sc += 3;
+    if (c.moves > 0 && c.sumdv / c.moves > 1.0f) sc -= 8;   // big steps: bytes of two fields
+    return sc;
+  }
+  bool choose_() {
+    Map best[2];
+    int bs[2] = {-1, -1};
+    for (auto &s : this->src) {
+      if (s.id == 0) continue;
+      for (int o = 0; o < MAX_OFF; o++)
+        for (int e = 0; e < N_ENC; e++) {
+          int sc = score_(s.c[o][e], e, s.frames);
+          if (sc > bs[0]) {
+            bs[0] = sc;
+            best[0] = Map{s.id, (uint8_t) o, (uint8_t) e, true};
+          }
+        }
+    }
+    if (bs[0] < 0) return false;
+    // second field: same source, bytes not overlapping the first
+    for (auto &s : this->src) {
+      if (s.id != best[0].src) continue;
+      for (int o = 0; o < MAX_OFF; o++) {
+        if (o + 1 >= best[0].off && o <= best[0].off + 1) continue;
+        for (int e = 0; e < N_ENC; e++) {
+          int sc = score_(s.c[o][e], e, s.frames);
+          if (sc >= 0 && e == best[0].enc) sc += 4;   // same encoding as the first
+          if (sc > bs[1]) {
+            bs[1] = sc;
+            best[1] = Map{s.id, (uint8_t) o, (uint8_t) e, true};
+          }
+        }
+      }
+    }
+    Map old0 = this->m[0], old1 = this->m[1];
+    if (bs[1] < 0) best[1] = Map{};
+    if (best[1].ok && best[1].off < best[0].off) std::swap(best[0], best[1]);   // frame order
+    this->m[0] = best[0];
+    this->m[1] = best[1];
+    bool changed = old0.src != best[0].src || old0.off != best[0].off || old0.enc != best[0].enc ||
+                   old1.ok != best[1].ok || old1.off != best[1].off || old1.enc != best[1].enc;
+    // fixed once the CHOSEN source has enough frames (not just any source)
+    for (auto &s : this->src)
+      if (s.id == best[0].src && s.frames >= LOCK_FRAMES) this->locked = true;
+    if (this->locked) this->choose_battery_();
+    return changed || this->locked;
+  }
+
+  // Battery field: same source as the temperatures, outside their bytes
+  void choose_battery_() {
+    this->bat = Map{};
+    const Src *s = nullptr;
+    for (auto &x : this->src)
+      if (x.id == this->m[0].src) s = &x;
+    if (s == nullptr) return;
+    auto in_temp = [&](int o, int w) {
+      for (int k = 0; k < 2; k++) {
+        const Map &t = this->m[k];
+        if (t.ok && o < t.off + 2 && o + w > t.off) return true;
+      }
+      return false;
+    };
+    int best = -1, tied = 0;
+    for (int o = 0; o < MAX_OFF + 1; o++) {
+      for (int e = 0; e < N_BAT; e++) {
+        const BatCand &c = s->b[o][e];
+        if (c.bad || c.n < s->frames || c.n < MIN_FRAMES) continue;
+        if (in_temp(o, e == BAT_PCT ? 1 : 2)) continue;
+        int sc = e == BAT_PCT ? 10 : 6;                       // a % byte first
+        if (e == BAT_PCT && c.first >= 20) sc += 4;           // a plausible charge
+        if (c.moves > 0) sc += 3;                             // moving slowly: a real reading
+        if (this->m[0].ok && o > this->m[0].off) sc += 1;     // usually after the temperatures
+        if (sc > best) {
+          best = sc;
+          tied = 1;
+          this->bat = Map{s->id, (uint8_t) o, (uint8_t) e, true};
+          this->bat_first = e == BAT_PCT ? 0 : c.first;
+        } else if (sc == best) {
+          tied++;
+        }
+      }
+    }
+    if (tied > 2) this->bat = Map{};   // too many look-alikes: no guess
+  }
+};
+
+}  // namespace ble_learn
+
+// =============================================================================
+// Paired Bluetooth devices, shown on the Bluetooth probe page. Up to N_PROBES
+// at once (several dishes in the pulsed hot air), each one either a device
+// the oven connects to (ble_link.h: K1, iBBQ, MEATER, iGrill, standard
+// services or learned fields) or a passive sensor read from its
+// advertisements (ble_adv, ble_learn). One ble_client per slot in four.yaml
+// (probe_client, probe_client2, probe_client3).
 //
-// The probe sends nothing in its advertisements: the oven CONNECTS to it
-// (ble_client in four.yaml) and reads / subscribes to the characteristic
-// 0xFFF1 of service 0xFFF0. Value seen (20 bytes, probe at room temperature):
+// K1-BTS (Shenzhen Kuki Elect), the first probe supported: it sends nothing
+// in its advertisements, the oven CONNECTS to it and reads / subscribes to
+// the characteristic 0xFFF1 of service 0xFFF0. Value seen (20 bytes, probe
+// at room temperature):
 //     D5 00 E4 00 EF 00 00 ...  ->  213, 228, 239  ->  21.3 / 22.8 / 23.9 °C
 // i.e. 16-bit little-endian integers in tenths of a degree, one per sensor.
 // Checked by warming the probe and live readings (2026-11-30):
 //   tip in the mouth                -> 34.7 / 28.4 / 23.7
 //   handle end in the mouth         -> 21.2 / 32.0 / 23.8
 // so temps[0] = tip (core), temps[1] = ambient (handle end). The probe has
-// 2 sensors. Bytes 4-5 are not a temperature: a raw charge level of the
-// probe, uint16 LE, 0x00-0xFF (unit unknown: NOT a voltage), bytes 6-19
-// are always 0x00 (full spec, 2026-12-01). Charge % from the level through
-// the measured discharge curve (battery_pct(), CHARGE_CURVE).
+// 2 sensors. Bytes 4-5 are not a temperature: the voltage of the probe's
+// supercapacitor, uint16 LE in 1/100 V (EF 00 = 2.39 V; 0F 01 = 2.71 V
+// full, B3 00 = 1.79 V empty), bytes 6-19 are always 0x00 (confirmed by
+// the user, 2026-12-07). Charge % linear in the voltage (battery_pct(),
+// CHARGE_CURVE), from the smoothed voltage (level_filter_()).
 //
 // Each slot's paired probe (address + name) is saved in flash. Only one
 // connection per probe: the phone app cannot be connected at the same time.
@@ -385,15 +811,16 @@ static inline bool decode_mfr(uint16_t company, const uint8_t *d, size_t n, uint
 namespace ble_probe {
 
 static const int N_PROBES = 3;
-// Flash key of a slot: slot 1 keeps the single-probe names ("oven_bleprobe_v1"),
-// slots 2 and 3 get their number ("oven_bleprobe2_v1", "oven_bleprobe3_v1")
-// Flash key of a DEVICE's results (battery history, charge state, kind): by
-// its MAC, not by slot, so they follow the device ("oven_blelife_v3_A4C138323ACC")
+// Flash key of a DEVICE's results (battery history, charge state, kind,
+// alarm, learned fields): by its MAC, not by slot, so they follow the device
+// ("oven_blelife_v4_A4C138323ACC").
 static inline uint32_t mac_key_(const char *stem, const char *ver, uint64_t mac) {
   char k[48];
   snprintf(k, sizeof(k), "%s_%s_%012llX", stem, ver, (unsigned long long) mac);
   return esphome::fnv1_hash(k);
 }
+// Flash key of a slot: slot 1 keeps the single-probe names ("oven_bleprobe_v1"),
+// slots 2 and 3 get their number ("oven_bleprobe2_v1", "oven_bleprobe3_v1").
 static inline uint32_t slot_key_(const char *stem, const char *ver, int i) {
   char k[40];
   if (i == 0) snprintf(k, sizeof(k), "%s_%s", stem, ver);
@@ -402,7 +829,7 @@ static inline uint32_t slot_key_(const char *stem, const char *ver, int i) {
 }
 static const uint32_t MAGIC = 0x4B314254;   // "K1BT": valid saved pairing
 static const uint32_t GUARD = 0xB1E5AFE5;   // BLE start in progress (crash guard)
-static const int N_TEMPS = 3;
+static const int N_TEMPS = 2;               // values of a slot (see Caps)
 
 struct Saved {
   uint32_t magic;
@@ -410,19 +837,16 @@ struct Saved {
   char name[24];
 };
 
-// ---- Shared by both slots (one BLE stack) ---------------------------------
+// ---- Shared by all slots (one BLE stack) ----------------------------------
 static bool monitoring = false;      // BLE on and continuous scan running
 static bool guard_tripped = false;   // the previous BLE start crashed: no auto start
-static int sel = 0;                  // slot shown on the probe page (0 / 1)
+static int sel = 0;                  // slot shown on the probe page (0 .. N_PROBES - 1)
 // A probe is "offline" only after this long without a value (Info page,
 // global probe_timeout_s, 10 s - 5 min): short radio losses are ignored
 static uint32_t timeout_s = 120;
+// K1 probes: offline after K1_TIMEOUT_S without a frame (one every ~1 s)
+static const uint32_t K1_TIMEOUT_S = 10;
 static RTC_NOINIT_ATTR uint32_t boot_guard;
-
-static inline uint32_t epoch_now() {
-  time_t t = ::time(nullptr);
-  return t > 1700000000 ? (uint32_t) t : 0;   // 0 = clock not set yet (no NTP)
-}
 
 static inline uint64_t mac_parse(const char *s) {
   uint64_t v = 0;
@@ -437,14 +861,20 @@ static inline void mac_format(uint64_t v, char *out) {
   snprintf(out, 18, "%02X:%02X:%02X:%02X:%02X:%02X", (unsigned) (v >> 40) & 0xFF, (unsigned) (v >> 32) & 0xFF,
            (unsigned) (v >> 24) & 0xFF, (unsigned) (v >> 16) & 0xFF, (unsigned) (v >> 8) & 0xFF, (unsigned) v & 0xFF);
 }
+// Prefix + bytes in hex ("FFF4: D5 00 E4 00"), cut to the buffer (raw frame
+// line of the probe page)
+static inline void hex_dump(char *out, size_t sz, const char *pre, const uint8_t *d, size_t n) {
+  size_t k = snprintf(out, sz, "%s", pre);
+  for (size_t i = 0; i < n && k + 4 < sz; i++) k += snprintf(out + k, sz - k, " %02X", d[i]);
+}
 
 // ---- Battery life estimate ---------------------------------------------------
 // The raw charge level moves in steps of 1, far coarser than the
 // discharge, so a slope fitted on periodic samples stays flat for a long
 // time. Instead, each NEW MINIMUM of the level (without its brief dips) is
 // recorded with its time (connected time of the probe, act_s(): see below):
-// the moment the level first reaches
-// a lower step is precise, whatever the resolution. Going back up by 1-3
+// the moment the level first reaches a lower step is precise, whatever the
+// resolution. Going back up by 1-3
 // (noise, temperature) is ignored; a rise of 4 or more means the probe was
 // recharged: history restarts.
 //
@@ -458,7 +888,7 @@ static inline void mac_format(uint64_t v, char *out) {
 // each step. If the level stays longer than usual on a step, the rate is
 // lowered accordingly (the probe is drawing less).
 // History (up to 48 steps, 6 h of connected time) saved in flash at each
-// new step ("oven_blelife_v3", slot 2 "oven_blelife2_v3"), so the estimate
+// new step, under the probe's MAC ("oven_blelife_v4_<mac>"), so the estimate
 // survives a reboot / update / power cut.
 //
 // Time base = CONNECTED TIME of the probe (act_s(): seconds with frames
@@ -466,18 +896,16 @@ static inline void mac_format(uint64_t v, char *out) {
 // is unpowered or the probe away, it is idle and barely discharges, so
 // neither the % nor the remaining time must go down then. No NTP needed.
 // ---- Charge curve -------------------------------------------------------------
-// Measured on a full discharge, probe connected (2026-12-01 00:30 ->
-// 2026-12-02 17:30, 41 h, curve of the user, upper envelope without the
-// dips): raw level -> % of the TIME left. The level falls fast after a
-// charge, very slowly for most of the time, then fast again before the
-// probe stops (~0xC3): a straight line on the level was far from the time
-// left. Linear interpolation between the points, highest level first.
-struct ChargePoint { uint8_t level; uint8_t pct; };
+// Supercapacitor voltage (1/100 V) -> %: linear between empty and full
+// (given by the user, 2026-12-07). Kept as a table: more points can be
+// added (highest level first) if a measured discharge asks for it.
+struct ChargePoint { uint16_t level; uint8_t pct; };
 static const ChargePoint CHARGE_CURVE[] = {
-    {252, 100}, {240, 94}, {239, 87}, {235, 72}, {232, 57}, {231, 43}, {229, 28},
-    {228, 22},  {223, 13}, {217, 7},  {209, 4},  {205, 2},  {195, 0},
+    {271, 100},   // 0x010F = 2.71 V: full
+    {179, 0},     // 0x00B3 = 1.79 V: empty
 };
 static inline float pct_of_level(float lv) {
+  if (std::isnan(lv)) return NAN;
   const int n = sizeof(CHARGE_CURVE) / sizeof(CHARGE_CURVE[0]);
   if (lv >= CHARGE_CURVE[0].level) return 100.0f;
   if (lv <= CHARGE_CURVE[n - 1].level) return 0.0f;
@@ -489,72 +917,87 @@ static inline float pct_of_level(float lv) {
   return 0.0f;
 }
 
-// Smoothing of the level, in 3 stages (the raw level jumps all the time):
-//  1. Dips: the level drops by 10-40 for seconds to minutes (probe heated,
-//     radio bursts) and comes back: not a loss of charge. Each minute keeps
-//     only its HIGHEST reading (one-sided noise: the max is the true value).
-//  2. Upper percentile of the last 10 minutes: the 3rd highest of the last
-//     10 minute-maxima. A dip lasting up to 7 of those 10 minutes is ignored;
-//     a real drop (~0.5 per hour) goes through within ~8 minutes.
-//     -> level_peak (integer: history steps of the life estimate)
-//  3. Dithering: near a step, the level flips between two values (231 /
-//     232...), i.e. jumps of up to 15 % on the steep parts of the curve.
-//     An exponential moving average (time constant 20 min, by the real time
-//     between minutes) gives a fractional level in between: the % moves
-//     smoothly. -> level_smooth (then pct_update_(): the % shown / sent)
-//  A rise of 4 or more over the average for RISE_CONFIRM readings in a row
-//  = recharged: all stages restart from the new value.
+// Smoothing of the K1 voltage (it varies a lot from one frame to the next),
+// in 3 stages (level_filter_()):
+//  1. Outliers: each reading is compared with the median of the last
+//     OUT_N (15) readings, once there are at least 10; one further than
+//     OUT_MIN (or 3 median deviations, if wider) is dropped.
+//  2. Minute means of the kept readings (at least 10 per mean: a minute
+//     with fewer goes on until they are there); level_peak = median of the last
+//     PEAK_N (10) minute means (integer, 1/100 V: life history steps).
+//  3. Exponential moving average of level_peak, time constant SMOOTH_TAU_S
+//     (20 min, by the real time between frames) -> level_smooth (fractional;
+//     the % shown / sent and the voltage sent come from it).
+//  A median RISE_V or more above level_smooth for RISE_CONFIRM readings in a
+//  row = recharged: all stages restart from the new value.
 //  Nothing is published (screen, Home Assistant) before READY_FRAMES frames
-//  (level_ready()): ~10-50 s after connecting or a recharge. Until the
-//  10 minutes of stage 2 are filled, the average is the percentile of the
-//  frames so far (max of each minute: dips already out); the % shown never
-//  goes up and goes down slowly (pct_update_()), so an early value cannot
-//  make it jump.
+//  (level_ready()). Until the 10 minutes of stage 2 are filled, the average
+//  is the median itself; the % shown never goes up and goes down slowly
+//  (pct_update_()), so an early value cannot make it jump.
+// (Devices sending a battery %: level_filter_adv_(), stages of its own.)
 static const int PEAK_N = 10;
 static const int READY_FRAMES = 10;   // frames received before a % is given
 static const float SMOOTH_TAU_S = 1200.0f;
 // Readings in a row 4 or more above the level: a recharge only once
 // RISE_CONFIRM of them came (a single high reading is not one)
 static const int RISE_CONFIRM = 10;
+static const int RISE_V = 10;        // recharge: +0.10 V over the smoothed voltage
+static const int OUT_N = 15;         // readings of the outlier median
+static const int OUT_MIN = 5;        // outlier: further than 0.05 V from it (at least)
 
-static const int LIFE_N = 48;
-static const uint32_t LIFE_KEEP_S = 6 * 3600;   // history kept (connected time)
-static const uint32_t LIFE_MAGIC = 0x4C494633;  // "LIF3"
+static const int LIFE_N = 72;
+static const uint32_t LIFE_KEEP_S = 6 * 3600;   // samples used (connected time)
+static const uint32_t LIFE_MAGIC = 0x4C494635;  // "LIF5"
 struct LifeSaved {
   uint32_t magic;
   uint64_t mac;                 // probe the history belongs to
-  uint16_t count;               // steps recorded (oldest first)
-  uint16_t cv[LIFE_N];          // raw charge level of the step
-  uint32_t t[LIFE_N];           // connected time (act_s()) when the step was first reached
+  uint16_t count;               // samples recorded (oldest first)
+  uint16_t cv[LIFE_N];          // smoothed level, in 1/10 of the level unit (K1: 1/1000 V)
+  uint32_t t[LIFE_N];           // connected time (act_s()) of the sample
 };
 EXT_RAM_BSS_ATTR static LifeSaved life_store_[N_PROBES];   // in PSRAM
+EXT_RAM_BSS_ATTR static ble_learn::Learner learn_store_[N_PROBES];   // ~11 KB each, PSRAM
+// Tip alarm of a device: two bounds, each one optional (NAN = off): "not
+// below" lo and "not above" hi. Saved by MAC ("oven_blealarm_v3_<mac>").
+// The alarm only warns (message, ring): it never acts on the oven.
+static const uint32_t ALARM_MAGIC = 0x414C5233;   // "ALR3"
+static const float ALARM_REARM = 2.0f;            // armed once 2 °C inside the range
+struct AlarmSaved {
+  uint32_t magic;
+  uint64_t mac;
+  float lo, hi;
+};
+// Learned mapping of an unknown device, saved by MAC ("oven_blelearn_v3_<mac>": temperatures + battery;
+// v3: positions after the device address, skipped when it starts the payload)
+static const uint32_t LEARN_MAGIC = 0x4C524E31;   // "LRN1"
+struct LearnSaved {
+  uint32_t magic;
+  uint64_t mac;
+  ble_learn::Map m[2];
+  ble_learn::Map bat;   // battery field (may be none)
+  uint16_t bat_first;   // first millivolts (battery type)
+};
 
-// ---- Charge shown (% of the time left) ------------------------------------
-// One raw step can be worth several % (240 -> 239 = 94 -> 87 %: the level
-// stays there ~3 h), so the % of the level alone jumps by a whole step at
-// once (and at each reboot, from the integer level). Instead, within a step
-// the % goes down WITH TIME, as the curve does (it is linear in time):
-//   from pct(step + 1), when the step was first reached (life history,
-//   connected time, saved: same value after a reboot), at 100 % / CURVE_HOURS
-//   of connected time,
-//   never below pct(step) while the level stays on it.
-// Then: never going up (except after a recharge: restart), and going down
-// at most PCT_DROP_MAX per minute (a step reached sooner than expected
-// glides instead of jumping). No history yet: % of the smoothed level.
-static const float CURVE_HOURS = 41.0f;          // full discharge of CHARGE_CURVE
+// ---- Charge shown and battery life -----------------------------------------
+// Charge shown: % of the smoothed voltage on CHARGE_CURVE (linear in time),
+// never going up (except after a recharge: restart) and going down at most
+// PCT_DROP_MAX per minute.
+// Battery life: the smoothed voltage is sampled every LIFE_SAMPLE_S of
+// connected time (saved with that time, by MAC: kept across reboots and slot
+// changes); the slope of the % over the last LIFE_KEEP_S (linear regression)
+// gives the rate, the time left = % now / rate. Shown once the samples span
+// LIFE_MIN_SPAN_S, then counting down with the connected time and moving
+// toward each new estimate with a time constant of LIFE_TAU_S.
+static const float CURVE_HOURS = 41.0f;          // full discharge of CHARGE_CURVE (mean rate reference)
 static const float PCT_DROP_MAX = 0.25f;         // % per minute (~6x the mean rate)
-// Remaining time shown (life_smoothed()): only with LIFE_MIN_STEPS steps
-// recorded (2 drops: a real slope); then it counts down with the connected
-// time and
-// moves toward each new estimate with a time constant of LIFE_TAU_S, so a
-// new step does not make it jump.
-static const int LIFE_MIN_STEPS = 3;
+static const uint32_t LIFE_SAMPLE_S = 300;       // one sample every 5 min of connected time
+static const uint32_t LIFE_MIN_SPAN_S = 1800;    // estimate after 30 min of samples
 static const float LIFE_TAU_S = 1800.0f;
 
 // ---- Charge state kept across restarts ---------------------------------------
 // Per probe, identified by its MAC (names are not unique): connected time,
 // % shown, remaining time and smoothed level, saved every 10 min and at
-// shutdown (save_state(), "oven_blestate_v2" / "oven_blestate2_v2"). Taken
+// shutdown (save_state(), "oven_blestate_v2_<mac>"). Taken
 // back after a restart (update, power cut) if it is the same probe and the
 // level has not risen (no recharge in between): the % and the remaining
 // time go on from where they were (the probe was idle meanwhile).
@@ -578,10 +1021,10 @@ static inline const char *battery_icon(float p) {
 }
 
 enum State : uint8_t { NONE, SEARCHING, CONNECTED, LOST };
-// Kind of device in a slot, found by itself: K1 = cooking probe the oven
-// connects to (0xFFF1 frames); ADV = passive sensor sending its values in
-// its advertisements (ble_adv::decode: temperature, humidity, battery), no
-// connection. Saved per slot with the MAC ("oven_blekind_v1" / "...2_v1").
+// Kind of device in a slot, found by itself: K1 = device the oven connects
+// to (any protocol of ble_link.h; named after the first one supported, the
+// K1-BTS); ADV = passive sensor sending its values in its advertisements
+// (ble_adv / ble_learn), no connection. Saved by MAC ("oven_blekind_v1_<mac>").
 enum Kind : uint8_t { K1 = 0, ADV = 1 };
 // Meaning of the two values of a slot (captions, units): tip / ambient (K1,
 // MEATER, Combustion), temperature / air humidity, temperature / soil
@@ -596,12 +1039,28 @@ struct KindSaved {
 
 // ---- One probe slot -----------------------------------------------------------
 struct Probe {
-  int idx = 0;                  // slot (0 / 1): flash keys, life history
-  Kind kind = K1;               // K1 probe (connection) or passive sensor (ADV)
-  const char *fmt = "";         // ADV: format recognised (BTHome v1...)
+  int idx = 0;                  // slot (0 .. N_PROBES - 1): flash keys, life history
+  Kind kind = K1;               // connected device (K1) or passive sensor (ADV)
+  const char *fmt = "";         // protocol / format recognised (K1, iBBQ, BTHome v1...)
   uint8_t caps = CAP_TIP_AMB;   // meaning of the two values (Caps)
+  bool learning = false;        // unknown protocol: temperatures learned (ble_learn)
+  // Tip alarm (value 1): lo = "not below", hi = "not above" (NAN = off).
+  // Each bound fires once, then re-arms when the tip is back inside the range
+  // by ALARM_REARM (check_alarm_());
+  // alarm_new = to announce (four.yaml, probe_alarm), alarm_hi_side = which.
+  float alarm_lo = NAN, alarm_hi = NAN;
+  // Tip trend (°C per minute): linear regression over the last 3 minutes, one
+  // sample every 10 s (NAN until 6 samples); restarts after a gap of 1 min
+  static const int TREND_N = 18;
+  float tr_m_[TREND_N] = {}, tr_v_[TREND_N] = {};
+  int tr_n_ = 0, tr_i_ = 0;
+  uint32_t tr_last_ = 0, tr_t0_ = 0;
+  float rate = NAN;
+  bool armed = false;           // tip seen inside the range: an alarm can fire
+  bool alarm_new = false, alarm_hi_side = false;
+  esphome::ESPPreferenceObject alarm_pref;
+  esphome::ESPPreferenceObject learn_pref;
   bool pct_direct = false;      // battery sent as a % (not the K1 raw level)
-  int adv_packet_ = -1;         // ADV: packet counter of the last measurement
   esphome::ESPPreferenceObject kind_pref;
   Saved saved{};
   bool paired = false;
@@ -611,15 +1070,18 @@ struct Probe {
   uint32_t last_seen_ms = 0;    // last advertisement of the probe
   uint32_t last_data_ms = 0;    // last value received (notify or read)
   int rssi = 0;
-  float temps[N_TEMPS] = {NAN, NAN, NAN};   // [2] unused (see level)
-  int level = -1;               // raw charge level (bytes 4-5), as received; -1 = none
+  bool addr_random = false;     // random BLE address (last advertisement): no manufacturer
+  int company_id = -1;          // Bluetooth company id of its manufacturer data, -1 = none seen
+  float temps[N_TEMPS] = {NAN, NAN};   // value 1 (tip...), value 2 (ambient, humidity...)
+  int level = -1;               // K1: voltage in 1/100 V (bytes 4-5); devices sending a %: that %; -1 = none
   int level_peak = -1;          // the same without its dips (stage 2)
   // Out-of-range sensors: tip_range -1 = below ~0 °C, +1 = above ~99 °C,
   // 0 = valid; amb_floor = ambient at the 16 °C floor of its sensor
   int8_t tip_range = 0;
   float tip_last_ok = NAN;
   bool amb_floor = false;
-  char raw[80] = "";            // hex of the last value (up to 26 bytes)
+  char raw[112] = "";           // hex of the last frame, whole (31-byte advertisement)
+  char raw_md[112] = "";        // last manufacturer data frame not decoded (to identify it)
   bool raw_changed = false;
   // smoothing (stages 1-3) and charge shown
   int peak_hist_[PEAK_N] = {};
@@ -632,6 +1094,9 @@ struct Probe {
   uint32_t pct_ms_ = 0;
   int rise_n_ = 0;
   int frames_ = 0;              // frames since the first value / last recharge
+  int out_buf_[OUT_N] = {};     // K1: last raw readings (outlier median)
+  int out_n_ = 0, out_i_ = 0;
+  int min_sum_ = 0, min_cnt_ = 0;   // K1: kept readings of the current minute
   float life_out_ = NAN;        // remaining minutes shown (life_smoothed())
   uint32_t life_act_ = 0;       // act_s() at the last life_smoothed()
   uint32_t act_base_ = 0;       // connected time saved (s), act_ms_ = since boot
@@ -642,18 +1107,126 @@ struct Probe {
   esphome::ESPPreferenceObject pref, life_pref;
 
   LifeSaved &life() { return life_store_[idx]; }
+
+  bool alarm_set() const { return !std::isnan(alarm_lo) || !std::isnan(alarm_hi); }
+  void set_alarm(float lo, float hi) {
+    this->alarm_lo = lo;
+    this->alarm_hi = hi;
+    this->armed = this->alarm_new = false;
+    AlarmSaved a{ALARM_MAGIC, saved.mac, lo, hi};
+    alarm_pref.save(&a);
+    this->check_alarm_();   // armed at once if already inside the range
+  }
+  void trend_add_() {
+    float v = temps[0];
+    if (std::isnan(v)) return;
+    uint32_t now = esphome::millis();
+    if (tr_n_ > 0 && now - tr_last_ < 10000) return;
+    if (tr_n_ > 0 && now - tr_last_ > 60000) tr_n_ = tr_i_ = 0;   // gap: start again
+    if (tr_n_ == 0) tr_t0_ = now;
+    tr_last_ = now;
+    tr_m_[tr_i_] = (now - tr_t0_) / 60000.0f;   // minutes since the first sample
+    tr_v_[tr_i_] = v;
+    tr_i_ = (tr_i_ + 1) % TREND_N;
+    if (tr_n_ < TREND_N) tr_n_++;
+    if (tr_n_ < 6) { rate = NAN; return; }
+    float mt = 0, mv = 0;
+    for (int i = 0; i < tr_n_; i++) { mt += tr_m_[i]; mv += tr_v_[i]; }
+    mt /= tr_n_;
+    mv /= tr_n_;
+    float sxx = 0, sxy = 0;
+    for (int i = 0; i < tr_n_; i++) {
+      float dt = tr_m_[i] - mt;
+      sxx += dt * dt;
+      sxy += dt * (tr_v_[i] - mv);
+    }
+    rate = sxx > 1e-6f ? sxy / sxx : NAN;
+  }
+  // Minutes until the tip reaches the "not above" (hi) or "not below" bound at
+  // the current trend; -1 = not heading there (or no trend yet)
+  int eta_min(bool hi) const {
+    float t = temps[0];
+    if (std::isnan(rate) || std::isnan(t)) return -1;
+    if (hi) {
+      if (std::isnan(alarm_hi) || t >= alarm_hi || rate < 0.05f) return -1;
+      return (int) std::min(5999.0f, (alarm_hi - t) / rate + 0.5f);
+    }
+    if (std::isnan(alarm_lo) || t <= alarm_lo || rate > -0.05f) return -1;
+    return (int) std::min(5999.0f, (t - alarm_lo) / -rate + 0.5f);
+  }
+  // New tip value (temps[0]): trend, then the alarm. out = -1 "below ~0 °C",
+  // +1 "above ~99 °C" (K1 out of range: no value in temps[0])
+  void check_alarm_(int out = 0) {
+    trend_add_();
+    float t = temps[0];
+    if (!alarm_set()) return;
+    // Armed only once the tip is INSIDE the range (by a margin: 2 °C, less for
+    // a narrow range): no alarm at once when it starts outside (heating up to
+    // a "not below" bound). Fires when it leaves the range, then waits to be
+    // back inside before it can fire again.
+    float m = ALARM_REARM;
+    if (!std::isnan(alarm_lo) && !std::isnan(alarm_hi)) m = std::min(m, (alarm_hi - alarm_lo) / 4.0f);
+    bool inside = out == 0 && !std::isnan(t) && (std::isnan(alarm_lo) || t > alarm_lo + m) &&
+                  (std::isnan(alarm_hi) || t < alarm_hi - m);
+    if (inside) armed = true;
+    if (!armed) return;
+    bool hi_now = !std::isnan(alarm_hi) && (out > 0 || (!std::isnan(t) && t >= alarm_hi));
+    bool lo_now = !std::isnan(alarm_lo) && (out < 0 || (!std::isnan(t) && t <= alarm_lo));
+    if (hi_now || lo_now) {
+      armed = false;
+      alarm_new = true;
+      alarm_hi_side = hi_now;
+    }
+  }
+  ble_learn::Learner &learn() { return learn_store_[idx]; }
+
+  // Frame of an unknown device (characteristic or advertisement data, id =
+  // its source): learning, then its values once fields are found. The first
+  // `skip` bytes (the device's address) are not learned but stay in the frame
+  // shown (whole frame, to identify an unknown protocol).
+  void learn_frame(uint32_t id, const uint8_t *frame, size_t frame_n, const char *pre, size_t skip = 0) {
+    const uint8_t *d = frame + skip;
+    size_t n = frame_n - skip;
+    auto &L = this->learn();
+    bool was_locked = L.locked;
+    if (L.feed(id, d, n) && L.locked && !was_locked) {
+      LearnSaved ls{LEARN_MAGIC, saved.mac, {L.m[0], L.m[1]}, L.bat, L.bat_first};
+      learn_pref.save(&ls);
+    }
+    char hx[sizeof(raw)];
+    hex_dump(hx, sizeof(hx), pre, frame, frame_n);
+    float v0 = L.value(0, id, d, n), v1 = L.value(1, id, d, n);
+    if (std::isnan(v0) && std::isnan(v1)) {   // not the learned source (yet): raw only
+      if (strcmp(hx, raw) != 0) {
+        snprintf(raw, sizeof(raw), "%s", hx);
+        raw_changed = true;
+      }
+      return;
+    }
+    ble_adv::Reading rd;
+    rd.temp = v0;
+    rd.temp2 = v1;
+    rd.bat = L.battery(id, d, n);   // learned battery field, if any
+    rd.caps = CAP_CH;
+    rd.fmt = L.locked ? "Auto" : "Auto (learning)";
+    this->on_reading(rd, hx);
+  }
   // Connected time of this probe (s): the time base of the charge estimate
   uint32_t act_s() const { return act_base_ + act_ms_ / 1000; }
 
   // Recent value (within timeout_s): values can be shown, probe online
-  bool fresh() const { return last_data_ms && esphome::millis() - last_data_ms < timeout_s * 1000UL; }
+  bool fresh() const { return last_data_ms && esphome::millis() - last_data_ms < tmo_s() * 1000UL; }
+  // Offline delay of this device: 10 s for a K1, else the setting (Info)
+  uint32_t tmo_s() const { return fmt != nullptr && strcmp(fmt, "K1") == 0 ? K1_TIMEOUT_S : timeout_s; }
 
   // Text of a value (i = 0 tip / temperature, 1 ambient / humidity): "21.8°",
   // "<0°", ">99°", "<16°", "58 %", "--" (no value). Glyphs exist in temp_60
   // and the txt fonts.
   void temp_text(int i, char *b, size_t n) const {
-    if ((caps == CAP_TEMP_HUM || caps == CAP_TEMP_SOIL) && i == 1) { if (std::isnan(temps[1])) snprintf(b, n, "--"); else snprintf(b, n, "%.0f %%", temps[1]); }
-    else if (i == 0 && tip_range < 0) snprintf(b, n, "<0°");
+    bool percent = (caps == CAP_TEMP_HUM || caps == CAP_TEMP_SOIL) && i == 1;
+    if (percent && std::isnan(temps[1])) snprintf(b, n, "--");
+    else if (percent)                  snprintf(b, n, "%.0f %%", temps[1]);
+    else if (i == 0 && tip_range < 0)  snprintf(b, n, "<0°");
     else if (i == 0 && tip_range > 0)  snprintf(b, n, ">99°");
     else if (std::isnan(temps[i]))     snprintf(b, n, "--");
     else if (i == 1 && amb_floor)      snprintf(b, n, "<16°");
@@ -662,20 +1235,22 @@ struct Probe {
 
   int peak_percentile_() const {
     int s[PEAK_N];
-    int n = peak_n_;
+    int n = std::min(peak_n_, PEAK_N);   // bound made explicit (never more by construction)
     for (int i = 0; i < n; i++) s[i] = peak_hist_[i];
     if (peak_cur_ >= 0) {   // the minute in progress counts too (fresh start)
       if (n == PEAK_N) n--;   // (the oldest is dropped below anyway)
       s[n++] = peak_cur_;
     }
-    if (n == 0) return -1;
-    std::sort(s, s + n, [](int a, int b) { return a > b; });
+    if (n <= 0) return -1;
+    for (int i = 1; i < n && i < PEAK_N; i++)   // descending insertion sort
+      for (int j = i; j > 0 && s[j - 1] < s[j]; j--) std::swap(s[j - 1], s[j]);
     int k = n >= 3 ? 2 : n - 1;   // 3rd highest (or the lowest of fewer)
     return s[k];
   }
 
   void level_restart_(int lv) {
     peak_n_ = 0;
+    min_sum_ = min_cnt_ = 0;
     peak_cur_ = lv;
     peak_t0_ = esphome::millis();
     level_peak = lv;
@@ -686,27 +1261,11 @@ struct Probe {
     life_out_ = NAN;
   }
 
-  // The % is only given after READY_FRAMES frames since the first reading
-  // (or the last recharge): a single frame may be a dip or a spike.
-  bool level_ready() const { return frames_ >= READY_FRAMES && !std::isnan(level_smooth); }
-
-  void level_filter_(int lv) {
-    uint32_t now = esphome::millis();
-    // Recharged (the probe went back to its charger): restart, once confirmed
-    if (!std::isnan(level_smooth) && lv >= level_smooth + 4.0f && lv >= level_peak + 4) {
-      if (++rise_n_ >= RISE_CONFIRM) {
-        rise_n_ = 0;
-        level_restart_(lv);
-        return;
-      }
-    } else {
-      rise_n_ = 0;
-    }
-    if (peak_cur_ < 0 && peak_n_ == 0) {   // first value
-      level_restart_(lv);
-      return;
-    }
-    if (now - peak_t0_ >= 60000) {   // minute over: its max into the history
+  // Stages 1-2 (K1 level and battery %): the reading into the current
+  // minute's maximum, the minute's maximum into the history once it is over,
+  // then level_peak = 3rd highest of the history (peak_percentile_())
+  void peak_add_(int v, uint32_t now) {
+    if (now - peak_t0_ >= 60000) {
       if (peak_n_ == PEAK_N) {
         for (int i = 1; i < PEAK_N; i++) peak_hist_[i - 1] = peak_hist_[i];
         peak_n_--;
@@ -715,17 +1274,76 @@ struct Probe {
       peak_cur_ = -1;
       peak_t0_ = now;
     }
-    if (lv > peak_cur_) peak_cur_ = lv;
+    if (v > peak_cur_) peak_cur_ = v;
     if (frames_ < READY_FRAMES) frames_++;
     level_peak = peak_percentile_();
+  }
+
+  // The % is only given after READY_FRAMES frames since the first reading
+  // (or the last recharge): a single frame may be a dip or a spike.
+  bool level_ready() const { return frames_ >= READY_FRAMES && !std::isnan(level_smooth); }
+
+  // Median of n values (copied, small n)
+  static int median_(const int *v, int n) {
+    int s[OUT_N > PEAK_N ? OUT_N : PEAK_N];
+    for (int i = 0; i < n; i++) s[i] = v[i];
+    for (int i = 1; i < n; i++)   // insertion sort
+      for (int j = i; j > 0 && s[j - 1] > s[j]; j--) std::swap(s[j - 1], s[j]);
+    return n % 2 ? s[n / 2] : (s[n / 2 - 1] + s[n / 2] + 1) / 2;
+  }
+
+  // K1 voltage (1/100 V): stages 1-3 (see the smoothing comment above)
+  void level_filter_(int lv) {
+    uint32_t now = esphome::millis();
+    // Stage 1: median of the last readings; this one dropped if too far
+    int med = out_n_ > 0 ? median_(out_buf_, out_n_) : lv;
+    bool kept = true;
+    if (out_n_ >= READY_FRAMES) {   // at least 10 readings to judge one
+      int dev[OUT_N];
+      for (int i = 0; i < out_n_; i++) dev[i] = abs(out_buf_[i] - med);
+      int lim = std::max(OUT_MIN, 3 * median_(dev, out_n_));
+      kept = abs(lv - med) <= lim;
+    }
+    out_buf_[out_i_] = lv;   // every reading into the median: a real change is followed
+    out_i_ = (out_i_ + 1) % OUT_N;
+    if (out_n_ < OUT_N) out_n_++;
+    med = median_(out_buf_, out_n_);
+    // Recharged (the probe went back to its charger): restart, once confirmed
+    if (!std::isnan(level_smooth) && med >= level_smooth + RISE_V) {
+      if (++rise_n_ >= RISE_CONFIRM) {
+        rise_n_ = 0;
+        level_restart_(med);
+        return;
+      }
+    } else {
+      rise_n_ = 0;
+    }
+    if (std::isnan(level_smooth)) {   // first value
+      level_restart_(lv);
+      return;
+    }
+    if (frames_ < READY_FRAMES) frames_++;
+    // Stage 2: minute means of the kept readings, median of the last PEAK_N
+    if (kept) {
+      min_sum_ += lv;
+      min_cnt_++;
+    }
+    if (now - peak_t0_ >= 60000 && min_cnt_ >= READY_FRAMES) {   // a mean of 10 readings at least
+      if (peak_n_ == PEAK_N) {
+        for (int i = 1; i < PEAK_N; i++) peak_hist_[i - 1] = peak_hist_[i];
+        peak_n_--;
+      }
+      peak_hist_[peak_n_++] = (min_sum_ + min_cnt_ / 2) / min_cnt_;
+      min_sum_ = min_cnt_ = 0;
+      peak_t0_ = now;
+    }
+    level_peak = peak_n_ > 0 ? median_(peak_hist_, peak_n_) : med;
     // Stage 3: moving average, weighted by the time since the last update
     float dt = (now - smooth_ms_) / 1000.0f;
     smooth_ms_ = now;
     float a = 1.0f - expf(-dt / SMOOTH_TAU_S);
     level_smooth += a * ((float) level_peak - level_smooth);
-    // First 10 minutes (window filling up): the average is the percentile
-    // itself, so it starts from the frames received, never from one early
-    // dip or spike
+    // First 10 minutes (window filling up): the median itself
     if (peak_n_ < PEAK_N) level_smooth = (float) level_peak;
   }
 
@@ -744,48 +1362,50 @@ struct Probe {
     l.count--;
   }
 
-  // Each received level (filtered): records a new minimum (step) with its time
-  void life_add(int lv) {
+  // Smoothed level, every LIFE_SAMPLE_S of connected time: one sample
+  void life_add(float lv) {
     uint32_t e = act_s();
-    if (lv < 0) return;
+    if (std::isnan(lv) || lv < 0) return;
     LifeSaved &l = life();
-    uint16_t cv = (uint16_t) lv;
+    uint16_t cv = (uint16_t) (lv * 10.0f + 0.5f);
     if (l.count > 0) {
-      uint16_t last = l.cv[l.count - 1];
-      if (cv >= last + 4) {            // recharged: start again from this value
-        life_reset();
-      } else if (cv >= last) {
-        return;                        // same step, or noise going back up
-      }
+      if (cv >= l.cv[l.count - 1] + RISE_V * 10) life_reset();   // recharged: start again
+      else if (e - l.t[l.count - 1] < LIFE_SAMPLE_S) return;     // not yet
     }
     if (l.count == LIFE_N) life_drop_first();
     l.cv[l.count] = cv;
     l.t[l.count] = e;
     l.count++;
-    life_save();                       // a few times per hour at most
+    life_save();                       // every 5 min of connected time
   }
 
-  // Remaining minutes; -1 = not enough data yet (no drop seen)
+  // Remaining minutes; -1 = not enough data yet (samples over less than
+  // LIFE_MIN_SPAN_S, or no discharge seen)
   int life_minutes() {
     uint32_t e = act_s();
-    if (level_peak < 0) return -1;
+    if (std::isnan(level_smooth)) return -1;
     LifeSaved &l = life();
-    // Steps older than 6 h no longer describe the current consumption
+    // Samples older than LIFE_KEEP_S no longer describe the current consumption
     while (l.count > 2 && e - l.t[0] > LIFE_KEEP_S) life_drop_first();
-    if (l.count < 2) return -1;
-    int k = l.count - 1;
-    // in % of the curve (time-linear), not in raw level
-    double dv = pct_of_level(l.cv[0]) - pct_of_level(l.cv[k]);   // % lost
-    double dt = (double) (l.t[k] - l.t[0]);          // seconds
-    if (dv <= 0 || dt <= 0) return -1;
-    double step = dt / k;                                  // mean time per step
-    double since = (double) (e - l.t[k]);               // on the current step
-    // Staying longer than usual on this step: slower discharge than measured
-    if (since > step) dt = (double) (e - l.t[0]) - step;
-    double rate = dv / dt;                                 // % per second
-    double left = pct_of_level(l.cv[k]) / rate;          // from the last step
-    left -= since < step ? since : step;                   // part of it already spent
-    double m = left / 60.0;
+    if (l.count < 3 || l.t[l.count - 1] - l.t[0] < LIFE_MIN_SPAN_S) return -1;
+    // Slope of the % (time-linear curve) against the connected time
+    double mt = 0, mp = 0;
+    for (int i = 0; i < l.count; i++) {
+      mt += l.t[i] - l.t[0];
+      mp += pct_of_level(l.cv[i] / 10.0f);
+    }
+    mt /= l.count;
+    mp /= l.count;
+    double sxx = 0, sxy = 0;
+    for (int i = 0; i < l.count; i++) {
+      double dt = (double) (l.t[i] - l.t[0]) - mt;
+      sxx += dt * dt;
+      sxy += dt * (pct_of_level(l.cv[i] / 10.0f) - mp);
+    }
+    if (sxx <= 0) return -1;
+    double rate = -sxy / sxx;                    // % lost per second
+    if (rate <= 0) return -1;                    // not going down (yet)
+    double m = pct_of_level(level_smooth) / rate / 60.0;
     return m < 0 ? 0 : (m > 100000 ? 100000 : (int) m);
   }
 
@@ -794,7 +1414,7 @@ struct Probe {
   int life_smoothed() {
     int m = life_minutes();
     uint32_t now = act_s();
-    if (m < 0 || life().count < LIFE_MIN_STEPS) {
+    if (m < 0) {
       life_out_ = NAN;
       return -1;
     }
@@ -813,6 +1433,7 @@ struct Probe {
   // Charge state to flash (every 10 min and at shutdown, four.yaml)
   void save_state() {
     if (!paired) return;
+    if (std::isnan(pct_out_) && !st_ok_) return;   // nothing known: the saved state is kept
     StateSaved s{STATE_MAGIC, saved.mac, act_s(), pct_out_, life_out_, level_smooth};
     if (std::isnan(pct_out_) && st_ok_) {   // nothing new yet: keep the saved values
       s.pct = st_.pct;
@@ -822,16 +1443,7 @@ struct Probe {
     state_pref.save(&s);
   }
 
-  float pct_estimate_() {
-    uint32_t e = act_s();
-    LifeSaved &l = life();
-    if (l.count == 0) return pct_of_level(level_smooth);
-    int cv = l.cv[l.count - 1];
-    float top = pct_of_level((float) cv + 1.0f), bot = pct_of_level((float) cv);
-    float since_h = (e - l.t[l.count - 1]) / 3600.0f;
-    float p = top - since_h * (100.0f / CURVE_HOURS);
-    return p < bot ? bot : (p > top ? top : p);
-  }
+  float pct_estimate_() { return pct_of_level(level_smooth); }
 
   void pct_update_() {
     uint32_t now = esphome::millis();
@@ -839,7 +1451,7 @@ struct Probe {
     if (std::isnan(pct_out_)) {
       pct_out_ = p;   // first value (after connecting / recharge)
       // Restart: carry on from the saved state (same probe, no recharge)
-      if (st_ok_ && st_.mac == saved.mac && !std::isnan(st_.pct) && !(level_smooth >= st_.level + 4.0f)) {
+      if (st_ok_ && st_.mac == saved.mac && !std::isnan(st_.pct) && !(level_smooth >= st_.level + RISE_V)) {
         if (st_.pct < pct_out_) pct_out_ = st_.pct;
         if (!std::isnan(st_.life)) {
           life_out_ = st_.life;   // idle meanwhile: nothing spent
@@ -854,8 +1466,8 @@ struct Probe {
     pct_ms_ = now;
   }
 
-  // Charge of the probe (% of the time left, CHARGE_CURVE), NAN if unknown or
-  // fewer than PEAK_N minutes of readings (level_ready()), see pct_update_()
+  // Charge of the probe (% of the time left, CHARGE_CURVE; or the % sent by
+  // the device), NAN if unknown; see pct_update_() / battery_pct_reading().
   // Until READY_FRAMES frames have come back, the last known % is given (same
   // probe, by MAC): the one of this session (probe back after a loss) or the
   // one saved before the restart (state "oven_blestate"), never "--" for a
@@ -892,57 +1504,68 @@ struct Probe {
       saved.name[sizeof(saved.name) - 1] = 0;
       paired = true;
     }
-    if (paired) load_results_(true);
+    if (paired) load_results_();
   }
 
-  // Results of the paired device, stored under its MAC (mac_key_). Before
-  // 1.1.105 they were stored per slot: taken over from there once (migrate).
+  // Results of the paired device, stored under its MAC (mac_key_)
+  uint64_t bound_mac_ = 0;   // MAC the preference objects below are made for
   void bind_results_() {
-    life_pref = esphome::global_preferences->make_preference<LifeSaved>(mac_key_("oven_blelife", "v3", saved.mac), true);
+    // ESPHome allocates a backend per make_preference() and never frees it:
+    // made again only when the device (MAC) changes
+    if (bound_mac_ == saved.mac && saved.mac != 0) return;
+    bound_mac_ = saved.mac;
+    life_pref = esphome::global_preferences->make_preference<LifeSaved>(mac_key_("oven_blelife", "v5", saved.mac), true);
     state_pref = esphome::global_preferences->make_preference<StateSaved>(mac_key_("oven_blestate", "v2", saved.mac), true);
     kind_pref = esphome::global_preferences->make_preference<KindSaved>(mac_key_("oven_blekind", "v1", saved.mac), true);
+    learn_pref = esphome::global_preferences->make_preference<LearnSaved>(mac_key_("oven_blelearn", "v3", saved.mac), true);
+    alarm_pref = esphome::global_preferences->make_preference<AlarmSaved>(mac_key_("oven_blealarm", "v3", saved.mac), true);
   }
-  void load_results_(bool migrate) {
+  void load_results_() {
     bind_results_();
     LifeSaved l{};
     bool ok = life_pref.load(&l) && l.magic == LIFE_MAGIC && l.mac == saved.mac && l.count <= LIFE_N;
-    if (!ok && migrate) {
-      auto old = esphome::global_preferences->make_preference<LifeSaved>(slot_key_("oven_blelife", "v3", idx), true);
-      ok = old.load(&l) && l.magic == LIFE_MAGIC && l.mac == saved.mac && l.count <= LIFE_N;
-      if (ok) life_pref.save(&l);
-    }
     if (ok) life() = l;
     else life_reset();
     st_ok_ = state_pref.load(&st_) && st_.magic == STATE_MAGIC && st_.mac == saved.mac;
-    if (!st_ok_ && migrate) {
-      auto old = esphome::global_preferences->make_preference<StateSaved>(slot_key_("oven_blestate", "v2", idx), true);
-      st_ok_ = old.load(&st_) && st_.magic == STATE_MAGIC && st_.mac == saved.mac;
-      if (st_ok_) state_pref.save(&st_);
-    }
     KindSaved ks{};
     bool kok = kind_pref.load(&ks) && ks.magic == KIND_MAGIC && ks.mac == saved.mac;
-    if (!kok && migrate) {
-      auto old = esphome::global_preferences->make_preference<KindSaved>(slot_key_("oven_blekind", "v1", idx), true);
-      kok = old.load(&ks) && ks.magic == KIND_MAGIC && ks.mac == saved.mac;
-      if (kok) kind_pref.save(&ks);
-    }
     kind = (kok && ks.kind == ADV) ? ADV : K1;
+    AlarmSaved al{};
+    bool aok = alarm_pref.load(&al) && al.magic == ALARM_MAGIC && al.mac == saved.mac;
+    alarm_lo = aok ? al.lo : NAN;
+    alarm_hi = aok ? al.hi : NAN;
+    armed = alarm_new = false;
+    // Learned fields of an unknown device: fixed, no new learning
+    learn().reset();
+    LearnSaved ls{};
+    if (learn_pref.load(&ls) && ls.magic == LEARN_MAGIC && ls.mac == saved.mac) {
+      learn().m[0] = ls.m[0];
+      learn().m[1] = ls.m[1];
+      learn().bat = ls.bat;
+      learn().bat_first = ls.bat_first;
+      learn().locked = true;
+    }
     // Connected time goes on (never below the last recorded step)
     act_base_ = st_ok_ ? st_.act : 0;
     act_ms_ = 0;
     if (life().count > 0 && life().t[life().count - 1] > act_base_) act_base_ = life().t[life().count - 1];
   }
-  // Results of the device leaving the slot (another one chosen, or forgotten):
-  // erased from flash, nothing of it is kept
+  // Results of a forgotten device (FORGET): erased from flash
   void clear_results_() {
     if (saved.mac == 0) return;
     bind_results_();
     LifeSaved l{};
     StateSaved st{};
     KindSaved ks{};
+    LearnSaved ls{};
+    AlarmSaved al{};
+    alarm_pref.save(&al);
+    alarm_lo = alarm_hi = NAN;
     life_pref.save(&l);
     state_pref.save(&st);
     kind_pref.save(&ks);
+    learn_pref.save(&ls);
+    learn().reset();
   }
 
   void reset_runtime() {
@@ -960,36 +1583,29 @@ struct Probe {
     life_out_ = NAN;
     level_smooth = NAN;
     pct_out_ = NAN;
-    adv_packet_ = -1;
+    tr_n_ = tr_i_ = 0;
+    rate = NAN;
     pct_direct = false;
+    learning = false;
     raw[0] = 0;
     raw_changed = true;
   }
 
-  // A device chosen for this slot. Same one again: its results are kept.
-  // Another one: the old device's results are erased and the new one starts
-  // from nothing (fresh results under its own MAC).
+  // A device chosen for this slot: its results are stored under its MAC, so
+  // a device seen before (in this slot or another one) finds its battery
+  // history, state, alarm and learned fields again; the device leaving the
+  // slot keeps its own (erased only by FORGET).
   void pair(const char *mac, const std::string &name) {
     uint64_t m = mac_parse(mac);
     bool same = paired && m == saved.mac;
-    if (!same) clear_results_();
     saved.magic = MAGIC;
     saved.mac = m;
     snprintf(saved.name, sizeof(saved.name), "%s", name.c_str());
     paired = saved.mac != 0;
     pref.save(&saved);
     reset_runtime();
-    if (same) {
-      load_results_(false);
-    } else {
-      bind_results_();
-      st_ok_ = false;
-      act_base_ = act_ms_ = 0;   // new device: its own connected time
-      kind = K1;                 // until its frames show a passive sensor
-      fmt = "";
-      life_reset();
-      clear_results_();          // nothing left from an earlier pairing of it
-    }
+    if (!same) fmt = "";
+    load_results_();
     pair_changed = true;
   }
   void forget() {
@@ -1003,16 +1619,6 @@ struct Probe {
     pair_changed = true;
   }
 
-  // Advertisement seen (scan): presence and signal of the paired probe
-  void on_adv(const char *mac, int r) {
-    if (!paired) return;
-    char m[18];
-    mac_format(saved.mac, m);
-    if (strcasecmp(m, mac) != 0) return;
-    last_seen_ms = esphome::millis();
-    rssi = r;
-  }
-
   // Passive sensor frame of this device (ble_adv::decode): first one turns
   // the slot into ADV (no connection: pair_changed, four.yaml disables its
   // client). Battery: the % sent dips when the coin cell sags during the
@@ -1020,12 +1626,20 @@ struct Probe {
   // (max per minute, 3rd highest of 10, never up, slow drop), shown after
   // READY_FRAMES measurements.
   void on_sensor(const ble_adv::Reading &rd, const char *hex) {
-    if (kind != ADV) {
-      set_kind(ADV);
+    if (learn().locked || learning) {   // taken for an unknown device before
+      LearnSaved ls{};
+      learn_pref.save(&ls);
+      learn().reset();
+      learning = false;
+    }
+    // Fast Pair (earbuds...): connectable, the battery is read over the link
+    // (standard Battery Level); other sensors: advertisements only
+    Kind want = strcmp(rd.fmt, "Fast Pair") == 0 ? K1 : ADV;
+    if (kind != want) {
+      set_kind(want);
       reset_runtime();
       pair_changed = true;
     }
-    adv_packet_ = rd.packet;
     on_reading(rd, hex);
   }
 
@@ -1037,9 +1651,7 @@ struct Probe {
       snprintf(raw, sizeof(raw), "%s", hex);
       raw_changed = true;
     }
-    uint32_t now = esphome::millis();
-    if (last_data_ms && now - last_data_ms < timeout_s * 1000UL) act_ms_ += now - last_data_ms;
-    last_data_ms = now;
+    data_received_();
     was_connected = true;
     tip_range = 0;
     amb_floor = false;
@@ -1053,6 +1665,7 @@ struct Probe {
       else if (!std::isnan(rd.moist)) { temps[1] = rd.moist; caps = CAP_TEMP_SOIL; }
       else if (caps == CAP_TIP_AMB) caps = CAP_TEMP_HUM;
     }
+    check_alarm_();
     // Every frame received counts as a battery reading (whatever the rate of
     // the device: a repeated measurement is still a reading of its battery)
     if (!std::isnan(rd.bat)) battery_pct_reading(rd.bat);
@@ -1079,6 +1692,32 @@ struct Probe {
     pct_ms_ = now;
   }
 
+  // K1 values from its advertisement (ble_adv::k1_adv): a K1 again if it was
+  // taken for an unknown device (learned fields dropped, connection back)
+  void on_k1_adv(const uint8_t *d, size_t n) {
+    if (kind != K1 || learn().locked || learning) {
+      LearnSaved ls{};
+      learn_pref.save(&ls);
+      learn().reset();
+      learning = false;
+      if (kind != K1) {
+        set_kind(K1);
+        pair_changed = true;   // client enabled again (interval of four.yaml)
+      }
+    }
+    on_data(d, n);
+  }
+
+  // Learned from advertisements: a passive device (no connection any more)
+  void learn_adv_kind_() {
+    auto &L = learn();
+    if (L.m[0].ok && L.m[0].src >= 0x10000u && kind != ADV) {
+      set_kind(ADV);
+      pair_changed = true;
+    }
+  }
+
+  // Smoothing of a battery % sent by the device (stages 1-2 only)
   void level_filter_adv_(int b) {
     // New battery: near full AND far above the level, 3 readings in a row
     // (the % sent by a coin-cell sensor swings by 30 points with the load)
@@ -1095,23 +1734,11 @@ struct Probe {
       level_restart_(b);
       return;
     }
-    uint32_t now = esphome::millis();
-    if (now - peak_t0_ >= 60000) {
-      if (peak_n_ == PEAK_N) {
-        for (int i = 1; i < PEAK_N; i++) peak_hist_[i - 1] = peak_hist_[i];
-        peak_n_--;
-      }
-      peak_hist_[peak_n_++] = peak_cur_;
-      peak_cur_ = -1;
-      peak_t0_ = now;
-    }
-    if (b > peak_cur_) peak_cur_ = b;
-    if (frames_ < READY_FRAMES) frames_++;
-    level_peak = peak_percentile_();
-    level_smooth = (float) level_peak;
+    peak_add_(b, esphome::millis());
+    level_smooth = (float) level_peak;   // no stage 3: the % is used as is
   }
 
-  // Value of 0xFFF1 (notification or read): raw hex + decoded temperatures
+  // K1 value of 0xFFF1 (notification or read): raw hex + decoded temperatures
   void on_data(const uint8_t *d, size_t n) {
     if (n < 4) return;   // empty / short read: ignored (seen right after connecting)
     caps = CAP_TIP_AMB;
@@ -1148,28 +1775,88 @@ struct Probe {
     // Ambient (ceramic end): 16.0 °C and below = floor of the sensor
     temps[1] = amb / 10.0f;
     amb_floor = amb <= 160;
-    // Bytes 4-5: raw charge level, uint16 LE
+    // Tip alarm (out of range of the K1: above ~99 °C / below ~0 °C count too)
+    check_alarm_(tip_range);
+    // Bytes 4-5: supercapacitor voltage, uint16 LE in 1/100 V
     if (n >= 6) {
       level = (uint16_t) (d[4] | (d[5] << 8));
       level_filter_(level);
       if (level_ready()) {
-        life_add(level_peak);   // no step from a single frame
+        // Life samples only once the 10 minutes of the median are there
+        if (peak_n_ >= PEAK_N) life_add(level_smooth);
         pct_update_();
       }
     }
+    data_received_();
+  }
+
+  // A value received: the time since the previous one counts as connected
+  // time (act_s()) unless the device was offline in between
+  void data_received_() {
     uint32_t now = esphome::millis();
-    if (last_data_ms && now - last_data_ms < timeout_s * 1000UL) act_ms_ += now - last_data_ms;
+    if (last_data_ms && now - last_data_ms < tmo_s() * 1000UL) act_ms_ += now - last_data_ms;
+    act_base_ += act_ms_ / 1000;   // whole seconds moved over: act_ms_ never wraps
+    act_ms_ %= 1000;
     last_data_ms = now;
   }
 };
 
 static Probe P[N_PROBES];
+
+// ---- Received data (probe page section): the last FRAMES_N distinct frames
+// of each slot (decoded or not, manufacturer data included), newest first,
+// with their time; sampled every second (frames_sample, four.yaml)
+static const int FRAMES_N = 10;
+struct FrameLog {
+  uint64_t mac;                 // device the lines belong to (cleared when it changes)
+  int n, head;
+  char line[FRAMES_N][128];
+  char last_raw[112], last_md[112];
+};
+EXT_RAM_BSS_ATTR static FrameLog frames_[N_PROBES];   // ~1.5 kB per slot, PSRAM
+static inline void frames_push_(FrameLog &f, const char *stamp, const char *hex) {
+  snprintf(f.line[f.head], sizeof(f.line[0]), "%s%s%s", stamp, stamp[0] ? "  " : "", hex);
+  f.head = (f.head + 1) % FRAMES_N;
+  if (f.n < FRAMES_N) f.n++;
+}
+static inline void frames_sample(int s, const char *stamp) {
+  FrameLog &f = frames_[s];
+  Probe &pr = P[s];
+  if (f.mac != pr.saved.mac || !pr.paired) {   // another device: start again
+    memset(&f, 0, sizeof(f));
+    f.mac = pr.paired ? pr.saved.mac : 0;
+    return;
+  }
+  if (pr.raw[0] && strcmp(pr.raw, f.last_raw) != 0) {
+    snprintf(f.last_raw, sizeof(f.last_raw), "%s", pr.raw);
+    frames_push_(f, stamp, pr.raw);
+  }
+  if (pr.raw_md[0] && strcmp(pr.raw_md, f.last_md) != 0 && strcmp(pr.raw_md, pr.raw) != 0) {
+    snprintf(f.last_md, sizeof(f.last_md), "%s", pr.raw_md);
+    frames_push_(f, stamp, pr.raw_md);
+  }
+}
+// Lines of a slot, newest first ("" if none)
+static inline void frames_text(int s, char *out, size_t n) {
+  const FrameLog &f = frames_[s];
+  size_t len = 0;
+  out[0] = 0;
+  for (int k = 0; k < f.n && len < n - 1; k++) {
+    const char *l = f.line[(f.head - 1 - k + FRAMES_N) % FRAMES_N];
+    len += snprintf(out + len, n - len, "%s%s", k ? "\n" : "", l);
+  }
+}
 // Slot shown on each row under the gauge (main screen): tap -> that slot
 static int main_row_slot[2] = {0, 1};
+static int main_front = 0;   // row in view (the touch zone opens its slot)
 
-// ---- Both slots -------------------------------------------------------------
+// ---- All slots --------------------------------------------------------------
+static inline void ignore_load();
+static inline void later_load();
 static inline void load() {
   for (int i = 0; i < N_PROBES; i++) P[i].load(i);
+  ignore_load();
+  later_load();
   guard_tripped = boot_guard == GUARD;
   boot_guard = 0;
 }
@@ -1182,50 +1869,501 @@ static inline bool any_paired() {
   for (auto &p : P) if (p.paired) return true;
   return false;
 }
-static inline bool any_connected() {
-  for (auto &p : P) if (p.connected) return true;
-  return false;
+// ---- Advertisements (main loop, shared with the screen: kept cheap) ---------
+// Address compared as an integer (ESPBTDevice::address_uint64(), same order as
+// the saved pairings): no text formatting per advertisement.
+static inline int slot_of_addr(uint64_t a) {
+  for (int i = 0; i < N_PROBES; i++)
+    if (P[i].paired && P[i].saved.mac == a) return i;
+  return -1;
 }
-static inline void on_adv(const char *mac, int r) {
-  for (auto &p : P) p.on_adv(mac, r);
+// Seen: presence, signal and address type of a paired device
+static inline void on_adv_slot(int s, int r, bool random_addr) {
+  P[s].last_seen_ms = esphome::millis();
+  P[s].rssi = r;
+  P[s].addr_random = random_addr;
 }
-// Service data of an advertisement: a paired device sending a known sensor
-// format feeds its slot (true if it did)
-static inline bool on_service_data(const char *mac, uint16_t uuid, const uint8_t *d, size_t n) {
-  int s = -1;
-  for (int i = 0; i < N_PROBES; i++) {
-    if (!P[i].paired) continue;
-    char m[18];
-    mac_format(P[i].saved.mac, m);
-    if (strcasecmp(m, mac) == 0) s = i;
-  }
-  if (s < 0) return false;
+// Manufacturer of a device (oui.h): from its public address, else from the
+// company id of its manufacturer data (company < 0: none); nullptr if unknown
+static inline const char *vendor_of(uint64_t mac, bool random_addr, int company) {
+  const char *v = random_addr ? nullptr : oui::vendor(mac);
+  if (v == nullptr && company >= 0) v = oui::company((uint16_t) company);
+  return v;
+}
+// Company id of manufacturer data, -1 when it is not one: the device's own
+// address split as "company id + data" (K1...), or the 0xFFFF test value
+static inline int company_of(uint16_t company, const uint8_t *d, size_t n, uint64_t mac) {
+  if (company == 0xFFFF || ble_adv::mac_prefix_len(company, d, n, mac) == 4) return -1;
+  return company;
+}
+// "K1, Telink Semiconductor": protocol and manufacturer, either may be absent
+static inline void proto_vendor(char *out, size_t n, const char *fmt, uint64_t mac, bool random_addr, int company) {
+  const char *v = vendor_of(mac, random_addr, company);
+  bool f = fmt != nullptr && fmt[0];
+  if (f && v) snprintf(out, n, "%s, %s", fmt, v);
+  else snprintf(out, n, "%s", f ? fmt : (v ? v : ""));
+}
+// Service data of a paired device: known sensor format, else learning
+static inline bool on_service_data_slot(int s, uint16_t uuid, const uint8_t *d, size_t n) {
   ble_adv::Reading rd;
-  if (!ble_adv::decode(uuid, d, n, rd)) return false;
-  char hex[80];
-  size_t k = snprintf(hex, sizeof(hex), "%04X:", uuid);
-  for (size_t i = 0; i < n && k + 4 < sizeof(hex); i++) k += snprintf(hex + k, sizeof(hex) - k, " %02X", d[i]);
+  if (!ble_adv::decode(uuid, d, n, rd)) {
+    // Unknown device (no known protocol, nothing from a connection): its
+    // advertisement data is learned
+    if (P[s].learning || P[s].learn().m[0].ok || (!P[s].connected && !P[s].fresh())) {
+      // the device's address at the start (if sent) is not learned
+      size_t k = ble_adv::mac_prefix_len(-1, d, n, P[s].saved.mac);
+      char pre[16];
+      snprintf(pre, sizeof(pre), "SD %04X:", uuid);
+      P[s].learn_frame(0x20000u | uuid, d, n, pre, k);
+      P[s].learn_adv_kind_();
+    }
+    return false;
+  }
+  char pre[8], hex[sizeof(P[s].raw)];
+  snprintf(pre, sizeof(pre), "%04X:", uuid);
+  hex_dump(hex, sizeof(hex), pre, d, n);
   P[s].on_sensor(rd, hex);
   return true;
 }
-// Manufacturer data of an advertisement (BBQ thermometers broadcasting
-// their probes: iBBQ, Combustion)
-static inline bool on_manufacturer_data(const char *mac, uint16_t company, const uint8_t *d, size_t n) {
-  for (int i = 0; i < N_PROBES; i++) {
-    if (!P[i].paired) continue;
-    char m[18];
-    mac_format(P[i].saved.mac, m);
-    if (strcasecmp(m, mac) != 0) continue;
-    ble_adv::Reading rd;
-    if (!ble_adv::decode_mfr(company, d, n, P[i].saved.mac, rd)) return false;
-    char hex[80];
-    size_t k = snprintf(hex, sizeof(hex), "MD %04X:", company);
-    for (size_t j = 0; j < n && k + 4 < sizeof(hex); j++) k += snprintf(hex + k, sizeof(hex) - k, " %02X", d[j]);
-    P[i].on_sensor(rd, hex);
+// Prefix of a manufacturer-data frame shown on screen; returns the bytes of
+// d to leave out. The two "company" bytes and the first four of d being the
+// device's own address (K1...): "(MAC)", those six bytes left out; else the
+// company id and its name when known ("MD 012D Sony:").
+static inline size_t md_prefix(char *pre, size_t pn, uint16_t company, const uint8_t *d, size_t n, uint64_t mac) {
+  if (ble_adv::mac_prefix_len(company, d, n, mac) == 4) {
+    snprintf(pre, pn, "(MAC)");
+    return 4;
+  }
+  const char *v = company == 0xFFFF ? nullptr : oui::company(company);
+  if (v != nullptr) snprintf(pre, pn, "MD %04X %s:", company, v);
+  else snprintf(pre, pn, "MD %04X:", company);
+  return 0;
+}
+
+// Manufacturer data of a paired device (BBQ thermometers broadcasting their
+// probes: iBBQ, Combustion), else learning
+static inline bool on_manufacturer_data_slot(int s, uint16_t company, const uint8_t *d, size_t n) {
+  int cid = company_of(company, d, n, P[s].saved.mac);
+  if (cid >= 0) P[s].company_id = cid;   // its maker (shown when the address is random)
+  if (ble_adv::k1_adv(company, d, n, P[s].saved.mac)) {
+    P[s].on_k1_adv(d + 4, n - 4);   // the K1 frame after the address
     return true;
   }
+  ble_adv::Reading rd;
+  if (!ble_adv::decode_mfr(company, d, n, P[s].saved.mac, rd)) {
+    char pre[48];
+    size_t ds = md_prefix(pre, sizeof(pre), company, d, n, P[s].saved.mac);
+    hex_dump(P[s].raw_md, sizeof(P[s].raw_md), pre, d + ds, n - ds);
+    if (P[s].learning || P[s].learn().m[0].ok || (!P[s].connected && !P[s].fresh())) {
+      // the device's address at the start (if sent) is not learned
+      size_t k = ble_adv::mac_prefix_len(company, d, n, P[s].saved.mac);
+      P[s].learn_frame(0x10000u | company, d + ds, n - ds, pre, k - ds);
+      P[s].learn_adv_kind_();
+    }
+    return false;
+  }
+  char pre[48], hex[sizeof(P[s].raw)];
+  size_t ds = md_prefix(pre, sizeof(pre), company, d, n, P[s].saved.mac);
+  hex_dump(hex, sizeof(hex), pre, d + ds, n - ds);
+  P[s].on_sensor(rd, hex);
+  return true;
+}
+// ---- Tip alarm message: on the top layer (over any page) until touched -----
+static lv_obj_t *alarm_box_ = nullptr;
+static std::function<void()> alarm_ok_;   // OK pressed (four.yaml: ring stopped)
+static inline void alarm_close() {
+  if (alarm_box_ != nullptr) {
+    lv_obj_delete_async(alarm_box_);   // may be called from its own click event
+    alarm_box_ = nullptr;
+  }
+}
+static inline void alarm_show(const char *title, const char *sub, const char *ok, const lv_font_t *f_title,
+                              const lv_font_t *f_sub, const lv_font_t *f_icon) {
+  alarm_close();
+  lv_obj_t *bg = lv_obj_create(lv_layer_top());   // dims the page, catches the touches
+  alarm_box_ = bg;
+  lv_obj_remove_style_all(bg);
+  lv_obj_set_size(bg, lv_pct(100), lv_pct(100));
+  lv_obj_set_style_bg_color(bg, lv_color_hex(0x000000), 0);
+  lv_obj_set_style_bg_opa(bg, LV_OPA_70, 0);
+  lv_obj_set_clickable(bg, true);
+  // Any touch on the screen acknowledges: ring stopped, message closed
+  lv_obj_add_event_cb(bg, [](lv_event_t *) {
+    alarm_close();
+    if (alarm_ok_) alarm_ok_();
+  }, LV_EVENT_CLICKED, nullptr);
+  lv_obj_t *card = lv_obj_create(bg);
+  lv_obj_remove_style_all(card);
+  lv_obj_set_clickable(card, false);   // a touch on it reaches bg
+  lv_obj_set_size(card, 420, 200);
+  lv_obj_center(card);
+  lv_obj_set_style_radius(card, 18, 0);
+  lv_obj_set_style_bg_color(card, lv_color_hex(0x1A1214), 0);
+  lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(card, 2, 0);
+  lv_obj_set_style_border_color(card, lv_color_hex(0xFF5A5A), 0);
+  lv_obj_set_scrollable(card, false);
+  lv_obj_t *ic = lv_label_create(card);
+  lv_label_set_text(ic, LV_SYMBOL_BELL);
+  lv_obj_set_style_text_font(ic, f_icon, 0);
+  lv_obj_set_style_text_color(ic, lv_color_hex(0xFF5A5A), 0);
+  lv_obj_align(ic, LV_ALIGN_TOP_MID, 0, 16);
+  lv_obj_t *t = lv_label_create(card);
+  lv_label_set_text(t, title);
+  lv_obj_set_style_text_font(t, f_title, 0);
+  lv_obj_set_style_text_color(t, lv_color_hex(0xFFFFFF), 0);
+  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 56);
+  lv_obj_t *st = lv_label_create(card);
+  lv_label_set_text(st, sub);
+  lv_obj_set_style_text_font(st, f_sub, 0);
+  lv_obj_set_style_text_color(st, lv_color_hex(0xC9CDD6), 0);
+  lv_obj_align(st, LV_ALIGN_TOP_MID, 0, 92);
+  lv_obj_t *b = lv_button_create(card);
+  lv_obj_set_size(b, 300, 44);
+  lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, -14);
+  lv_obj_set_style_radius(b, 22, 0);
+  lv_obj_set_style_bg_color(b, lv_color_hex(0xE0263A), 0);
+  lv_obj_set_style_shadow_width(b, 0, 0);
+  lv_obj_t *bl = lv_label_create(b);
+  lv_label_set_text(bl, ok);
+  lv_obj_set_style_text_font(bl, f_sub, 0);
+  lv_obj_set_style_text_color(bl, lv_color_hex(0xFFFFFF), 0);
+  lv_obj_center(bl);
+  lv_obj_add_event_cb(b, [](lv_event_t *) {
+    alarm_close();
+    if (alarm_ok_) alarm_ok_();
+  }, LV_EVENT_CLICKED, nullptr);
+}
+static inline bool alarm_shown() { return alarm_box_ != nullptr; }
+
+// ---- Discovery of new devices ------------------------------------------------
+// While a slot is free, listening stays on (active scan: names) and a device
+// that is supported (known name family, or a frame one of the decoders reads),
+// not paired and not ignored is proposed: ADD (first free slot) or IGNORE
+// (address remembered, "oven_bleignore_v1", erased by a factory reset).
+static inline int free_slot() {
+  for (int i = 0; i < N_PROBES; i++)
+    if (!P[i].paired) return i;
+  return -1;
+}
+// Listening wanted: a device paired, or a slot free (discovery)
+static inline bool listen_wanted() { return any_paired() || free_slot() >= 0; }
+
+static const int IGNORE_N = 8;
+static const uint32_t IGNORE_MAGIC = 0x49474E31;   // "IGN1"
+struct IgnoreSaved {
+  uint32_t magic;
+  uint8_t n;
+  uint64_t mac[IGNORE_N];
+};
+static IgnoreSaved ignore_{};
+static esphome::ESPPreferenceObject ignore_pref_;
+static inline void ignore_load() {
+  ignore_pref_ = esphome::global_preferences->make_preference<IgnoreSaved>(esphome::fnv1_hash("oven_bleignore_v1"), true);
+  if (!ignore_pref_.load(&ignore_) || ignore_.magic != IGNORE_MAGIC || ignore_.n > IGNORE_N) ignore_ = IgnoreSaved{};
+}
+static inline bool ignored(uint64_t mac) {
+  for (int i = 0; i < ignore_.n; i++)
+    if (ignore_.mac[i] == mac) return true;
   return false;
 }
+static inline void later_remove(uint64_t mac);
+static inline void ignore(uint64_t mac) {
+  later_remove(mac);
+  if (ignored(mac)) return;
+  if (ignore_.n == IGNORE_N) {   // full: the oldest goes
+    for (int i = 1; i < IGNORE_N; i++) ignore_.mac[i - 1] = ignore_.mac[i];
+    ignore_.n--;
+  }
+  ignore_.magic = IGNORE_MAGIC;
+  ignore_.mac[ignore_.n++] = mac;
+  ignore_pref_.save(&ignore_);
+}
+// Proposed devices left without an answer (DISC_TIMEOUT_S): remembered
+// ("oven_blelater_v1", erased by a factory reset) and listed first in the scan
+// results of the probe page, to be paired later with one tap. Not proposed
+// again by a message. Removed once paired or ignored; full: the oldest goes.
+static const int LATER_N = 8;
+static const uint32_t LATER_MAGIC = 0x4C415431;   // "LAT1"
+struct LaterSaved {
+  uint32_t magic;
+  uint8_t n;
+  uint64_t mac[LATER_N];
+  char name[LATER_N][32];   // as cand_name_
+};
+static LaterSaved later_{};
+static esphome::ESPPreferenceObject later_pref_;
+static inline void later_load() {
+  later_pref_ = esphome::global_preferences->make_preference<LaterSaved>(esphome::fnv1_hash("oven_blelater_v1"), true);
+  if (!later_pref_.load(&later_) || later_.magic != LATER_MAGIC || later_.n > LATER_N) later_ = LaterSaved{};
+}
+static inline int later_index(uint64_t mac) {
+  for (int i = 0; i < later_.n; i++)
+    if (later_.mac[i] == mac) return i;
+  return -1;
+}
+static inline void later_save_() {
+  later_.magic = LATER_MAGIC;
+  later_pref_.save(&later_);
+}
+static inline void later_remove(uint64_t mac) {
+  int k = later_index(mac);
+  if (k < 0) return;
+  for (int i = k + 1; i < later_.n; i++) {
+    later_.mac[i - 1] = later_.mac[i];
+    memcpy(later_.name[i - 1], later_.name[i], sizeof(later_.name[0]));
+  }
+  later_.n--;
+  memset(later_.name[later_.n], 0, sizeof(later_.name[0]));   // same bytes for the same list
+  later_.mac[later_.n] = 0;
+  later_save_();
+}
+static inline void later_add(uint64_t mac, const char *name) {
+  later_remove(mac);   // already there: moved to the end (newest)
+  if (later_.n == LATER_N) later_remove(later_.mac[0]);
+  later_.mac[later_.n] = mac;
+  memset(later_.name[later_.n], 0, sizeof(later_.name[0]));
+  snprintf(later_.name[later_.n], sizeof(later_.name[0]), "%s", name);
+  later_.n++;
+  later_save_();
+}
+// New scan of the probe page: these devices first, newest on top
+static inline void later_seed() {
+  for (int i = later_.n - 1; i >= 0; i--) {
+    char m[18];
+    mac_format(later_.mac[i], m);
+    ble_scan::add_later(m, later_.name[i]);
+  }
+}
+
+// Name of a supported family (case-insensitive "contains")
+// Protocol of a supported name family, nullptr if none
+static inline const char *name_family(const std::string &nm) {
+  struct Fam { const char *part, *proto; };
+  static const Fam FAM[] = {{"k1-bt", "K1"},   {"ibbq", "iBBQ"},           {"ibt-", "iBBQ"},
+                            {"inkbird", "iBBQ"}, {"meater", "MEATER"},     {"igrill", "Weber iGrill"},
+                            {"weber", "Weber iGrill"}, {"combustion", "Combustion"}};
+  for (const Fam &f : FAM) {
+    size_t lf = strlen(f.part);
+    for (size_t i = 0; i + lf <= nm.size(); i++)
+      if (strncasecmp(nm.c_str() + i, f.part, lf) == 0) return f.proto;
+  }
+  return nullptr;
+}
+static inline bool name_supported(const std::string &nm) { return name_family(nm) != nullptr; }
+// Candidate waiting for an answer (one at a time)
+static uint64_t cand_mac_ = 0;
+static char cand_name_[32] = "";
+static bool cand_shown_ = false;
+static inline bool discovery_on() { return free_slot() >= 0 && cand_mac_ == 0; }
+// Cost bound of the discovery (main loop, shared with the screen): at most
+// DISC_PER_S devices examined per second, and the last DISC_NO_N devices found
+// unsupported are not examined again
+static const int DISC_PER_S = 15, DISC_NO_N = 32;
+static uint64_t disc_no_[DISC_NO_N] = {};
+static int disc_no_i_ = 0;
+static inline bool disc_check(uint64_t a) {
+  if (!discovery_on() || ignored(a) || later_index(a) >= 0) return false;
+  for (uint64_t x : disc_no_)
+    if (x == a) return false;
+  static uint32_t win = 0;
+  static int cnt = 0;
+  uint32_t now = esphome::millis();
+  if (now - win >= 1000) {
+    win = now;
+    cnt = 0;
+  }
+  return ++cnt <= DISC_PER_S;
+}
+static inline void disc_unsupported(uint64_t a) {
+  disc_no_[disc_no_i_] = a;
+  disc_no_i_ = (disc_no_i_ + 1) % DISC_NO_N;
+}
+// Protocol recognised and last advertisement frame of the candidate (shown
+// in the proposal message, the frame updated live: cand_frame())
+static char cand_fmt_[24] = "";
+static char cand_frame_[100] = "";
+static lv_obj_t *disc_frame_lbl_ = nullptr;
+static inline void disc_frame_text_(char *out, size_t n) {
+  if (cand_frame_[0]) snprintf(out, n, tr(S_FMT_DISC_FRAME), cand_frame_);
+  else snprintf(out, n, "%s", tr(S_DISC_NO_FRAME));
+}
+static inline void cand_frame(const char *pre, const uint8_t *d, size_t n) {
+  char hx[sizeof(cand_frame_)];
+  hex_dump(hx, sizeof(hx), pre, d, n);
+  if (strcmp(hx, cand_frame_) == 0) return;
+  snprintf(cand_frame_, sizeof(cand_frame_), "%s", hx);
+  if (disc_frame_lbl_ != nullptr) {
+    char t[140];
+    disc_frame_text_(t, sizeof(t));
+    lv_label_set_text(disc_frame_lbl_, t);
+  }
+}
+static bool cand_random_ = false;   // candidate's address random: no manufacturer
+static int cand_company_ = -1;      // candidate's company id (manufacturer data), -1 = none
+static inline void discover(uint64_t m, const std::string &name, const char *fmt, bool random_addr) {
+  if (!discovery_on() || slot_of_addr(m) >= 0) return;
+  if (m == 0 || ignored(m)) return;
+  cand_mac_ = m;
+  cand_random_ = random_addr;
+  cand_company_ = -1;
+  // fmt: decoder's format, or "" when recognised by the name (its family)
+  const char *proto = fmt[0] ? fmt : name_family(name);
+  snprintf(cand_fmt_, sizeof(cand_fmt_), "%s", proto != nullptr ? proto : "?");
+  cand_frame_[0] = 0;
+  std::string n = ble_scan::clean(name);
+  if (n.empty()) n = cand_fmt_;   // passive sensor without a name: its format
+  snprintf(cand_name_, sizeof(cand_name_), "%s", n.c_str());
+  cand_shown_ = false;
+}
+static inline bool candidate_waiting() { return cand_mac_ != 0 && !cand_shown_; }
+
+// Proposal message (top layer, over any page): title, name + address, ADD / IGNORE
+static lv_obj_t *disc_box_ = nullptr;
+static std::function<void(bool)> disc_answer_;   // true = add
+// No answer within DISC_TIMEOUT_S: closed, the device is remembered for later
+// (later_add(): listed first in the scan results of the probe page)
+static const int DISC_TIMEOUT_S = 15;
+static lv_timer_t *disc_timer_ = nullptr;
+static lv_obj_t *disc_ign_lbl_ = nullptr;
+static int disc_left_ = 0;
+static const char *disc_ign_txt_ = "";
+static inline void disc_close() {
+  if (disc_timer_ != nullptr) {
+    lv_timer_delete(disc_timer_);
+    disc_timer_ = nullptr;
+  }
+  if (disc_box_ != nullptr) {
+    lv_obj_delete_async(disc_box_);
+    disc_box_ = nullptr;
+  }
+  disc_ign_lbl_ = nullptr;
+  disc_frame_lbl_ = nullptr;
+}
+static void disc_tick_(lv_timer_t *) {
+  if (--disc_left_ > 0) {   // countdown on the IGNORE button
+    char t[40];
+    snprintf(t, sizeof(t), "%s (%d)", disc_ign_txt_, disc_left_);
+    if (disc_ign_lbl_ != nullptr) lv_label_set_text(disc_ign_lbl_, t);
+    return;
+  }
+  // no answer: remembered for a later pairing from the probe page
+  if (cand_mac_ != 0) later_add(cand_mac_, cand_name_);
+  cand_mac_ = 0;
+  cand_shown_ = false;
+  disc_close();
+}
+static inline bool disc_shown() { return disc_box_ != nullptr; }
+static void disc_btn_(lv_event_t *e) {
+  bool add = (bool) (intptr_t) lv_event_get_user_data(e);
+  disc_close();
+  if (disc_answer_) disc_answer_(add);
+}
+static inline void disc_show(const char *title, const char *add_txt, const char *ign_txt, const lv_font_t *f_title,
+                             const lv_font_t *f_sub, const lv_font_t *f_small, const lv_font_t *f_icon) {
+  disc_close();
+  cand_shown_ = true;
+  lv_obj_t *bg = lv_obj_create(lv_layer_top());
+  disc_box_ = bg;
+  lv_obj_remove_style_all(bg);
+  lv_obj_set_size(bg, lv_pct(100), lv_pct(100));
+  lv_obj_set_style_bg_color(bg, lv_color_hex(0x000000), 0);
+  lv_obj_set_style_bg_opa(bg, LV_OPA_60, 0);
+  lv_obj_set_clickable(bg, true);   // the page under it is not touched
+  lv_obj_t *card = lv_obj_create(bg);
+  lv_obj_remove_style_all(card);
+  lv_obj_set_size(card, 440, 280);
+  lv_obj_center(card);
+  lv_obj_set_style_radius(card, 18, 0);
+  lv_obj_set_style_bg_color(card, lv_color_hex(0x161920), 0);
+  lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(card, 2, 0);
+  lv_obj_set_style_border_color(card, lv_color_hex(0x5A9BFF), 0);
+  lv_obj_set_scrollable(card, false);
+  lv_obj_t *ic = lv_label_create(card);
+  lv_label_set_text(ic, LV_SYMBOL_BLUETOOTH);
+  lv_obj_set_style_text_font(ic, f_icon, 0);
+  lv_obj_set_style_text_color(ic, lv_color_hex(0x5A9BFF), 0);
+  lv_obj_align(ic, LV_ALIGN_TOP_MID, 0, 14);
+  lv_obj_t *t = lv_label_create(card);
+  lv_label_set_text(t, title);
+  lv_obj_set_style_text_font(t, f_title, 0);
+  lv_obj_set_style_text_color(t, lv_color_hex(0xFFFFFF), 0);
+  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 54);
+  char sub[64], m[18];
+  mac_format(cand_mac_, m);
+  snprintf(sub, sizeof(sub), "%s   %s", cand_name_, m);
+  lv_obj_t *st = lv_label_create(card);
+  lv_label_set_text(st, sub);
+  lv_obj_set_style_text_font(st, f_sub, 0);
+  lv_obj_set_style_text_color(st, lv_color_hex(0xC9CDD6), 0);
+  lv_obj_align(st, LV_ALIGN_TOP_MID, 0, 88);
+  // Protocol recognised and manufacturer (address), then the last frame
+  // received (2 lines at most)
+  char pv[56], pr[80];
+  proto_vendor(pv, sizeof(pv), cand_fmt_, cand_mac_, cand_random_, cand_company_);
+  snprintf(pr, sizeof(pr), tr(S_FMT_DISC_PROTO), pv);
+  lv_obj_t *pl = lv_label_create(card);
+  lv_label_set_text(pl, pr);
+  lv_obj_set_style_text_font(pl, f_small, 0);
+  lv_obj_set_style_text_color(pl, lv_color_hex(0x9AA0AD), 0);
+  lv_obj_align(pl, LV_ALIGN_TOP_MID, 0, 116);
+  char fr[140];
+  disc_frame_text_(fr, sizeof(fr));
+  lv_obj_t *fl = lv_label_create(card);
+  lv_label_set_text(fl, fr);
+  lv_obj_set_width(fl, 410);
+  lv_label_set_long_mode(fl, LV_LABEL_LONG_MODE_WRAP);
+  lv_obj_set_style_text_align(fl, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_style_max_height(fl, 2 * lv_font_get_line_height(f_small) + 4, 0);
+  lv_obj_set_style_text_font(fl, f_small, 0);
+  lv_obj_set_style_text_color(fl, lv_color_hex(0x7D8391), 0);
+  lv_obj_align(fl, LV_ALIGN_TOP_MID, 0, 138);
+  disc_frame_lbl_ = fl;
+  for (int k = 0; k < 2; k++) {
+    bool add = k == 1;
+    lv_obj_t *bt = lv_button_create(card);
+    lv_obj_set_size(bt, 180, 48);
+    lv_obj_align(bt, add ? LV_ALIGN_BOTTOM_RIGHT : LV_ALIGN_BOTTOM_LEFT, add ? -16 : 16, -16);
+    lv_obj_set_style_radius(bt, 24, 0);
+    lv_obj_set_style_shadow_width(bt, 0, 0);
+    lv_obj_set_style_bg_color(bt, lv_color_hex(add ? 0x2F6FD6 : 0x2A2F3A), 0);
+    lv_obj_t *bl = lv_label_create(bt);
+    if (add) {
+      lv_label_set_text(bl, add_txt);
+    } else {   // IGNORE, with the countdown (disc_tick_())
+      char txt[40];
+      snprintf(txt, sizeof(txt), "%s (%d)", ign_txt, DISC_TIMEOUT_S);
+      lv_label_set_text(bl, txt);
+      disc_ign_lbl_ = bl;
+    }
+    lv_obj_set_style_text_font(bl, f_sub, 0);
+    lv_obj_set_style_text_color(bl, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_center(bl);
+    lv_obj_add_event_cb(bt, disc_btn_, LV_EVENT_CLICKED, (void *) (intptr_t) add);
+  }
+  disc_ign_txt_ = ign_txt;
+  disc_left_ = DISC_TIMEOUT_S;
+  disc_timer_ = lv_timer_create(disc_tick_, 1000, nullptr);
+}
+// Answer: added to the first free slot, or ignored for good
+static inline int disc_apply(bool add) {
+  int slot = -1;
+  if (cand_mac_ != 0) {
+    if (add && (slot = free_slot()) >= 0) {
+      char m[18];
+      mac_format(cand_mac_, m);
+      P[slot].pair(m, cand_name_);
+      later_remove(cand_mac_);
+    } else {
+      ignore(cand_mac_);
+    }
+  }
+  cand_mac_ = 0;
+  cand_shown_ = false;
+  return slot;
+}
+
 // Slot's BLE client must connect (K1 probe paired)
 static inline bool wants_client(int i) { return P[i].paired && P[i].kind == K1; }
 // Slot holding this address, -1 if none
@@ -1238,7 +2376,7 @@ static inline int slot_of(const char *mac) {
   }
   return -1;
 }
-// Top-bar icon: the best state of both slots
+// Top-bar icon: the best state of all slots
 static inline State best_state() {
   auto rank = [](State s) { return s == CONNECTED ? 3 : (s == LOST ? 2 : (s == SEARCHING ? 1 : 0)); };
   State best = NONE;
@@ -1250,10 +2388,11 @@ static inline State best_state() {
 // Scrolling list with one large (finger-sized) row per named device, created
 // as devices are found. Tapping a row pairs the device to the slot shown on
 // the page (sel) and closes the panel (which also stops the scan, see
-// four.yaml). A probe already in the other slot cannot be taken.
+// four.yaml). A device already in another slot cannot be taken.
 static lv_obj_t *panel_ = nullptr, *list_ = nullptr;
 static const lv_font_t *name_font_ = nullptr, *info_font_ = nullptr;
 static int row_h_ = 46;
+static const size_t MAX_ROWS = 20;   // devices listed (the first ones found)
 struct Row {
   lv_obj_t *btn, *name, *info;
   char mac[18];
@@ -1265,9 +2404,12 @@ static void row_clicked(lv_event_t *e) {
   size_t i = (size_t) (intptr_t) lv_event_get_user_data(e);
   if (i >= rows.size() || rows[i].mac[0] == 0) return;
   int s = slot_of(rows[i].mac);
-  if (s >= 0 && s != sel) return;   // already the other slot's probe
+  // Already in a slot: nothing to do (paired again, the device of the slot
+  // shown would only be disconnected and reconnected)
+  if (s >= 0) return;
   P[sel].pair(rows[i].mac, rows[i].dev_name);
-  if (panel_ != nullptr) lv_obj_add_flag(panel_, LV_OBJ_FLAG_HIDDEN);   // back to the probe page
+  later_remove(mac_parse(rows[i].mac));
+  // The scan goes on (list kept open): stopped only by the user
 }
 
 // Scrolling area (x, y, w, h) inside the results panel
@@ -1299,7 +2441,7 @@ static inline Row &row_add() {
   lv_obj_set_style_shadow_width(r.btn, 0, LV_PART_MAIN);
   lv_obj_set_style_border_width(r.btn, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(r.btn, 0, LV_PART_MAIN);
-  lv_obj_add_flag(r.btn, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+  lv_obj_set_scroll_on_focus(r.btn, true);
   lv_obj_add_event_cb(r.btn, row_clicked, LV_EVENT_CLICKED, (void *) (intptr_t) i);
   r.name = lv_label_create(r.btn);
   lv_obj_set_style_text_font(r.name, name_font_, LV_PART_MAIN);
@@ -1315,33 +2457,36 @@ static inline Row &row_add() {
   return rows.back();
 }
 
-// Fills the list from the scan (all devices, unnamed ones in gray); the probe
-// of the slot shown in the accent color, the other slot's probe tagged
-// "Sonde 2" and dimmed. Rows beyond the current list are hidden, never deleted.
+// Fills the list from the scan (named devices); the device of the slot shown
+// in the accent color, the other slots' devices tagged with their slot and
+// dimmed. Rows beyond the current list are hidden, never deleted.
 static inline void rows_update(uint32_t accent) {
   if (list_ == nullptr) return;
   auto v = ble_scan::device_list();
+  if (v.size() > MAX_ROWS) v.resize(MAX_ROWS);   // rows are kept: bounded number
   while (rows.size() < v.size()) row_add();
   for (size_t i = 0; i < rows.size(); i++) {
     Row &r = rows[i];
     if (i < v.size()) {
-      const ble_scan::Device *d = v[i];
-      bool named = !d->name.empty();
-      std::string nm = named ? ble_scan::clean(d->name) : std::string(tr(S_BLE_UNNAMED));
+      const ble_scan::Device *d = v[i];   // named (device_list())
+      std::string nm = ble_scan::clean(d->name);
       int s = slot_of(d->mac);
-      char info[64], tag[24] = "";
+      char info[64], tag[24] = "", sig[12];
       if (s >= 0) snprintf(tag, sizeof(tag), tr(S_FMT_BLE_IN_SLOT), s + 1);
-      snprintf(info, sizeof(info), "%s%s%d dBm   %s", tag, tag[0] ? "   " : "", d->rssi, d->mac);
+      else if (d->later) snprintf(tag, sizeof(tag), "%s", tr(S_BLE_LATER));   // proposed earlier
+      if (d->rssi == ble_scan::NOT_HEARD) snprintf(sig, sizeof(sig), "--");
+      else snprintf(sig, sizeof(sig), "%d dBm", d->rssi);
+      snprintf(info, sizeof(info), "%s%s%s   %s", tag, tag[0] ? "   " : "", sig, d->mac);
       if (strcmp(lv_label_get_text(r.name), nm.c_str()) != 0) lv_label_set_text(r.name, nm.c_str());
       if (strcmp(lv_label_get_text(r.info), info) != 0) lv_label_set_text(r.info, info);
-      uint32_t c = s == sel ? accent : (s >= 0 ? 0x5A606C : (named ? 0xE8EAF0 : 0x7D8391));
+      uint32_t c = s == sel ? accent : (s >= 0 ? 0x5A606C : 0xE8EAF0);
       lv_obj_set_style_text_color(r.name, lv_color_hex(c), LV_PART_MAIN);
       snprintf(r.mac, sizeof(r.mac), "%s", d->mac);
       r.dev_name = d->name;
-      lv_obj_remove_flag(r.btn, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(r.btn, false);
     } else {
       r.mac[0] = 0;
-      lv_obj_add_flag(r.btn, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(r.btn, true);
     }
   }
 }

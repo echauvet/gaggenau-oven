@@ -6,6 +6,7 @@
 // standard explicit template instantiation idiom (legal C++, without modifying
 // ESPHome). Revisit if ESPHome renames this member.
 #pragma once
+#include <cstring>
 #include <memory>
 #include "esphome/components/pid/pid_climate.h"
 #include "esphome/core/helpers.h"
@@ -39,8 +40,8 @@ static inline void clear(PIDClimate *c) { tuner(c).reset(); }
 // are stored; the test is restarted at boot if cooking resumes.
 // Written directly to flash (the loop may be blocked).
 struct Resume {
-  uint8_t active;
-  int32_t elapsed_s;
+  uint8_t active;      // 1 = an autotune was running
+  int32_t elapsed_s;   // its elapsed time
 };
 static inline esphome::ESPPreferenceObject &autotune_pref() {
   static esphome::ESPPreferenceObject pref =
@@ -48,7 +49,10 @@ static inline esphome::ESPPreferenceObject &autotune_pref() {
   return pref;
 }
 static inline void resume_write(bool active, int32_t elapsed_s) {
-  Resume r{(uint8_t) (active ? 1 : 0), elapsed_s};
+  Resume r;
+  memset(&r, 0, sizeof(r));   // padding bytes too: identical data is not rewritten to flash
+  r.active = active ? 1 : 0;
+  r.elapsed_s = elapsed_s;
   autotune_pref().save(&r);
   esphome::global_preferences->sync();
 }

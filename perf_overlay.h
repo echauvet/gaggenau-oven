@@ -1,6 +1,6 @@
 // Performance overlay: CPU load of the two cores and free internal RAM
 // (SRAM), shown in the bottom-left corner above every page.
-// Enabled from Settings > Info (global perf_overlay, saved). The label lives
+// Enabled from Settings > Info (global perf_overlay_on, saved). The label lives
 // on LVGL's top layer, so it stays in the foreground whatever the page,
 // including the sleep screen and page transitions. It never takes a touch:
 // neither the label nor the top layer is clickable, so LVGL's hit test passes
@@ -21,13 +21,13 @@ static lv_obj_t *label_ = nullptr;
 static inline void build(const lv_font_t *font) {
   if (label_ != nullptr) return;
   lv_obj_t *top = lv_layer_top();
-  lv_obj_remove_flag(top, LV_OBJ_FLAG_CLICKABLE);   // already LVGL's default
+  lv_obj_set_clickable(top, false);   // already LVGL's default
   label_ = lv_label_create(top);
-  lv_obj_remove_flag(label_, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_remove_flag(label_, LV_OBJ_FLAG_CLICK_FOCUSABLE);
-  lv_obj_remove_flag(label_, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_remove_flag(label_, LV_OBJ_FLAG_GESTURE_BUBBLE);
-  lv_obj_add_flag(label_, LV_OBJ_FLAG_IGNORE_LAYOUT);
+  lv_obj_set_clickable(label_, false);
+  lv_obj_set_click_focusable(label_, false);
+  lv_obj_set_scrollable(label_, false);
+  lv_obj_set_gesture_bubble(label_, false);
+  lv_obj_set_ignore_layout(label_, true);
   lv_obj_set_style_text_font(label_, font, LV_PART_MAIN);
   lv_obj_set_style_text_color(label_, lv_color_hex(0xE8EAF0), LV_PART_MAIN);
   lv_obj_set_style_bg_color(label_, lv_color_hex(0x000000), LV_PART_MAIN);
@@ -37,14 +37,14 @@ static inline void build(const lv_font_t *font) {
   lv_obj_set_style_pad_ver(label_, 2, LV_PART_MAIN);
   lv_obj_align(label_, LV_ALIGN_BOTTOM_LEFT, 2, -2);
   lv_label_set_text(label_, "");
-  lv_obj_add_flag(label_, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(label_, true);
 }
 
 // Shows or hides the overlay and refreshes its text when shown
 static inline void update(bool on) {
   if (label_ == nullptr) return;
   if (!on) {
-    if (!lv_obj_has_flag(label_, LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(label_, LV_OBJ_FLAG_HIDDEN);
+    if (!lv_obj_is_hidden(label_)) lv_obj_set_hidden(label_, true);
     return;
   }
   char ram[16], t[64];
@@ -52,7 +52,7 @@ static inline void update(bool on) {
   if (cpu_load[0] < 0) snprintf(t, sizeof(t), tr(S_FMT_PERF_OVERLAY), 0, 0, ram);
   else snprintf(t, sizeof(t), tr(S_FMT_PERF_OVERLAY), cpu_load[0], cpu_load[1], ram);
   lv_label_set_text(label_, t);
-  if (lv_obj_has_flag(label_, LV_OBJ_FLAG_HIDDEN)) lv_obj_remove_flag(label_, LV_OBJ_FLAG_HIDDEN);
+  if (lv_obj_is_hidden(label_)) lv_obj_set_hidden(label_, false);
 }
 
 }  // namespace perf_overlay

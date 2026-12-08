@@ -40,8 +40,8 @@ extern "C" void __real_lv_screen_load_anim(lv_obj_t *scr, lv_screen_load_anim_t 
 namespace fast_slide {
 
 static lv_obj_t *target_ = nullptr;   // page being slid / faded to (nullptr: none)
-static lv_obj_t *tr_ = nullptr, *img_ = nullptr;
-static lv_draw_buf_t *buf_ = nullptr;
+static lv_obj_t *tr_ = nullptr, *img_ = nullptr;   // temporary screen and its image (the photo)
+static lv_draw_buf_t *buf_ = nullptr;              // the photo: 480x320 RGB565, created once
 static lv_timer_t *fade_timer_ = nullptr;   // backlight fade: dark, page not changed yet
 static float fade_level_ = 1.0f;            // backlight level to come back to
 static uint32_t fade_half_ = 100;           // ms down, then ms up
@@ -70,6 +70,11 @@ static bool is_fade_(lv_screen_load_anim_t anim) {
          anim == LV_SCREEN_LOAD_ANIM_FADE_OUT;
 }
 
+// Transition counter: a deferred end (lv_async_call) belongs to the
+// transition it was queued for; a later one (slide cut short by another
+// swipe or a fade) ignores it, instead of being ended at once.
+static uint32_t gen_ = 0;
+
 static bool setup_() {
   if (tr_ != nullptr) return true;
   buf_ = lv_draw_buf_create(480, 320, LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO);
@@ -78,14 +83,16 @@ static bool setup_() {
   lv_obj_remove_style_all(tr_);
   lv_obj_set_style_bg_color(tr_, lv_color_black(), LV_PART_MAIN);
   lv_obj_set_style_bg_opa(tr_, LV_OPA_COVER, LV_PART_MAIN);
-  lv_obj_remove_flag(tr_, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(tr_, false);
   img_ = lv_image_create(tr_);
   lv_obj_set_pos(img_, 0, 0);
-  lv_obj_remove_flag(img_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_clickable(img_, false);
   // Slide over: the real page takes over (deferred: not from inside LVGL's
   // screen-load sequence)
   lv_obj_add_event_cb(tr_, [](lv_event_t *) {
-    lv_async_call([](void *) { finish_(); }, nullptr);
+    lv_async_call([](void *g) {
+      if ((uint32_t) (uintptr_t) g == gen_) finish_();
+    }, (void *) (uintptr_t) gen_);
   }, LV_EVENT_SCREEN_LOADED, nullptr);
   return true;
 }
@@ -121,6 +128,7 @@ extern "C" void __wrap_lv_screen_load_anim(lv_obj_t *scr, lv_screen_load_anim_t 
   bool fading = fade_timer_ != nullptr;
   float level = fade_level_;
   finish_();   // a slide / fade still running: its real page first
+  gen_++;      // its deferred end (if queued) no longer applies
   lv_obj_t *old = lv_screen_active();
   // Fade: with the backlight (dark, page changed, light back)
   if (FAST_SLIDE_ENABLED && is_fade_(anim) && time > 0 && delay == 0 && !auto_del && scr != old &&

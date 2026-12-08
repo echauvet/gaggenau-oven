@@ -1,7 +1,7 @@
 """Increments the firmware version in four.yaml (esphome > project > version).
 
 Run before each compile:  python bump_version.py   ->  1.1.0 becomes 1.1.1
-The version is shown in Home Assistant (device info) and in Réglages > Infos,
+The version is shown in Home Assistant (device info) and in Settings > Info,
 which also tells whether a freshly flashed firmware is really running.
 """
 import re

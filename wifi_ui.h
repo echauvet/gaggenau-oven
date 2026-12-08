@@ -2,16 +2,16 @@
 // forget, Wi-Fi off / on. Same look as the Bluetooth probe page.
 //
 //  - Remembered networks (preference "oven_wifi_v1", flash): SSID +
-//    password, 5 at most, plus the firmware's own network (secrets.yaml,
-//    always kept). All of them are given to ESPHome's Wi-Fi component,
+//    password, 5 at most, plus the firmware's own network if four.yaml has
+//    one (secrets.yaml, always kept). All of them are given to ESPHome's Wi-Fi component,
 //    which connects to the strongest one in range (fast_connect off).
-//  - ESPHome sizes its network list at compile time (1 network): at boot,
+//  - ESPHome sizes its network list at compile time (four.yaml's networks): at boot,
 //    before the Wi-Fi starts (on_boot priority 370), the list is
 //    re-allocated for 1 + 5 networks (private member access, as in
 //    ota_view.h) and refilled.
 //  - Scan while connected: esp_wifi_scan_start(); ESPHome's own handler
 //    stores the results (keep_scan_results set at boot), read afterwards.
-//  - Wi-Fi off ("SE DECONNECTER"): ESPHome's Wi-Fi disabled, remembered
+//  - Wi-Fi off (the page's disconnect button): ESPHome's Wi-Fi disabled, remembered
 //    across reboots (preference) so that a boot without any network (no
 //    time) can be tried for real. No OTA / Home Assistant meanwhile:
 //    turned back on from this page.
@@ -71,7 +71,18 @@ static inline int find_(const char *ssid) {
   return -1;
 }
 static inline bool is_saved(const char *ssid) { return find_(ssid) >= 0; }
-static inline bool is_home(const char *ssid) { return home_ssid_ == ssid; }
+static inline bool is_home(const char *ssid) { return !home_ssid_.empty() && home_ssid_ == ssid; }
+// A network is known (remembered, or compiled in): else nothing to wait for
+static inline bool has_networks() { return store_.n > 0 || !home_ssid_.empty(); }
+// Remembered SSIDs, comma separated (diagnostic)
+static inline std::string saved_list() {
+  std::string s;
+  for (int i = 0; i < store_.n; i++) {
+    if (i) s += ", ";
+    s += store_.net[i].ssid;
+  }
+  return s;
+}
 static inline bool is_off() { return store_.off != 0; }
 
 // ESPHome's network list: firmware network + remembered ones
@@ -107,29 +118,46 @@ static inline void boot() {
     home_pass_ = std::string(sta[0].get_password().c_str());
   }
   wc->set_keep_scan_results(true);   // full scan results (for the list)
+  // The firmware network (if any) is also kept in the remembered list: it is
+  // then still known once the firmware no longer has one (no network in
+  // four.yaml any more: set from the Wi-Fi page or the captive portal)
+  if (!home_ssid_.empty() && find_(home_ssid_.c_str()) < 0) {
+    int last = std::min<int>(store_.n, MAX - 1);
+    for (int k = last; k > 0; k--) store_.net[k] = store_.net[k - 1];
+    if (store_.n < MAX) store_.n++;
+    Net h{};
+    strncpy(h.ssid, home_ssid_.c_str(), sizeof(h.ssid) - 1);
+    strncpy(h.pass, home_pass_.c_str(), sizeof(h.pass) - 1);
+    store_.net[0] = h;
+    save_();
+  }
   rebuild_();
   if (is_off()) wc->set_enable_on_boot(false);
 }
 
-// Connect now to a network (remembered first, most recent first)
+// Connect now to a network, which becomes the most recent remembered one.
+// Choosing the firmware's own network leaves the list as it is (boot() keeps
+// it there, with its compiled-in password).
 static inline void connect(const std::string &ssid, const std::string &pass) {
-  int i = find_(ssid.c_str());
-  Net n{};
-  strncpy(n.ssid, ssid.c_str(), sizeof(n.ssid) - 1);
-  strncpy(n.pass, pass.c_str(), sizeof(n.pass) - 1);
-  if (i >= 0) {   // moved to the front
-    for (int k = i; k > 0; k--) store_.net[k] = store_.net[k - 1];
-  } else {
-    int last = std::min<int>(store_.n, MAX - 1);   // full: the oldest goes
-    for (int k = last; k > 0; k--) store_.net[k] = store_.net[k - 1];
-    if (store_.n < MAX) store_.n++;
+  auto *wc = wc_();
+  if (wc == nullptr) return;
+  if (!is_home(ssid.c_str())) {
+    int i = find_(ssid.c_str());
+    Net n{};
+    strncpy(n.ssid, ssid.c_str(), sizeof(n.ssid) - 1);
+    strncpy(n.pass, pass.c_str(), sizeof(n.pass) - 1);
+    if (i >= 0) {   // moved to the front
+      for (int k = i; k > 0; k--) store_.net[k] = store_.net[k - 1];
+    } else {
+      int last = std::min<int>(store_.n, MAX - 1);   // full: the oldest goes
+      for (int k = last; k > 0; k--) store_.net[k] = store_.net[k - 1];
+      if (store_.n < MAX) store_.n++;
+    }
+    store_.net[0] = n;
   }
-  if (!is_home(ssid.c_str())) store_.net[0] = n;
-  else if (i < 0) store_.n--;   // the firmware network is not stored
   store_.off = 0;
   save_();
   rebuild_();
-  auto *wc = wc_();
   if (wc->is_disabled()) wc->enable();
   WiFiAP a;
   a.set_ssid(ssid);
@@ -163,11 +191,14 @@ static inline void forget(const std::string &ssid) {
 static inline void set_off(bool off) {
   store_.off = off ? 1 : 0;
   save_();
-  if (off) wc_()->disable();
-  else wc_()->enable();
+  auto *wc = wc_();
+  if (wc == nullptr) return;
+  if (off) wc->disable();
+  else wc->enable();
 }
 
-// Scan of the networks in range (results read by rows_update)
+// Scan of the networks in range (results read by rows_update). Not
+// connected: ESPHome is scanning by itself, only the "scanning" time is reset.
 static uint32_t scan_ms_ = 0;
 static inline void scan() {
   auto *wc = wc_();
@@ -183,6 +214,7 @@ static inline bool scanning() { return esphome::millis() - scan_ms_ < 3500; }
 
 // ---- Page: list of networks ---------------------------------------------------
 struct Item { std::string ssid; int rssi; bool auth; bool visible; };
+static constexpr size_t MAX_LISTED = 12;     // networks in range listed (+ the remembered ones)
 static constexpr int BARS_W = 25;            // 4 bars of 4 px, 3 px apart
 static constexpr uint32_t BAR_OFF = 0x3A3F4A;   // unlit bar
 struct Row { lv_obj_t *btn, *name, *info, *bar[4]; };
@@ -245,7 +277,7 @@ static inline Row &row_add_() {
   for (int b = 0; b < 4; b++) {
     lv_obj_t *o = lv_obj_create(r.btn);
     lv_obj_remove_style_all(o);
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(o, false);
     int bh = 6 + 4 * b;
     lv_obj_set_size(o, 4, bh);
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
@@ -292,6 +324,9 @@ static inline void rows_update(uint32_t accent) {
     }
   }
   std::sort(items_.begin(), items_.end(), [](const Item &a, const Item &b) { return a.rssi > b.rssi; });
+  // The strongest ones only: the rows (7 LVGL objects each) are kept, so
+  // their number is bounded even in a dense area
+  if (items_.size() > MAX_LISTED) items_.resize(MAX_LISTED);
   auto known_out = [&](const std::string &s) {
     if (std::none_of(items_.begin(), items_.end(), [&](const Item &x) { return x.ssid == s; }))
       items_.push_back({s, -127, true, false});
@@ -306,7 +341,7 @@ static inline void rows_update(uint32_t accent) {
   for (size_t i = 0; i < rows_.size(); i++) {
     Row &r = rows_[i];
     if (i >= items_.size()) {
-      if (!lv_obj_has_flag(r.btn, LV_OBJ_FLAG_HIDDEN)) lv_obj_add_flag(r.btn, LV_OBJ_FLAG_HIDDEN);
+      if (!lv_obj_is_hidden(r.btn)) lv_obj_set_hidden(r.btn, true);
       continue;
     }
     const Item &it = items_[i];
@@ -321,9 +356,10 @@ static inline void rows_update(uint32_t accent) {
     if (strcmp(lv_label_get_text(r.name), it.ssid.c_str()) != 0) lv_label_set_text(r.name, it.ssid.c_str());
     if (strcmp(lv_label_get_text(r.info), info) != 0) lv_label_set_text(r.info, info);
     bool in_use = it.ssid == cur;
-    lv_obj_set_style_text_color(r.name, lv_color_hex(in_use ? accent : (it.visible ? 0xE8EAF0 : 0x7D8391)),
-                                LV_PART_MAIN);
-    if (lv_obj_has_flag(r.btn, LV_OBJ_FLAG_HIDDEN)) lv_obj_remove_flag(r.btn, LV_OBJ_FLAG_HIDDEN);
+    lv_color_t nc = lv_color_hex(in_use ? accent : (it.visible ? 0xE8EAF0 : 0x7D8391));
+    if (!lv_color_eq(lv_obj_get_style_text_color(r.name, LV_PART_MAIN), nc))   // no restyle every second
+      lv_obj_set_style_text_color(r.name, nc, LV_PART_MAIN);
+    if (lv_obj_is_hidden(r.btn)) lv_obj_set_hidden(r.btn, false);
   }
 }
 
@@ -351,9 +387,30 @@ static const lv_buttonmatrix_ctrl_t KB_CTRL[] = {
     (lv_buttonmatrix_ctrl_t) (LV_BUTTONMATRIX_CTRL_CHECKED | 2), (lv_buttonmatrix_ctrl_t) 6, (lv_buttonmatrix_ctrl_t) (LV_BUTTONMATRIX_CTRL_CHECKED | 2),
     (lv_buttonmatrix_ctrl_t) (LV_KEYBOARD_CTRL_BUTTON_FLAGS | 2)};
 
+// QWERTY (English): same key geometry as the AZERTY one (KB_CTRL shared)
+static const char *const KB_QLC[] = {
+    "1#", "q", "w", "e", "r", "t", "y", "u", "i", "o", "p", LV_SYMBOL_BACKSPACE, "\n",
+    "ABC", "a", "s", "d", "f", "g", "h", "j", "k", "l", "-", "\n",
+    "_", "z", "x", "c", "v", "b", "n", "m", ".", "@", "\n",
+    LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, ""};
+static const char *const KB_QUC[] = {
+    "1#", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", LV_SYMBOL_BACKSPACE, "\n",
+    "abc", "A", "S", "D", "F", "G", "H", "J", "K", "L", "-", "\n",
+    "_", "Z", "X", "C", "V", "B", "N", "M", ".", "@", "\n",
+    LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, ""};
+
 static inline void azerty(lv_obj_t *kb) {
   lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_TEXT_LOWER, KB_LC, KB_CTRL);
   lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_TEXT_UPPER, KB_UC, KB_CTRL);
+}
+// Layout of the oven's language: AZERTY in French, QWERTY in English
+static inline void layout(lv_obj_t *kb, bool french) {
+  if (french) {
+    azerty(kb);
+  } else {
+    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_TEXT_LOWER, KB_QLC, KB_CTRL);
+    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_TEXT_UPPER, KB_QUC, KB_CTRL);
+  }
 }
 
 }  // namespace wifi_ui

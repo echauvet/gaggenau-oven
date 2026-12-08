@@ -19,9 +19,11 @@ static portMUX_TYPE errors_mux = portMUX_INITIALIZER_UNLOCKED;
 // stamp: "14:32:05" or "+125s"; level: 1 = error, 2 = warning (ESPHome levels)
 static inline void errors_add(const char *stamp, uint8_t level, const char *tag, const char *msg) {
   if (msg == nullptr) return;
-  // Informational or repetitive messages, not useful here
+  // Informational or repetitive messages, not useful here: slow-component
+  // notices, and the cooking-resume reports (four.yaml logs them as warnings
+  // under the "resume" tag so that they stand out; keep both in step)
   if (strstr(msg, "took a long time") != nullptr) return;
-  if (tag != nullptr && (strcmp(tag, "reprise") == 0)) return;
+  if (tag != nullptr && strcmp(tag, "resume") == 0) return;
 
   // Cleanup: ANSI colors (ESC[...m) and "[W][tag:123]: " prefix
   char clean[ERRORS_LEN];
@@ -41,7 +43,7 @@ static inline void errors_add(const char *stamp, uint8_t level, const char *tag,
 
   char line[ERRORS_LEN];
   // Line deliberately truncated to ERRORS_LEN characters
-  snprintf(line, sizeof(line), "%.12s %s %.16s: %.60s", stamp, level <= 1 ? "ERR" : "ALR", tag ? tag : "?", body);
+  snprintf(line, sizeof(line), "%.12s %s %.16s: %.60s", stamp, tr(level <= 1 ? S_ERR_TAG_ERROR : S_ERR_TAG_WARN), tag ? tag : "?", body);
 
   taskENTER_CRITICAL(&errors_mux);
   memcpy(errors_buf[errors_head], line, sizeof(line));
@@ -50,7 +52,7 @@ static inline void errors_add(const char *stamp, uint8_t level, const char *tag,
   taskEXIT_CRITICAL(&errors_mux);
 }
 
-// Multi-line text, most recent first
+// Multi-line text, most recent first (n > 0)
 static inline void errors_text(char *out, size_t n) {
   char copy[ERRORS_MAX][ERRORS_LEN];
   int cnt, head;
@@ -63,12 +65,12 @@ static inline void errors_text(char *out, size_t n) {
     snprintf(out, n, "%s", tr(S_INFO_NO_ERRORS));
     return;
   }
-  size_t frames = 0;
+  size_t len = 0;   // characters written so far (stops once out is full)
   out[0] = 0;
-  for (int k = 0; k < cnt && frames < n - 1; k++) {
+  for (int k = 0; k < cnt && len < n - 1; k++) {
     int i = (head - 1 - k + ERRORS_MAX) % ERRORS_MAX;
-    int w = snprintf(out + frames, n - frames, "%s%s", k ? "\n" : "", copy[i]);
+    int w = snprintf(out + len, n - len, "%s%s", k ? "\n" : "", copy[i]);
     if (w < 0) break;
-    frames += (size_t) w;
+    len += (size_t) w;
   }
 }
