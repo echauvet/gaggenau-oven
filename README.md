@@ -12,6 +12,10 @@ Home Assistant, with [ESPHome](https://esphome.io) and [LVGL](https://lvgl.io).
   <img src="docs/images/main.png" width="45%" alt="Main screen">
   &nbsp;
   <img src="docs/images/menu.png" width="45%" alt="Settings menu">
+  <br>
+  <img src="docs/images/power.png" width="45%" alt="Oven settings">
+  &nbsp;
+  <img src="docs/images/alarm.png" width="45%" alt="Probe tip alarm">
 </p>
 
 > [!WARNING]
@@ -28,13 +32,28 @@ Home Assistant, with [ESPHome](https://esphome.io) and [LVGL](https://lvgl.io).
 - **Screen**: French / English, themes, charts, sleep clock, boot splash.
 - **Network**: Wi-Fi remembered on the device, captive portal, OTA, Home Assistant API.
 
-## Hardware
+## Wiring
 
-| EXT pin | IO | Use |
-|---|---|---|
-| 3, 5, 6, 7 | 10, 12, 13, 14 | MAX31865 + PT100 (CS, CLK, SDI, SDO), optional |
-| 4 | 11 | relay 1: convection |
-| 8 | 21 | relay 2: bottom or grill |
+![Proposed wiring](docs/images/wiring.png)
+
+The relay contacts are in series **after** the oven thermostat: the controller
+can only switch heating off. Drawn by `gen_wiring.py` from the pins of `four.yaml`.
+
+## Without wiring: emulation
+
+The board works on its own, with nothing connected to its GPIOs:
+
+- **Temperature**: a thermal model of the oven (heat capacity, losses: settings
+  `oven_heat_j_per_c`, `oven_loss_w_per_c`) heats with the requested power and
+  cools down after; it is kept across reboots and corrected for the time off.
+- **Relays**: virtual until **Real mode (physical relays)** is switched on
+  (Info page or Home Assistant); icons, power, energy and PID run the same.
+- **Oven thermostat**: **Original thermostat (simulation)** sets an emulated
+  thermostat, to test the heat-blocked alert.
+
+Real parts are declared once wired (`relays_installed`, `probe_installed` in
+`four.yaml`), then selected on the Info page (**Real probe**, **Real mode**).
+A real probe in fault stops the heating; the emulated one never does.
 
 ## Build
 
