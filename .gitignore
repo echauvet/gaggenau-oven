@@ -3,4 +3,6 @@
 # You can modify this file to suit your needs.
 /.esphome/
 /secrets.yaml
-flash.log
+flash*
+__pycache__/
+*.pyc

@@ -1,5 +1,0 @@
-INFO ESPHome 2026.11.2
-INFO Reading configuration four.yaml...
-INFO External components are overriding built-in components:
-  source: C:\Users\Eric\esphome\esphome_ext
-  components: captive_portal, font
