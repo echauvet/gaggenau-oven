@@ -1,94 +1,78 @@
-# Gaggenau Oven — ESPHome + LVGL touch controller
+# Gaggenau Oven — ESPHome touch controller
 
-A touch-screen controller for a **Gaggenau EB 838** built-in oven, running
-[ESPHome](https://esphome.io) and [LVGL](https://lvgl.io) on a
-**WT32-SC01 Plus** board (ESP32-S3, 3.5" 480×320 display, capacitive touch,
-speaker). It regulates the oven with a PID loop driving relays, shows the
-cooking on a large gauge and timer, reads Bluetooth meat probes and sensors,
-and exposes everything to Home Assistant.
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![ESPHome](https://img.shields.io/badge/ESPHome-2026.11-blue.svg)](https://esphome.io)
+[![LVGL](https://img.shields.io/badge/LVGL-9.6-orange.svg)](https://lvgl.io)
 
-> **Safety first.** This project switches mains-powered heating elements.
-> The oven's original thermostat stays **in series and in charge**: the
-> controller can only switch heating off below it, never above it. Mains
-> wiring must be done by a qualified person; use it at your own risk (see the
-> license).
+Touch-screen controller for a **Gaggenau EB 838** oven on a **WT32-SC01 Plus**
+(ESP32-S3, 3.5" display): PID regulation, timer, Bluetooth meat probes and
+Home Assistant, with [ESPHome](https://esphome.io) and [LVGL](https://lvgl.io).
+
+<p align="center">
+  <img src="docs/images/main.png" width="45%" alt="Main screen">
+  &nbsp;
+  <img src="docs/images/menu.png" width="45%" alt="Settings menu">
+  <br>
+  <img src="docs/images/power.png" width="45%" alt="Oven settings">
+  &nbsp;
+  <img src="docs/images/alarm.png" width="45%" alt="Probe tip alarm">
+</p>
+
+> [!WARNING]
+> Switches mains-powered heating elements: wiring by a qualified person only.
+> The oven's original thermostat stays in series and in charge.
 
 ## Features
 
-- **Cooking**: setpoint, preheat then cooking with a timer, convection and
-  bottom / grill elements, PID regulation with an adaptive integral and a
-  minimum relay time, PID autotune (relay method), heat-blocked detection.
-- **Resume after a power cut or an update**: timestamped snapshot, cooking
-  resumed when the outage was short; Info charts and error log kept too.
-- **Bluetooth devices (up to 3)**:
-  - connected probes: K1-BTS, Inkbird / iBBQ family, MEATER, Weber iGrill,
-    standard Health Thermometer / Environmental Sensing;
-  - broadcasting sensors: BTHome v1/v2, pvvx, ATC1441, Xiaomi MiBeacon,
-    Combustion Inc., Google Fast Pair (identification);
-  - **unknown devices**: temperature and battery fields learned by themselves
-    from their frames;
-  - battery: smoothed voltage, charge %, remaining time estimated from
-    timestamped samples (regression), recharge detection after the charger;
-  - tip alarm (low / high bounds), proposal of new devices in reach,
-    manufacturer shown from the MAC address (IEEE registry) or the Bluetooth
-    company id, received frames log for debugging.
-- **Screen**: French / English, themes, settings menu, sleep screen with a
-  clock, boot splash with synthesized sound, smooth slides and fades, LVGL
-  drawing on both cores with Espressif SIMD routines.
-- **Network**: Wi-Fi networks remembered on the device, captive portal when
-  none is in reach, OTA updates with a version check and a cancel button,
-  Home Assistant API.
+- **Cooking**: setpoint, preheat, timer, convection / bottom / grill, PID with
+  autotune, resume after a power cut or an update.
+- **Bluetooth** (3 devices): K1, iBBQ / Inkbird, MEATER, Weber iGrill, standard
+  GATT, BTHome, pvvx, ATC, MiBeacon, Combustion; **unknown devices learned**;
+  battery % and remaining time, tip alarm, maker from the MAC address.
+- **Screen**: French / English, themes, charts, sleep clock, boot splash.
+- **Network**: Wi-Fi remembered on the device, captive portal, OTA, Home Assistant API.
 
-## Hardware
+## Wiring
 
-| Part | Use |
-|---|---|
-| WT32-SC01 Plus (ESP32-S3, 16 MB flash, 2 MB PSRAM) | controller and display |
-| 2-channel relay module (IO11, IO21) | convection element, bottom / grill element |
-| MAX31865 + PT100 (3 wires), SPI on IO10/12/13/14 | oven temperature (optional: a thermal model stands in) |
-| Bluetooth LE probes and sensors | food / ambient temperatures |
+![Proposed wiring](docs/images/wiring.png)
 
-The EXT connector pinout and the wiring choices are described in the comments
-at the top of `four.yaml`.
+The relay contacts are in series **after** the oven thermostat: the controller
+can only switch heating off. Drawn by `gen_wiring.py` from the pins of `four.yaml`.
 
-## Building
+## Without wiring: emulation
 
-Requirements: ESPHome **2026.11** (ESP-IDF 5.5, LVGL 9.6).
+The board works on its own, with nothing connected to its GPIOs:
 
-1. Create a `secrets.yaml` if your configuration needs one (it is not in the
-   repository). Wi-Fi networks are set on the device itself (Wi-Fi page or
-   captive portal "GAGGENAU OVEN").
-2. Build and flash:
+- **Temperature**: a thermal model of the oven (heat capacity, losses: settings
+  `oven_heat_j_per_c`, `oven_loss_w_per_c`) heats with the requested power and
+  cools down after; it is kept across reboots and corrected for the time off.
+- **Relays**: virtual until **Real mode (physical relays)** is switched on
+  (Info page or Home Assistant); icons, power, energy and PID run the same.
+- **Oven thermostat**: **Original thermostat (simulation)** sets an emulated
+  thermostat, to test the heat-blocked alert.
 
-   ```bash
-   esphome run four.yaml
-   ```
+Real parts are declared once wired (`relays_installed`, `probe_installed` in
+`four.yaml`), then selected on the Info page (**Real probe**, **Real mode**).
+A real probe in fault stops the heating; the emulated one never does.
 
-3. Build settings are grouped at the top of `four.yaml` (substitutions):
-   log level, LVGL frame time and buffer, boot splash, tuning values,
-   factory defaults.
+## Build
 
-**Production vs. instrumented build**: the line
-`instrumentation: !include instrumentation.yaml` under `packages:` switches
-on diagnostics (RAM / CPU sensors, `diag_stats` / `diag_ui` API actions used by
-`validate.py`, GATT exploration commands). Keep it commented out for daily use.
+```bash
+git clone https://github.com/echauvet/gaggenau-oven.git && cd gaggenau-oven
+esphome run four.yaml
+```
 
-## Repository layout
+- First boot: choose the language, then join the **GAGGENAU OVEN** access
+  point to set Wi-Fi.
+- Settings: `substitutions:` at the top of `four.yaml`.
+- Diagnostics: uncomment `instrumentation:` under `packages:`;
+  `validate.py` checks the device after a flash.
 
-| Path | Content |
-|---|---|
-| `four.yaml` | main ESPHome configuration (pages, scripts, sensors) |
-| `i18n.h` | every text shown on screen, French and English |
-| `ble_scan.h`, `ble_link.h` | Bluetooth: scan, decoders, learning, probes, protocols of connected devices |
-| `oui.h`, `oui_table.h`, `gen_oui.py` | maker lookup (compressed IEEE and Bluetooth SIG tables) |
-| `resume.h`, `reboot_keep.h`, `energy.h`, `pid_autotune.h` | cooking resume, kept data, energy, autotune |
-| `splash.h`, `snow.h`, `charts.h`, `fast_slide.h`, ... | screen effects and helpers |
-| `esphome_ext/` | local copies of ESPHome components (font, captive portal, dual-core LVGL) |
-| `components/lvgl_simd_esp32s3` | Espressif SIMD drawing routines for LVGL |
-| `validate.py` | after-flash check (firmware, health, pages, actions, log) |
-| `gen_*.py` | generators for icons, sounds and tables |
+## Development
+
+Work on **`dev`**, pull requests to **`main`** (protected). Code and comments
+in English, screen texts in `i18n.h`.
 
 ## License
 
-[MIT](LICENSE) © 2026 Éric Chauvet. Gaggenau is a trademark of its owner; this
-project is not affiliated with or endorsed by Gaggenau or BSH.
+[MIT](LICENSE) © 2026 Éric Chauvet. Not affiliated with Gaggenau or BSH.

@@ -12,7 +12,19 @@ Appareil réseau : `four-g` (`four-g.local`), friendly name « Gaggenau Oven ».
 - **Après chaque modification : compiler puis flasher en OTA**, sans attendre qu'on le demande,
   puis valider avec `validate.py` (voir plus bas).
   Faire une sauvegarde de `four.yaml` dans le scratchpad avant une modif importante.
-- **Pas de commit git.** Ne pas supprimer les venvs Python ni le cache ESPHome (`.esphome/`, `C:\esphb`).
+- Ne pas supprimer les venvs Python ni le cache ESPHome (`.esphome/`, `C:\esphb`).
+- **Git (depuis le 2026-12-12)** : dépôt public https://github.com/echauvet/gaggenau-oven (licence MIT,
+  README en anglais). Branches : **`main`** (par défaut, **protégée** : pas de push direct, pas de
+  push forcé, pas de suppression, PR obligatoire, 0 approbation) et **`dev`** (travail).
+  - Travailler **sur `dev` uniquement** : commiter les changements validés sur le four (compilés sans
+    avertissement, flashés, `validate.py` OK), puis `git push` (origin/dev). Jamais de commit sur `main`.
+  - Publication : c'est **l'utilisateur** qui ouvre et fusionne la PR `dev` → `main` sur github.com
+    (pas de `gh` sur le PC). Ne pas fusionner, ne pas contourner la règle.
+  - Identité du dépôt : `user.email` = adresse Gmail de l'utilisateur (config locale du dépôt, déjà
+    réglée) ; ne jamais commiter avec l'adresse professionnelle.
+  - Jamais de secrets (`secrets.yaml`, ignoré) ; fichiers générés hors suivi (`.gitignore` :
+    `/.esphome/`, `flash*`, `__pycache__/`, `*.pyc`). Messages de commit en anglais.
+  - Le firmware publié sur `main` est un **build de production** (ligne `instrumentation:` commentée).
 - **Seul l'utilisateur décide des broches et du matériel.** Proposer, ne pas câbler/coder sans accord.
 - Être économe en tokens quand il le demande.
 
