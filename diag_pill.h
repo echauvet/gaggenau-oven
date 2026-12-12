@@ -45,6 +45,9 @@ static std::string label_;   // nature of the test in progress, given by validat
 // Nature of the test in progress, shown in the pill ("" = generic text)
 static inline void set_label(const std::string &label) { label_ = label; }
 
+// Quiet mode (diag_ui "quiet" 1 / 0): no pill at all, for screenshots
+static bool quiet_ = false;
+
 static void hide_() {
   if (pill_ != nullptr && !lv_obj_is_hidden(pill_)) lv_obj_set_hidden(pill_, true);
 }
@@ -171,6 +174,10 @@ static inline bool keepalive(const lv_font_t *font) {
   lv_display_trigger_activity(lv_display_get_default());
   if (cancelled_) return true;
   state_ = RUNNING;
+  if (quiet_) {   // screenshots: nothing over the screen
+    hide_();
+    return false;
+  }
   look_(0x3A1418, 0xFF5A5A, 0xFF8A8A, S_DIAG_TEST_RUNNING);   // also follows the language
   show_();
   return false;

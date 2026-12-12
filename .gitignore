@@ -6,3 +6,6 @@
 flash*
 __pycache__/
 *.pyc
+
+# MCP server: generated TLS certificate and key
+mcp/certs/

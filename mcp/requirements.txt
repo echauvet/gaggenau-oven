@@ -1,0 +1,4 @@
+# mcp 1.x (FastMCP API); 2.x renamed it (MCPServer): not used here yet
+mcp>=1.8,<2
+aioesphomeapi>=30
+cryptography>=42

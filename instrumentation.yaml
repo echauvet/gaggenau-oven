@@ -105,6 +105,7 @@ api:
     #      m_frame_max_ms, m_gap_max_ms): one animation exactly
     #  cmd "arm", arg = seconds: blue pill "tap to start the tests", answers
     #      {"go": true} once tapped or after that many seconds
+    #  cmd "quiet", arg = 1 / 0: no test pill on screen (screenshots)
     #  cmd "label", arg = nature of the test in progress, shown in the pill
     #  cmd "done", arg = pass | warn | fail: end of the run, the pill takes
     #      the verdict's color and stays until tapped
@@ -146,6 +147,7 @@ api:
                 root["ok"] = true;
                 return;
               }
+              if (cmd == "quiet") diag_pill::quiet_ = arg == "1";   // before the pill shows
               bool cancelled = diag_pill::keepalive(id(txt_12)->get_lv_font());
               root["cancelled"] = cancelled;
               if (!cancelled && id(sleeping)) {
@@ -195,6 +197,11 @@ api:
                 for (auto &p : pages)
                   if (pg == p.second) {
                     if (p.first == id(page_info)->obj) id(update_info).execute();
+                    if (p.first == id(page_settime)->obj) {   // with its values, as from the menu
+                      id(settime_open_menu).execute();
+                      ok = true;
+                      continue;
+                    }
                     gesture_go(p.first, anim);
                     ok = true;
                   }
@@ -210,6 +217,11 @@ api:
                 for (auto &p : pages)
                   if (arg == p.second) {
                     if (p.first == id(page_info)->obj) id(update_info).execute();
+                    if (p.first == id(page_settime)->obj) {   // with its values, as from the menu
+                      id(settime_open_menu).execute();
+                      ok = true;
+                      continue;
+                    }
                     gesture_go(p.first, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
                     ok = true;
                   }
@@ -476,6 +488,8 @@ api:
                 if (!arg.empty()) ble_probe::sel = std::max(0, std::min(ble_probe::N_PROBES - 1, atoi(arg.c_str()) - 1));
                 id(alarm_open).execute();
                 ok = true;
+              } else if (cmd == "quiet") {
+                ok = true;   // set above, before keepalive()
               } else if (cmd == "mark") {
                 task_stats::mark();   // smoothness measured from now (m_* in diag_stats)
                 ok = true;

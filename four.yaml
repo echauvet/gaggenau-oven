@@ -210,7 +210,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.21"
+    version: "1.2.23"
   friendly_name: Gaggenau Oven
   includes:
     - i18n.h   # on-screen text, first: used by the other headers
@@ -282,6 +282,18 @@ esphome:
     # has been pushed. With the boot animation, that frame is its first one.
     - priority: 370
       then:
+        # Captive portal access point: "GAGGENAU OVEN" + the last two bytes of
+        # the Wi-Fi MAC ("GAGGENAU OVEN 3ACC"), one per oven when several are
+        # in reach; set before the Wi-Fi starts (priority 250)
+        - lambda: |-
+            uint8_t mac[6];
+            if (esp_read_mac(mac, ESP_MAC_WIFI_STA) == ESP_OK) {
+              char ssid[24];
+              snprintf(ssid, sizeof(ssid), "GAGGENAU OVEN %02X%02X", mac[4], mac[5]);
+              auto ap = wifi::global_wifi_component->get_ap();
+              ap.set_ssid(ssid);
+              wifi::global_wifi_component->set_ap(ap);
+            }
         - lambda: |-
             // Boot hold (splash.h): the splash stays, with the current step,
             // until network time came, Wi-Fi is off or has no network to join,
@@ -387,7 +399,7 @@ esphome:
                                 [](const std::string &ssid, bool saved, bool auth, bool long_press) {
                                   id(wifi_pick).execute(ssid, saved, auth, long_press);
                                 });
-            wifi_ui::layout(id(kb_wp)->obj, id(language) == LANG_FR);   // AZERTY / QWERTY
+            wifi_ui::layout(id(kb_wp)->obj, id(language) == LANG_FR || id(language) == LANG_ALS);   // AZERTY / QWERTY
             splash::show_first_frame();   // black frame (splash or not) on the panel
             task_stats::hook_lvgl();      // LVGL refresh timing (Info, CPU per task)
             // LVGL messages in the log, whole: ESPHome's handler skips up to
@@ -944,7 +956,8 @@ wifi:
   # range is chosen after a scan, so no fast_connect
   fast_connect: false
   # Access point of the captive portal (no known network in reach): open,
-  # so that a phone can join it to choose the network
+  # so that a phone can join it to choose the network. Its name gets the
+  # last two bytes of the Wi-Fi MAC at boot ("GAGGENAU OVEN 3ACC": on_boot)
   ap:
     ssid: "GAGGENAU OVEN"
   on_connect:
@@ -953,7 +966,7 @@ wifi:
     - script.execute: update_connection
 
 # -----------------------------------------------------------------------------
-# Configuration portal if Wi-Fi is unreachable: access point "GAGGENAU OVEN",
+# Configuration portal if Wi-Fi is unreachable: access point "GAGGENAU OVEN XXXX",
 # page in the look of the boot splash (esphome_ext/captive_portal, local copy:
 # www/index.html, make_index.py); the network chosen there goes into the
 # oven's remembered networks (wifi_ui.h), like from the Wi-Fi page
@@ -1647,6 +1660,18 @@ globals:
   - id: settime_m
     type: int
     initial_value: "0"
+  - id: settime_d       # date being set (day, month 1-12, year)
+    type: int
+    initial_value: "1"
+  - id: settime_mo
+    type: int
+    initial_value: "1"
+  - id: settime_y
+    type: int
+    initial_value: "2026"
+  - id: settime_from_menu   # opened from the settings menu (else: no network time at boot)
+    type: bool
+    initial_value: "false"
   - id: boot_bl_ok      # backlight allowed on at boot (splash's first frame out)
     type: bool
     initial_value: "false"
@@ -2782,14 +2807,16 @@ select:
     name: "Display language"
     icon: mdi:translate
     entity_category: config
-    options: ["Français", "English"]
+    options: ["Français", "English", "Deutsch", "Elsässisch"]
     update_interval: 2s    # selects: shown at once in Home Assistant
     lambda: |-
-      return std::string(id(language) == LANG_EN ? "English" : "Français");
+      static const char *const NAMES[LANG_COUNT] = {"Français", "English", "Deutsch", "Elsässisch"};
+      return std::string(NAMES[id(language) < LANG_COUNT ? id(language) : 0]);
     set_action:
       - script.execute:
           id: set_language
-          lang: !lambda 'return x == "English" ? LANG_EN : LANG_FR;'
+          lang: !lambda |-
+            return x == "English" ? LANG_EN : x == "Deutsch" ? LANG_DE : x == "Elsässisch" ? LANG_ALS : LANG_FR;
 
 # -----------------------------------------------------------------------------
 # Home Assistant: oven state, mode, IP address / Wi-Fi
@@ -3052,6 +3079,7 @@ script:
           // Settings menu icons
           for (auto *o : {id(mi_screen), id(mi_sound), id(mi_theme), id(mi_oven), id(mi_wifi), id(mi_bt), id(mi_info)})
             lv_obj_set_style_text_color(o, A, LV_PART_MAIN);
+          lv_obj_set_style_image_recolor(id(mi_time), A, LV_PART_MAIN);   // clock image of "Date and time"
 
           // Gauges
           lv_obj_set_style_arc_color(id(arc_setpoint), A, LV_PART_INDICATOR);
@@ -3172,7 +3200,8 @@ script:
           for (lv_obj_t *p : pages) i18n_relabel(p, from, to);
           // placeholder texts are not labels: set again
           lv_textarea_set_placeholder_text(id(ta_wp), tr(S_WIFI_PASSWORD));
-          wifi_ui::layout(id(kb_wp)->obj, to == LANG_FR);   // keyboard: AZERTY in French, QWERTY in English
+          // keyboard: AZERTY in French and Alsatian (French keyboards), QWERTY otherwise
+          wifi_ui::layout(id(kb_wp)->obj, to == LANG_FR || to == LANG_ALS);
           if (changed) id(flash_commit).execute();
       - script.execute: update_lang_buttons
       - script.execute: update_clock
@@ -3189,8 +3218,8 @@ script:
   - id: update_lang_buttons
     then:
       - lambda: |-
-          lv_obj_t *b[] = {id(btn_lang_fr), id(btn_lang_en)};
-          for (int i = 0; i < 2; i++) {
+          lv_obj_t *b[] = {id(btn_lang_fr), id(btn_lang_en), id(btn_lang_de), id(btn_lang_als)};
+          for (int i = 0; i < LANG_COUNT; i++) {
             bool on = i == id(language);
             lv_obj_set_style_bg_color(b[i], lv_color_hex(on ? id(accent) : 0x22262F), LV_PART_MAIN);
             lv_obj_set_style_text_color(b[i], lv_color_hex(on ? 0x101114 : 0xC9CDD6), LV_PART_MAIN);
@@ -3385,8 +3414,9 @@ script:
           const char *months[] = {tr(S_MONTH_JAN), tr(S_MONTH_FEB), tr(S_MONTH_MAR), tr(S_MONTH_APR), tr(S_MONTH_MAY), tr(S_MONTH_JUN),
                                  tr(S_MONTH_JUL), tr(S_MONTH_AUG), tr(S_MONTH_SEP), tr(S_MONTH_OCT), tr(S_MONTH_NOV), tr(S_MONTH_DEC)};
           char d[40];
-          snprintf(d, sizeof(d), "%s %d %s", days[(now.day_of_week + 6) % 7], now.day_of_month,
-                   months[(now.month + 11) % 12]);
+          bool german = i18n_lang == LANG_DE || i18n_lang == LANG_ALS;   // "Montag, 12. Dezember"
+          snprintf(d, sizeof(d), german ? "%s, %d. %s" : "%s %d %s", days[(now.day_of_week + 6) % 7],
+                   now.day_of_month, months[(now.month + 11) % 12]);
           if (i18n_lang == LANG_EN) {   // 12 h: AM / PM after the date (the clock digits are alone)
             size_t l = strlen(d);
             snprintf(d + l, sizeof(d) - l, "   %s", now.hour < 12 ? "AM" : "PM");
@@ -4773,65 +4803,128 @@ script:
           id(wifi_refresh).execute();
           gesture_go(id(page_wifi)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
 
-  # ---- Manual time (still no NTP time settime_delay_s after boot) -----------
-  # Proposed time: last known time + time since boot (at least that much
-  # has passed), else 12:00. Fade in / out (backlight, fast_slide.h).
+  # ---- Date and time page --------------------------------------------------
+  # Opened settime_delay_s after boot when no network time came (left button:
+  # LATER), or from the settings menu tile (left button: CANCEL, back to the
+  # menu). Proposed: the current time if known, else the last known time +
+  # time since boot, else the build date at 12:00. Fades (backlight).
   - id: settime_open
     then:
       - lambda: |-
           if (screen_shown() == id(page_settime)->obj) return;
           id(settime_asked) = true;
+          id(settime_from_menu) = false;
           id(settime_prepare).execute();
           id(settime_prev) = screen_shown();
           gesture_go(id(page_settime)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN, ${fade_settime_ms});
-  # Time proposed on the page (also when the page comes back in place of the
-  # main page, see fast_slide::redirect_ in on_boot)
+  - id: settime_open_menu
+    then:
+      - lambda: |-
+          id(settime_from_menu) = true;
+          id(settime_prepare).execute();
+          id(settime_prev) = id(page_settings_menu)->obj;
+          gesture_go(id(page_settime)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN);
+  # Values proposed on the page (also when the page comes back in place of
+  # the main page, see fast_slide::redirect_ in on_boot)
   - id: settime_prepare
     then:
       - lambda: |-
-          int h = 12, m = 0;
-          if (id(last_epoch) != 0) {
-            time_t t = (time_t) id(last_epoch) + (time_t) (millis() / 1000);
-            struct tm lt;
-            localtime_r(&t, &lt);
-            h = lt.tm_hour;
-            m = lt.tm_min;
-          }
-          id(settime_h) = h;
-          id(settime_m) = m;
-          id(settime_show).execute();
-  - id: settime_show
-    then:
-      - lambda: |-
-          char b[4];
-          snprintf(b, sizeof(b), "%02d", id(settime_h));
-          lv_label_set_text(id(lbl_st_h), b);
-          snprintf(b, sizeof(b), "%02d", id(settime_m));
-          lv_label_set_text(id(lbl_st_m), b);
-  # NTP time received while the page is shown: back to the previous page
-  - id: settime_close
-    then:
-      - lambda: |-
-          lv_obj_t *p = id(settime_prev);
-          if (p == nullptr || p == id(page_settime)->obj || p == id(page_sleep)->obj) p = id(page_main)->obj;
-          gesture_go(p, LV_SCREEN_LOAD_ANIM_FADE_IN, ${fade_settime_ms});
-  # Confirm button: system time set (date of the last known time, or of the
-  # firmware build if none), then the main page
-  - id: settime_apply
-    then:
-      - lambda: |-
-          time_t base = id(last_epoch) != 0 ? (time_t) id(last_epoch) + (time_t) (millis() / 1000) : 0;
+          time_t t = 0;
+          auto now = id(sntp_time).now();
+          if (now.is_valid()) t = (time_t) now.timestamp;
+          else if (id(last_epoch) != 0) t = (time_t) id(last_epoch) + (time_t) (millis() / 1000);
           struct tm lt = {};
-          if (base != 0) {
-            localtime_r(&base, &lt);
+          if (t != 0) {
+            localtime_r(&t, &lt);
           } else {
-            // "Mmm dd yyyy" of the build
+            // build date ("Mmm dd yyyy"), 12:00
             static const char *mon = "JanFebMarAprMayJunJulAugSepOctNovDec";
             char mm[4] = {__DATE__[0], __DATE__[1], __DATE__[2], 0};
             lt.tm_mon = (int) ((strstr(mon, mm) - mon) / 3);
             lt.tm_mday = atoi(__DATE__ + 4);
             lt.tm_year = atoi(__DATE__ + 7) - 1900;
+            lt.tm_hour = 12;
           }
+          id(settime_d) = lt.tm_mday;
+          id(settime_mo) = lt.tm_mon + 1;
+          id(settime_y) = lt.tm_year + 1900;
+          id(settime_h) = lt.tm_hour;
+          id(settime_m) = lt.tm_min;
+          id(settime_show).execute();
+  # One column changed: +1 / -1 with wrap-around (year 2024-2099); the day
+  # stays within the month
+  - id: settime_step
+    parameters:
+      field: int   # 0 day, 1 month, 2 year, 3 hour, 4 minute
+      delta: int
+    then:
+      - lambda: |-
+          auto wrap = [](int v, int lo, int hi) { return v < lo ? hi : (v > hi ? lo : v); };
+          auto dim = [](int mo, int yr) {
+            static const int D[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+            bool leap = (yr % 4 == 0 && yr % 100 != 0) || yr % 400 == 0;
+            return mo == 2 && leap ? 29 : D[mo - 1];
+          };
+          switch (field) {
+            case 0: id(settime_d) = wrap(id(settime_d) + delta, 1, dim(id(settime_mo), id(settime_y))); break;
+            case 1: id(settime_mo) = wrap(id(settime_mo) + delta, 1, 12); break;
+            case 2: id(settime_y) = wrap(id(settime_y) + delta, 2024, 2099); break;
+            case 3: id(settime_h) = wrap(id(settime_h) + delta, 0, 23); break;
+            default: id(settime_m) = wrap(id(settime_m) + delta, 0, 59); break;
+          }
+          id(settime_d) = std::min(id(settime_d), dim(id(settime_mo), id(settime_y)));
+      - script.execute: settime_show
+  - id: settime_show
+    then:
+      - lambda: |-
+          char b[8];
+          snprintf(b, sizeof(b), "%02d", id(settime_d));
+          lv_label_set_text(id(lbl_st_d), b);
+          snprintf(b, sizeof(b), "%02d", id(settime_mo));
+          lv_label_set_text(id(lbl_st_mo), b);
+          snprintf(b, sizeof(b), "%04d", id(settime_y));
+          lv_label_set_text(id(lbl_st_y), b);
+          snprintf(b, sizeof(b), "%02d", id(settime_h));
+          lv_label_set_text(id(lbl_st_h), b);
+          snprintf(b, sizeof(b), "%02d", id(settime_m));
+          lv_label_set_text(id(lbl_st_m), b);
+          // The date in words, to check it at a glance ("samedi 12 décembre 2026")
+          struct tm lt = {};
+          lt.tm_mday = id(settime_d);
+          lt.tm_mon = id(settime_mo) - 1;
+          lt.tm_year = id(settime_y) - 1900;
+          lt.tm_hour = 12;
+          mktime(&lt);   // works out the day of the week
+          const StrId days[] = {S_DAY_SUN, S_DAY_MON, S_DAY_TUE, S_DAY_WED, S_DAY_THU, S_DAY_FRI, S_DAY_SAT};
+          const StrId months[] = {S_MONTH_JAN, S_MONTH_FEB, S_MONTH_MAR, S_MONTH_APR, S_MONTH_MAY, S_MONTH_JUN,
+                                  S_MONTH_JUL, S_MONTH_AUG, S_MONTH_SEP, S_MONTH_OCT, S_MONTH_NOV, S_MONTH_DEC};
+          char w[64];
+          bool german = i18n_lang == LANG_DE || i18n_lang == LANG_ALS;
+          snprintf(w, sizeof(w), german ? "%s, %d. %s %d" : "%s %d %s %d", tr(days[lt.tm_wday]), id(settime_d),
+                   tr(months[id(settime_mo) - 1]), id(settime_y));
+          lv_label_set_text(id(lbl_st_words), w);
+          // Note: no network time, or network time (a manual setting is replaced)
+          lv_label_set_text(id(lbl_st_note), tr(id(ntp_ok) ? S_SETTIME_NOTE_NTP : S_SETTIME_NOTE));
+          // Left button: LATER at boot, CANCEL from the menu
+          lv_label_set_text(id(lbl_st_left), tr(id(settime_from_menu) ? S_OTA_CANCEL : S_SETTIME_LATER));
+  # Network time received while the page is shown at boot: back to the
+  # previous page (opened from the menu: left alone, the user is setting it)
+  - id: settime_close
+    then:
+      - lambda: |-
+          if (id(settime_from_menu)) return;
+          lv_obj_t *p = id(settime_prev);
+          if (p == nullptr || p == id(page_settime)->obj || p == id(page_sleep)->obj) p = id(page_main)->obj;
+          gesture_go(p, LV_SCREEN_LOAD_ANIM_FADE_IN, ${fade_settime_ms});
+  # Confirm: system time set to the date and time of the page, then the
+  # settings menu (opened from it) or the main page
+  - id: settime_apply
+    then:
+      - lambda: |-
+          struct tm lt = {};
+          lt.tm_mday = id(settime_d);
+          lt.tm_mon = id(settime_mo) - 1;
+          lt.tm_year = id(settime_y) - 1900;
           lt.tm_hour = id(settime_h);
           lt.tm_min = id(settime_m);
           lt.tm_sec = 0;
@@ -4839,9 +4932,13 @@ script:
           struct timeval tv = {mktime(&lt), 0};
           settimeofday(&tv, nullptr);
           id(last_epoch) = (uint32_t) tv.tv_sec;
-          ESP_LOGW("time", "Time set by hand: %02d:%02d", id(settime_h), id(settime_m));
+          ESP_LOGW("time", "Date and time set by hand: %04d-%02d-%02d %02d:%02d", id(settime_y), id(settime_mo),
+                   id(settime_d), id(settime_h), id(settime_m));
       - script.execute: update_clock
-      - lambda: gesture_go(id(page_main)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN, ${fade_settime_ms});
+      - lambda: |-
+          lv_obj_t *p = id(settime_from_menu) ? id(page_settings_menu)->obj : id(page_main)->obj;
+          if (id(settime_from_menu)) id(menu_refresh).execute();
+          gesture_go(p, LV_SCREEN_LOAD_ANIM_FADE_IN, id(settime_from_menu) ? ${fade_ms} : ${fade_settime_ms});
 
   # Top bar icons of the main page (settings, Home Assistant, Bluetooth,
   # Wi-Fi, clock): all open the settings menu (fade)
@@ -5096,6 +5193,12 @@ script:
           if (!b[0]) snprintf(b, sizeof(b), "--");
           set(id(mi_bt_st), b);
           set(id(mi_info_st), "v" ESPHOME_PROJECT_VERSION);
+          {
+            auto now = id(sntp_time).now();   // network or set by hand
+            if (now.is_valid()) fmt_clock(b, sizeof(b), now.hour, now.minute);
+            else snprintf(b, sizeof(b), "--:--");
+            set(id(mi_time_st), b);
+          }
 
   # Wi-Fi / Bluetooth probe pages: back to the settings menu if opened from
   # it (fade), else to the main screen
@@ -5864,8 +5967,14 @@ font:
     file: "gfonts://Inter@700"
     size: 34
     bpp: 4
-    glyphs: " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzéûÀÂÆÇÉÈÊËÎÏÔŒÙÛÜŸàâæçèêëîïôœùüÿ"
+    glyphs: " .,0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzéûÀÂÆÇÉÈÊËÎÏÔŒÙÛÜŸàâæçèêëîïôœùüÿÄÖäößÌÒìò!\"#$%&'()*+-/:;<=>?@[\\]^_`{|}~ ¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÁÃÅÍÐÑÓÕ×ØÚÝÞáãåíðñóõ÷øúýþ€‘’‚“”„…–—•"
   # Timer page rollers (hours / minutes)
+  # Date digits of the date and time page (day, month, year)
+  - id: date_40
+    file: "gfonts://Roboto@600"
+    size: 40
+    bpp: 8
+    glyphs: "0123456789"
   - id: txt_28
     file: "gfonts://Inter@500"
     size: 28
@@ -5876,13 +5985,13 @@ font:
     file: "gfonts://Inter@700"
     size: 16
     bpp: 4
-    glyphs: " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÉÈÊÔÛÆÇËÎÏŒÙÜŸ"
+    glyphs: " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÉÈÊÔÛÆÇËÎÏŒÙÜŸÄÖÌÒ!\"#$%&'()*+,-./:;<=>?@[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ ¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÁÃÅÍÐÑÓÕ×ØÚÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿœ€‘’‚“”„…–—•"
   # Update alert banner (bold, uppercase)
   - id: txt_b22
     file: "gfonts://Inter@700"
     size: 22
     bpp: 4
-    glyphs: " ,ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÉÈÊÔÛÆÇËÎÏŒÙÜŸ"
+    glyphs: " ,ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÉÈÊÔÛÆÇËÎÏŒÙÜŸÄÖÌÒ!\"#$%&'()*+-./0123456789:;<=>?@[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ ¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÁÃÅÍÐÑÓÕ×ØÚÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿœ€‘’‚“”„…–—•"
   # OTA update percentage: bold Roboto, fixed-width digits
   - id: ota_96
     file: "gfonts://Roboto@700"
@@ -5908,29 +6017,29 @@ font:
     file: "gfonts://Roboto@500"
     size: 15
     bpp: 4
-    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:-<>%°()éèàçÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßáâãäåæêëìíîïðñòóôõö÷øùúûüýþÿŒœŸ«»’…–—€"
+    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:-<>%°()éèàçÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßáâãäåæêëìíîïðñòóôõö÷øùúûüýþÿŒœŸ«»’…–—€!\"#$&'*+/;=?@[\\]^_`{|}~ ¡¢£¤¥¦§¨©ª¬®¯±²³´µ¶·¸¹º¼½¾¿‘‚“”„•"
   # Fixed-width font: received frames of the probe page (bytes in columns)
   - id: mono_12
     file: "gfonts://Roboto Mono@500"
     size: 12
     bpp: 4
-    glyphs: " !()+,-./0123456789:;<=>?ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz|"
+    glyphs: " !()+,-./0123456789:;<=>?ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz|\"#$%&'*@\\^`{}~ ¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿŒœŸ€‘’‚“”„…–—•"
   - id: txt_16
     file: "gfonts://Inter@500"
     size: 16
     bpp: 4
     # Full printable ASCII: Bluetooth device names may use [ ] # & @ ...
-    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°ÁÃÄÅÆÇËÌÍÎÏÐÑÒÓÕÖ×ØÙÚÜÝÞßáãäåæìíðñòóõö÷øúüýþÿŒœŸ«»’…–—€"
+    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°ÁÃÄÅÆÇËÌÍÎÏÐÑÒÓÕÖ×ØÙÚÜÝÞßáãäåæìíðñòóõö÷øúüýþÿŒœŸ«»’…–—€ ¡¢£¤¥¦§¨©ª¬®¯±²³´µ¶·¸¹º¼½¾¿‘‚“”„•"
   - id: txt_14
     file: "gfonts://Inter@500"
     size: 14
     bpp: 4
-    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°ÁÃÄÅÆÇËÌÍÎÏÐÑÒÓÕÖ×ØÙÚÜÝÞßáãäåæìíðñòóõö÷øúüýþÿŒœŸ«»’…–—€"
+    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°ÁÃÄÅÆÇËÌÍÎÏÐÑÒÓÕÖ×ØÙÚÜÝÞßáãäåæìíðñòóõö÷øúüýþÿŒœŸ«»’…–—€ ¡¢£¤¥¦§¨©ª¬®¯±²³´µ¶·¸¹º¼½¾¿‘‚“”„•"
   - id: txt_12
     file: "gfonts://Inter@600"
     size: 12
     bpp: 4
-    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°Œœ«»ÁÃÄÅÆÇËÌÍÎÏÐÑÒÓÕÖ×ØÙÚÜÝÞßáãäåæìíðñòóõö÷øúüýþÿŸ’…–—€"
+    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°Œœ«»ÁÃÄÅÆÇËÌÍÎÏÐÑÒÓÕÖ×ØÙÚÜÝÞßáãäåæìíðñòóõö÷øúüýþÿŸ’…–—€ ¡¢£¤¥¦§¨©ª¬®¯±²³´µ¶·¸¹º¼½¾¿‘‚“”„•"
 
 # ---------------------------------------------------------------------------
 # Mode icons (generated by gen_icons.py, recolored by LVGL)
@@ -6198,6 +6307,13 @@ image:
   - platform: file
     file: icons/clock_stencil.png
     id: ic_clock_stencil
+    type: GRAYSCALE
+    transparency: alpha_channel
+  # Clock of the settings menu tile "Date and time" (gen_menu_icons.py),
+  # recolored with the accent color like the other tiles' symbols
+  - platform: file
+    file: icons/clock_menu.png
+    id: ic_clock_menu
     type: GRAYSCALE
     transparency: alpha_channel
 
@@ -8506,7 +8622,7 @@ lvgl:
 
     # =======================================================================
     # Language (first boot / after a factory reset): shown once, before the
-    # first page; the title is in both languages
+    # first page; the title is in every language
     # =======================================================================
     - id: page_lang
       bg_color: 0x000000
@@ -8516,14 +8632,14 @@ lvgl:
       widgets:
         - label:
             align: TOP_MID
-            y: 54
+            y: 50
             text: "Choisissez votre langue"
             text_font: txt_16
             text_color: 0xE8EAF0
         - label:
             align: TOP_MID
-            y: 80
-            text: "Choose your language"
+            y: 78
+            text: "Choose your language  ·  Sprache wählen  ·  Wähl dini Sproch"
             text_font: txt_14
             text_color: 0x8A8F98
         - obj:
@@ -8536,10 +8652,10 @@ lvgl:
             radius: 0
         - button:
             x: 40
-            y: 150
+            y: 126
             width: 186
-            height: 96
-            radius: 20
+            height: 64
+            radius: 18
             bg_color: 0x161920
             border_width: 1
             border_color: 0x3A3F4A
@@ -8550,13 +8666,13 @@ lvgl:
             widgets:
               - label:
                   align: CENTER
-                  y: -10
+                  y: -9
                   text: "Français"
                   text_font: txt_16
                   text_color: 0xFFFFFF
               - label:
                   align: CENTER
-                  y: 16
+                  y: 14
                   text: "FR"
                   text_font: txt_12
                   text_color: 0x8A8F98
@@ -8565,10 +8681,10 @@ lvgl:
               - script.execute: { id: lang_pick, lang: 0 }
         - button:
             x: 254
-            y: 150
+            y: 126
             width: 186
-            height: 96
-            radius: 20
+            height: 64
+            radius: 18
             bg_color: 0x161920
             border_width: 1
             border_color: 0x3A3F4A
@@ -8579,19 +8695,77 @@ lvgl:
             widgets:
               - label:
                   align: CENTER
-                  y: -10
+                  y: -9
                   text: "English"
                   text_font: txt_16
                   text_color: 0xFFFFFF
               - label:
                   align: CENTER
-                  y: 16
+                  y: 14
                   text: "EN"
                   text_font: txt_12
                   text_color: 0x8A8F98
                   text_letter_space: 3
             on_click:
               - script.execute: { id: lang_pick, lang: 1 }
+        - button:
+            x: 40
+            y: 204
+            width: 186
+            height: 64
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x3A3F4A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+              border_color: 0xC9CDD6
+            widgets:
+              - label:
+                  align: CENTER
+                  y: -9
+                  text: "Deutsch"
+                  text_font: txt_16
+                  text_color: 0xFFFFFF
+              - label:
+                  align: CENTER
+                  y: 14
+                  text: "DE"
+                  text_font: txt_12
+                  text_color: 0x8A8F98
+                  text_letter_space: 3
+            on_click:
+              - script.execute: { id: lang_pick, lang: 2 }
+        - button:
+            x: 254
+            y: 204
+            width: 186
+            height: 64
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x3A3F4A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+              border_color: 0xC9CDD6
+            widgets:
+              - label:
+                  align: CENTER
+                  y: -9
+                  text: "Elsässisch"
+                  text_font: txt_16
+                  text_color: 0xFFFFFF
+              - label:
+                  align: CENTER
+                  y: 14
+                  text: "ALS"
+                  text_font: txt_12
+                  text_color: 0x8A8F98
+                  text_letter_space: 3
+            on_click:
+              - script.execute: { id: lang_pick, lang: 3 }
 
     # =======================================================================
     # Manual time: shown settime_delay_s after boot if no NTP time came (no
@@ -8607,101 +8781,245 @@ lvgl:
       widgets:
         - label:
             align: TOP_MID
-            y: 12
+            y: 8
             text: !lambda "return std::string(tr(S_SETTIME_TITLE));"
             text_font: txt_16
             text_color: 0xE8EAF0
             text_letter_space: 2
+        # No network time / network time (settime_show)
         - label:
+            id: lbl_st_note
             align: TOP_MID
-            y: 34
+            y: 30
+            width: 460
+            height: 16   # one line (cut with "..." if longer)
+            long_mode: DOT
+            text_align: CENTER
             text: !lambda "return std::string(tr(S_SETTIME_NOTE));"
             text_font: txt_12
             text_color: 0x7D8391
-        # Hours +
-        - button:
-            x: 90
-            y: 58
-            width: 120
-            height: 54
-            radius: 16
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            pressed:
-              bg_color: 0x2A2F3A
-            widgets:
-              - label:
-                  align: CENTER
-                  text: "\uF077"
-                  text_font: montserrat_16
-                  text_color: 0xC9CDD6
-            on_click:
-              - lambda: |-
-                  id(settime_h) = (id(settime_h) + 1) % 24;
-              - script.execute: settime_show
-            on_long_press_repeat:
-              - lambda: |-
-                  id(settime_h) = (id(settime_h) + 1) % 24;
-              - script.execute: settime_show
-        # Minutes +
-        - button:
-            x: 270
-            y: 58
-            width: 120
-            height: 54
-            radius: 16
-            bg_color: 0x1E222B
-            border_width: 0
-            shadow_width: 0
-            pressed:
-              bg_color: 0x2A2F3A
-            widgets:
-              - label:
-                  align: CENTER
-                  text: "\uF077"
-                  text_font: montserrat_16
-                  text_color: 0xC9CDD6
-            on_click:
-              - lambda: |-
-                  id(settime_m) = (id(settime_m) + 1) % 60;
-              - script.execute: settime_show
-            on_long_press_repeat:
-              - lambda: |-
-                  id(settime_m) = (id(settime_m) + 1) % 60;
-              - script.execute: settime_show
-        # Time: hours, colon, minutes (Roboto digits, constant width)
+        # Five columns: day, month, year | hour : minute; caption, up, value, down
         - label:
-            id: lbl_st_h
-            x: 90
-            y: 116
-            width: 120
-            text: "12"
-            text_font: timer_56
+            x: 10
+            y: 52
+            width: 70
+            text_align: CENTER
+            text: !lambda "return std::string(tr(S_ST_DAY));"
+            text_font: txt_12
+            text_color: 0x7D8391
+        - button:
+            x: 10
+            y: 70
+            width: 70
+            height: 42
+            radius: 14
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF077"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - script.execute: { id: settime_step, field: 0, delta: 1 }
+            on_long_press_repeat:
+              - script.execute: { id: settime_step, field: 0, delta: 1 }
+        - label:
+            id: lbl_st_d
+            x: 10
+            y: 124
+            width: 70
+            text: "00"
+            text_font: date_40
             text_color: 0xFFFFFF
             text_align: CENTER
+        - button:
+            x: 10
+            y: 176
+            width: 70
+            height: 42
+            radius: 14
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF078"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - script.execute: { id: settime_step, field: 0, delta: -1 }
+            on_long_press_repeat:
+              - script.execute: { id: settime_step, field: 0, delta: -1 }
         - label:
-            align: TOP_MID
-            y: 114
-            text: ":"
-            text_font: timer_56
+            x: 86
+            y: 52
+            width: 70
+            text_align: CENTER
+            text: !lambda "return std::string(tr(S_ST_MONTH));"
+            text_font: txt_12
             text_color: 0x7D8391
+        - button:
+            x: 86
+            y: 70
+            width: 70
+            height: 42
+            radius: 14
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF077"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - script.execute: { id: settime_step, field: 1, delta: 1 }
+            on_long_press_repeat:
+              - script.execute: { id: settime_step, field: 1, delta: 1 }
         - label:
-            id: lbl_st_m
-            x: 270
-            y: 116
-            width: 120
+            id: lbl_st_mo
+            x: 86
+            y: 124
+            width: 70
+            text: "00"
+            text_font: date_40
+            text_color: 0xFFFFFF
+            text_align: CENTER
+        - button:
+            x: 86
+            y: 176
+            width: 70
+            height: 42
+            radius: 14
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF078"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - script.execute: { id: settime_step, field: 1, delta: -1 }
+            on_long_press_repeat:
+              - script.execute: { id: settime_step, field: 1, delta: -1 }
+        - label:
+            x: 162
+            y: 52
+            width: 104
+            text_align: CENTER
+            text: !lambda "return std::string(tr(S_ST_YEAR));"
+            text_font: txt_12
+            text_color: 0x7D8391
+        - button:
+            x: 162
+            y: 70
+            width: 104
+            height: 42
+            radius: 14
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF077"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - script.execute: { id: settime_step, field: 2, delta: 1 }
+            on_long_press_repeat:
+              - script.execute: { id: settime_step, field: 2, delta: 1 }
+        - label:
+            id: lbl_st_y
+            x: 162
+            y: 124
+            width: 104
+            text: "00"
+            text_font: date_40
+            text_color: 0xFFFFFF
+            text_align: CENTER
+        - button:
+            x: 162
+            y: 176
+            width: 104
+            height: 42
+            radius: 14
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF078"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - script.execute: { id: settime_step, field: 2, delta: -1 }
+            on_long_press_repeat:
+              - script.execute: { id: settime_step, field: 2, delta: -1 }
+        - label:
+            x: 292
+            y: 52
+            width: 82
+            text_align: CENTER
+            text: !lambda "return std::string(tr(S_ST_HOUR));"
+            text_font: txt_12
+            text_color: 0x7D8391
+        - button:
+            x: 292
+            y: 70
+            width: 82
+            height: 42
+            radius: 14
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF077"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - script.execute: { id: settime_step, field: 3, delta: 1 }
+            on_long_press_repeat:
+              - script.execute: { id: settime_step, field: 3, delta: 1 }
+        - label:
+            id: lbl_st_h
+            x: 292
+            y: 114
+            width: 82
             text: "00"
             text_font: timer_56
             text_color: 0xFFFFFF
             text_align: CENTER
-        # Hours -
         - button:
-            x: 90
-            y: 186
-            width: 120
-            height: 54
-            radius: 16
+            x: 292
+            y: 176
+            width: 82
+            height: 42
+            radius: 14
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -8714,20 +9032,53 @@ lvgl:
                   text_font: montserrat_16
                   text_color: 0xC9CDD6
             on_click:
-              - lambda: |-
-                  id(settime_h) = (id(settime_h) + 23) % 24;
-              - script.execute: settime_show
+              - script.execute: { id: settime_step, field: 3, delta: -1 }
             on_long_press_repeat:
-              - lambda: |-
-                  id(settime_h) = (id(settime_h) + 23) % 24;
-              - script.execute: settime_show
-        # Minutes -
+              - script.execute: { id: settime_step, field: 3, delta: -1 }
+        - label:
+            x: 390
+            y: 52
+            width: 82
+            text_align: CENTER
+            text: !lambda "return std::string(tr(S_ST_MINUTE));"
+            text_font: txt_12
+            text_color: 0x7D8391
         - button:
-            x: 270
-            y: 186
-            width: 120
-            height: 54
-            radius: 16
+            x: 390
+            y: 70
+            width: 82
+            height: 42
+            radius: 14
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "\uF077"
+                  text_font: montserrat_16
+                  text_color: 0xC9CDD6
+            on_click:
+              - script.execute: { id: settime_step, field: 4, delta: 1 }
+            on_long_press_repeat:
+              - script.execute: { id: settime_step, field: 4, delta: 1 }
+        - label:
+            id: lbl_st_m
+            x: 390
+            y: 114
+            width: 82
+            text: "00"
+            text_font: timer_56
+            text_color: 0xFFFFFF
+            text_align: CENTER
+        - button:
+            x: 390
+            y: 176
+            width: 82
+            height: 42
+            radius: 14
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -8740,14 +9091,26 @@ lvgl:
                   text_font: montserrat_16
                   text_color: 0xC9CDD6
             on_click:
-              - lambda: |-
-                  id(settime_m) = (id(settime_m) + 59) % 60;
-              - script.execute: settime_show
+              - script.execute: { id: settime_step, field: 4, delta: -1 }
             on_long_press_repeat:
-              - lambda: |-
-                  id(settime_m) = (id(settime_m) + 59) % 60;
-              - script.execute: settime_show
-        # Later (keeps the clock unset) / Set
+              - script.execute: { id: settime_step, field: 4, delta: -1 }
+        - label:
+            x: 374
+            y: 112
+            width: 16
+            text_align: CENTER
+            text: ":"
+            text_font: timer_56
+            text_color: 0x7D8391
+        # The date in words (settime_show)
+        - label:
+            id: lbl_st_words
+            align: TOP_MID
+            y: 226
+            text: ""
+            text_font: txt_14
+            text_color: 0xC9CDD6
+        # Later (at boot: keeps the clock unset) or Cancel (from the menu) / Set
         - button:
             x: 16
             y: 254
@@ -8762,15 +9125,19 @@ lvgl:
               bg_color: 0x22262F
             widgets:
               - label:
+                  id: lbl_st_left
                   align: CENTER
                   text: !lambda "return std::string(tr(S_SETTIME_LATER));"
                   text_font: txt_b16
                   text_color: 0xC9CDD6
                   text_letter_space: 2
             # Later: the splash, still, "time not set" (a touch on it proposes
-            # the time setting page again, splash::on_end_)
+            # the time setting page again, splash::on_end_). Cancel: back to
+            # the settings menu, nothing changed.
             on_click:
-              - lambda: splash::show_idle(tr(S_SPLASH_NO_TIME));
+              - lambda: |-
+                  if (id(settime_from_menu)) gesture_go(id(page_settings_menu)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN);
+                  else splash::show_idle(tr(S_SPLASH_NO_TIME));
         - button:
             id: btn_st_ok
             x: 252
@@ -9009,7 +9376,7 @@ lvgl:
                   animation: FADE_IN
                   time: ${fade_ms}ms
         - button:
-            x: 71
+            x: 13
             y: 186
             width: 106
             height: 114
@@ -9048,7 +9415,7 @@ lvgl:
               - lambda: id(sub_return) = id(page_settings_menu)->obj;
               - script.execute: wifi_open
         - button:
-            x: 187
+            x: 129
             y: 186
             width: 106
             height: 114
@@ -9092,8 +9459,47 @@ lvgl:
                   id: page_probe
                   animation: FADE_IN
                   time: ${fade_ms}ms
+        # Date and time (for an oven that never gets network time)
         - button:
-            x: 303
+            x: 245
+            y: 186
+            width: 106
+            height: 114
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x2A2F3A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - image:
+                  id: mi_time
+                  align: CENTER
+                  y: -18
+                  src: ic_clock_menu
+                  image_recolor: 0xFF8A2B
+                  image_recolor_opa: 100%
+              - label:
+                  align: CENTER
+                  y: 20
+                  text: !lambda "return std::string(tr(S_MENU_TIME));"
+                  text_font: txt_14
+                  text_color: 0xE8EAF0
+              - label:
+                  id: mi_time_st
+                  align: CENTER
+                  y: 40
+                  width: 98
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+                  text_font: txt_12
+                  text_color: 0x7D8391
+            on_click:
+              - script.execute: settime_open_menu
+        - button:
+            x: 361
             y: 186
             width: 106
             height: 114
@@ -9360,11 +9766,12 @@ lvgl:
                   x: 20
                   text: !lambda "return std::string(tr(S_SET_LANGUAGE));"
                   text_font: txt_16
+              # Language names, always in their own language (not translated)
               - button:
                   id: btn_lang_fr
                   align: RIGHT_MID
-                  x: -122
-                  width: 104
+                  x: -262
+                  width: 80
                   height: 30
                   radius: 15
                   bg_color: 0x22262F
@@ -9379,8 +9786,8 @@ lvgl:
               - button:
                   id: btn_lang_en
                   align: RIGHT_MID
-                  x: -10
-                  width: 104
+                  x: -178
+                  width: 80
                   height: 30
                   radius: 15
                   bg_color: 0x22262F
@@ -9392,6 +9799,38 @@ lvgl:
                         text_font: txt_14
                   on_click:
                     - script.execute: { id: set_language, lang: 1 }
+              - button:
+                  id: btn_lang_de
+                  align: RIGHT_MID
+                  x: -94
+                  width: 80
+                  height: 30
+                  radius: 15
+                  bg_color: 0x22262F
+                  shadow_width: 0
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "Deutsch"
+                        text_font: txt_14
+                  on_click:
+                    - script.execute: { id: set_language, lang: 2 }
+              - button:
+                  id: btn_lang_als
+                  align: RIGHT_MID
+                  x: -10
+                  width: 80
+                  height: 30
+                  radius: 15
+                  bg_color: 0x22262F
+                  shadow_width: 0
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "Elsässisch"
+                        text_font: txt_14
+                  on_click:
+                    - script.execute: { id: set_language, lang: 3 }
 
         - label:
             align: BOTTOM_MID

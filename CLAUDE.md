@@ -30,7 +30,7 @@ Appareil réseau : `four-g` (`four-g.local`), friendly name « Gaggenau Oven ».
 
 ## Build & flash
 
-ESPHome 2026.11.2 (depuis le 2026-12-03), ESP-IDF 5.5.6, LVGL 9.6 — on réutilise ceux d'ESPHome Builder (ne rien réinstaller) :
+ESPHome 2026.11.3 (depuis le 2026-12-12), ESP-IDF 5.5.6, LVGL 9.6 — on réutilise ceux d'ESPHome Builder (ne rien réinstaller) :
 
 ```bash
 ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
@@ -83,7 +83,9 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   glissement (2 rendus complets). Pages « affichées » : `screen_shown()` (et pas `lv_screen_active()`).
   Fondus = rétroéclairage (`bl_fade.h`, via le wrapper de `fast_slide.h` + fin du splash) ; veille
   et réveil en fondu (`exit_sleep` : `bl_fade::restore_to(bright_before)`).
-  **Page `page_settime`** : ouverte `settime_delay_s` (45 s) après le boot si pas de NTP (`ntp_ok`), se ferme à la
+  **Page `page_settime`** (« Date et heure », 1.2.22 : jour, mois, année, heure, minute + date en toutes lettres ;
+  aussi par la tuile « Date et heure » du menu Réglages, `settime_open_menu`, bouton ANNULER, pas de fermeture à la synchro
+  NTP) : ouverte `settime_delay_s` (45 s) après le boot si pas de NTP (`ntp_ok`), se ferme à la
   synchro NTP ; heure proposée = `last_epoch` (mémorisé toutes les 10 min + à l'arrêt) + uptime ;
   VALIDER → `settimeofday` (date de `last_epoch`, sinon date de compilation).
   **Démarrage** : le splash reste affiché (étape en cours : recherche / connexion Wi-Fi « réseau »,
@@ -155,7 +157,8 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
 ## Depuis 1.1.133 (2026-12-04/06)
 
 - **Plus de réseau Wi-Fi dans `four.yaml`** : réseaux mémorisés (`wifi_ui.h`, `oven_wifi_v1`, 5 max), page
-  Wi-Fi ou **portail captif** « GAGGENAU OVEN » (point d'accès ouvert quand aucun réseau connu n'est à
+  Wi-Fi ou **portail captif** « GAGGENAU OVEN XXXX » (XXXX = 2 derniers octets de la MAC Wi-Fi, réglé dans
+  le `on_boot` 370 ; point d'accès ouvert quand aucun réseau connu n'est à
   portée). Portail = copie locale `esphome_ext/captive_portal` (page `www/index.html` → `make_index.py` →
   `captive_index.h`, style du splash, FR/EN selon le téléphone) ; le réseau choisi passe par
   `captive_portal::on_save_` → `wifi_ui::connect`. À revérifier à chaque mise à jour d'ESPHome.
@@ -178,8 +181,9 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
 - `four.yaml` (~7300 lignes) : config principale.
 - `i18n.h` : **tous les textes affichés** (table X-macro, une colonne par langue, accès `tr(S_KEY)`).
   Tout nouveau texte d'écran va dans cette table, jamais en dur. En YAML : `text: !lambda "return std::string(tr(S_KEY));"`.
-  Hors table : logs, entités HA (anglais), nombres, icônes. Langues : **français + anglais**, choix
-  dans Réglages > Écran et select HA « Display language » (global `language`, mémorisé). Changement
+  Hors table : logs, entités HA (anglais), nombres, icônes. Langues : **français, anglais, allemand, alsacien** (2026-12-12 ; alsacien du Bas-Rhin, graphie proche
+  de l'allemand, à relire par un locuteur), choix dans Réglages > Écran (4 boutons), page de premier
+  démarrage (grille 2×2) et select HA « Display language » (global `language`, mémorisé). Changement
   à chaud par le script `set_language` (`i18n_relabel` sur toutes les pages + relance des scripts
   d'affichage). Tout nouveau texte : les deux colonnes, mêmes `%` dans le même ordre, textes uniques
   par colonne, caractères présents dans les glyphes de la police (vérifier les glyphes des polices grasses).

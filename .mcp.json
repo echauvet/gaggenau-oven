@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "gaggenau-oven": {
+      "command": "python",
+      "args": ["mcp/oven_mcp.py"],
+      "env": {
+        "OVEN_HOST": "four-g.local"
+      }
+    }
+  }
+}

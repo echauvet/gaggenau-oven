@@ -4,6 +4,16 @@
 #pragma once
 
 static const char FW_CHANGES[] =
+    "- Date and time page: day, month, year, hour and minute (was the time only), "
+    "the date in words to check it; also from a new tile of the settings menu "
+    "\"Date & time\" (for an oven that never gets network time).\n"
+    "- Text fonts: whole Latin-1 set and typographic characters.\n"
+    "- German and Alsatian added (Settings > Display, first boot page, Home "
+    "Assistant \"Display language\"); date \"Montag, 12. Dezember\" style; "
+    "AZERTY keyboard in Alsatian too.\n"
+    "- Captive portal access point named after the oven: \"GAGGENAU OVEN\" + the "
+    "last two bytes of its Wi-Fi MAC (several ovens in reach).\n"
+    "- ESPHome 2026.11.3.\n"
     "- Production build (no instrumentation).\n"
     "- Battery life: samples restart at any charge (0.02 V rise, or a charge found "
     "after a boot); measured slope kept within 1/2..2x the reference (41 h).\n"
