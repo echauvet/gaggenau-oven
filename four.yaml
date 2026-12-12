@@ -210,37 +210,37 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.23"
+    version: "1.2.27"
   friendly_name: Gaggenau Oven
   includes:
-    - i18n.h   # on-screen text, first: used by the other headers
-    - changelog.h   # main changes of this release (Info page, English)
-    - instrumentation.h   # FW_INSTRUMENTED (0 without the instrumentation package)
-    - diag_pill.h   # "test running" pill (instrumentation, validate.py)
-    - fast_slide.h   # page slides with snapshots, screen_shown()
-    - anim_step.h   # opa_step(): smooth blinking capped at 25 updates/s
-    - oui_table.h   # MAC prefix -> manufacturer (gen_oui.py, compressed)
-    - oui.h
-    - ble_scan.h
-    - ble_link.h    # connected devices: protocol found from their services
-    - beep.h
-    - sysinfo.h
-    - gestures.h
-    - resume.h
-    - errors.h
-    - charts.h
-    - reboot_keep.h   # charts + error log kept across a software reboot
-    - snow.h
-    - pid_autotune.h
-    - ota_view.h
-    - perf_overlay.h
-    - bl_fade.h   # fades with the backlight (splash end, FADE page loads)
-    - splash.h
-    - wifi_ui.h   # Wi-Fi page: remembered networks, scan, connect / forget, off
-    - oven_name.h   # name given to the oven (Info page, captive portal)
-    - early_boot.h
-    - click.h
-    - energy.h
+    - firmware/core/i18n.h   # on-screen text, first: used by the other headers
+    - firmware/core/changelog.h   # main changes of this release (Info page, English)
+    - firmware/core/instrumentation.h   # FW_INSTRUMENTED (0 without the instrumentation package)
+    - firmware/ui/diag_pill.h   # "test running" pill (instrumentation, validate.py)
+    - firmware/ui/fast_slide.h   # page slides with snapshots, screen_shown()
+    - firmware/ui/anim_step.h   # opa_step(): smooth blinking capped at 25 updates/s
+    - firmware/bt/oui_table.h   # MAC prefix -> manufacturer (gen_oui.py, compressed)
+    - firmware/bt/oui.h
+    - firmware/bt/ble_scan.h
+    - firmware/bt/ble_link.h    # connected devices: protocol found from their services
+    - firmware/audio/beep.h
+    - firmware/core/sysinfo.h
+    - firmware/ui/gestures.h
+    - firmware/oven/resume.h
+    - firmware/core/errors.h
+    - firmware/oven/charts.h
+    - firmware/oven/reboot_keep.h   # charts + error log kept across a software reboot
+    - firmware/ui/snow.h
+    - firmware/oven/pid_autotune.h
+    - firmware/ui/ota_view.h
+    - firmware/ui/perf_overlay.h
+    - firmware/ui/bl_fade.h   # fades with the backlight (splash end, FADE page loads)
+    - firmware/ui/splash.h
+    - firmware/ui/wifi_ui.h   # Wi-Fi page: remembered networks, scan, connect / forget, off
+    - firmware/core/oven_name.h   # name given to the oven (Info page, captive portal)
+    - firmware/core/early_boot.h
+    - firmware/audio/click.h
+    - firmware/oven/energy.h
   build_flags:
     # BUILD SETTINGS (substitutions at the top) passed to the C++ code
     - -DBOOT_SPLASH_ENABLED=${boot_splash}
@@ -737,8 +737,8 @@ ota:
           call.set_brightness(1.0f);
           call.set_transition_length(0);
           call.perform();
-          lv_label_set_text(id(lbl_ota_pct), "00%");
-          lv_label_set_text(id(lbl_ota_state), tr(S_OTA_DONT_UNPLUG));
+          label_set(id(lbl_ota_pct), "00%");
+          label_set(id(lbl_ota_state), tr(S_OTA_DONT_UNPLUG));
           lv_bar_set_value(id(bar_ota), 0, LV_ANIM_OFF);
           lv_screen_load(id(page_ota)->obj);
           lv_refr_now(nullptr);
@@ -756,9 +756,9 @@ ota:
     on_end:
       - lambda: |-
           ota_view::stop();
-          lv_label_set_text(id(lbl_ota_pct), "100%");
+          label_set(id(lbl_ota_pct), "100%");
           lv_bar_set_value(id(bar_ota), 1000, LV_ANIM_OFF);
-          lv_label_set_text(id(lbl_ota_state), tr(S_OTA_DONE));
+          label_set(id(lbl_ota_state), tr(S_OTA_DONE));
           lv_refr_now(nullptr);
     on_error:
       - lambda: |-
@@ -766,12 +766,12 @@ ota:
           snapshot_clear();  // no reboot: nothing to resume
           if (ota_view::cancelled()) {
             // Cancelled from the confirmation panel: old firmware kept
-            lv_label_set_text(id(lbl_ota_state), tr(S_OTA_CANCELLED));
+            label_set(id(lbl_ota_state), tr(S_OTA_CANCELLED));
             lv_obj_set_style_text_color(id(lbl_ota_state), lv_color_hex(0xC9CDD6), LV_PART_MAIN);
             lv_obj_set_style_border_color(id(ota_alert), lv_color_hex(0x5A606C), LV_PART_MAIN);
             lv_obj_set_style_bg_color(id(ota_alert), lv_color_hex(0x1E222B), LV_PART_MAIN);
           } else {
-            lv_label_set_text(id(lbl_ota_state), tr(S_OTA_FAILED));
+            label_set(id(lbl_ota_state), tr(S_OTA_FAILED));
             lv_obj_set_style_text_color(id(lbl_ota_state), lv_color_hex(0xFF5A5A), LV_PART_MAIN);
             lv_obj_set_style_border_color(id(ota_alert), lv_color_hex(0xFF5A5A), LV_PART_MAIN);
             lv_obj_set_style_bg_color(id(ota_alert), lv_color_hex(0x3A1418), LV_PART_MAIN);
@@ -1678,6 +1678,9 @@ globals:
   - id: settime_asked   # time page proposed once: no main page until set
     type: bool
     initial_value: "false"
+  - id: lang_from_settings   # language page opened from Settings > Display: back there
+    type: bool
+    initial_value: "false"
   - id: lang_ask        # language page at boot: 1 ask, 0 chosen, 2 undecided
     type: int
     restore_value: true
@@ -2089,7 +2092,7 @@ interval:
           // No sleep on the Bluetooth probe page (pairing, temperature checks)
           if (screen_shown() == id(page_probe)->obj) return;
           if (screen_shown() == id(page_settime)->obj) return;   // time being set
-          if (screen_shown() == id(page_lang)->obj) return;      // language asked at first boot
+          if (screen_shown() == id(page_lang)->obj && !id(lang_from_settings)) return;   // asked at first boot
           if (splash::active()) return;                            // boot / "time not set" splash
           if (ble_probe::alarm_shown()) return;                    // probe alarm on screen
           if (ble_probe::disc_shown()) return;                     // new-device message on screen
@@ -2497,7 +2500,7 @@ sensor:
           char buf[16];
           snprintf(buf, sizeof(buf), "%.1f°", x);
           if (strcmp(lv_label_get_text(id(lbl_current)), buf) != 0)
-            lv_label_set_text(id(lbl_current), buf);
+            label_set(id(lbl_current), buf);
       - script.execute: update_state
 
 # ---------------------------------------------------------------------------
@@ -2780,7 +2783,7 @@ number:
           lv_slider_set_value(id(slider_sens), (int) x, LV_ANIM_OFF);
           char b[4];
           snprintf(b, sizeof(b), "%d", (int) x);
-          lv_label_set_text(id(lbl_sens), b);
+          label_set(id(lbl_sens), b);
       - script.execute: apply_sensitivity
 
 # -----------------------------------------------------------------------------
@@ -2807,16 +2810,18 @@ select:
     name: "Display language"
     icon: mdi:translate
     entity_category: config
-    options: ["Français", "English", "Deutsch", "Elsässisch"]
+    options: ["Français", "English", "Deutsch", "Elsässisch", "Español", "Português", "Italiano", "Hrvatski",
+              "Українська"]
     update_interval: 2s    # selects: shown at once in Home Assistant
     lambda: |-
-      static const char *const NAMES[LANG_COUNT] = {"Français", "English", "Deutsch", "Elsässisch"};
-      return std::string(NAMES[id(language) < LANG_COUNT ? id(language) : 0]);
+      return std::string(LANG_NAMES[id(language) < LANG_COUNT ? id(language) : 0]);
     set_action:
       - script.execute:
           id: set_language
           lang: !lambda |-
-            return x == "English" ? LANG_EN : x == "Deutsch" ? LANG_DE : x == "Elsässisch" ? LANG_ALS : LANG_FR;
+            for (int i = 0; i < LANG_COUNT; i++)
+              if (x == LANG_NAMES[i]) return i;
+            return (int) LANG_FR;
 
 # -----------------------------------------------------------------------------
 # Home Assistant: oven state, mode, IP address / Wi-Fi
@@ -3212,17 +3217,23 @@ script:
       - script.execute: update_autotune
       - script.execute: update_info
       - script.execute: update_probe
+      - script.execute: alarm_show_val   # tip alarm panel: "Now ..." line
       - script.execute: update_state
 
   # Language buttons (Settings > Screen): the chosen one in the accent color
   - id: update_lang_buttons
     then:
       - lambda: |-
-          lv_obj_t *b[] = {id(btn_lang_fr), id(btn_lang_en), id(btn_lang_de), id(btn_lang_als)};
+          int cur = id(language) < LANG_COUNT ? id(language) : 0;
+          label_set(id(lbl_lang_name), LANG_NAMES[cur]);
+          // language page: the current language framed in the accent color
+          // (none at first boot: nothing chosen yet)
+          lv_obj_t *b[LANG_COUNT] = {id(lp_0), id(lp_1), id(lp_2), id(lp_3), id(lp_4),
+                                     id(lp_5), id(lp_6), id(lp_7), id(lp_8)};
           for (int i = 0; i < LANG_COUNT; i++) {
-            bool on = i == id(language);
-            lv_obj_set_style_bg_color(b[i], lv_color_hex(on ? id(accent) : 0x22262F), LV_PART_MAIN);
-            lv_obj_set_style_text_color(b[i], lv_color_hex(on ? 0x101114 : 0xC9CDD6), LV_PART_MAIN);
+            bool on = i == cur && id(lang_ask) == 0;
+            lv_obj_set_style_border_color(b[i], lv_color_hex(on ? id(accent) : 0x3A3F4A), LV_PART_MAIN);
+            lv_obj_set_style_border_width(b[i], on ? 2 : 1, LV_PART_MAIN);
           }
 
   # ---- Sound ---------------------------------------------------------------
@@ -3233,18 +3244,18 @@ script:
           int d = std::max(0, std::min(100, id(volume_chime)));
           int f = std::max(0, std::min(100, id(volume_done)));
           snprintf(buf, sizeof(buf), "%d %%", d);
-          lv_label_set_text(id(lbl_vol_chime), buf);
+          label_set(id(lbl_vol_chime), buf);
           lv_slider_set_value(id(slider_vol_chime), d, LV_ANIM_OFF);
           snprintf(buf, sizeof(buf), "%d %%", f);
-          lv_label_set_text(id(lbl_vol_done), buf);
+          label_set(id(lbl_vol_done), buf);
           lv_slider_set_value(id(slider_vol_done), f, LV_ANIM_OFF);
           int c = std::max(0, std::min(100, id(volume_click)));
           snprintf(buf, sizeof(buf), "%d %%", c);
-          lv_label_set_text(id(lbl_vol_click), buf);
+          label_set(id(lbl_vol_click), buf);
           lv_slider_set_value(id(slider_vol_click), c, LV_ANIM_OFF);
           int sp = std::max(0, std::min(100, id(volume_splash)));
           snprintf(buf, sizeof(buf), "%d %%", sp);
-          lv_label_set_text(id(lbl_vol_splash), buf);
+          label_set(id(lbl_vol_splash), buf);
           lv_slider_set_value(id(slider_vol_splash), sp, LV_ANIM_OFF);
 
   # End-of-preheat sound: plain "bip  biiiiip" beep synthesized live
@@ -3408,20 +3419,22 @@ script:
           char s[16], big[16];
           fmt_clock(s, sizeof(s), now.hour, now.minute);
           fmt_clock(big, sizeof(big), now.hour, now.minute, false);   // sleep clock: AM / PM with the date
-          lv_label_set_text(id(lbl_clock), s);
-          lv_label_set_text(id(lbl_s_clock), big);
+          label_set(id(lbl_clock), s);
+          label_set(id(lbl_s_clock), big);
           const char *days[] = {tr(S_DAY_SUN), tr(S_DAY_MON), tr(S_DAY_TUE), tr(S_DAY_WED), tr(S_DAY_THU), tr(S_DAY_FRI), tr(S_DAY_SAT)};
           const char *months[] = {tr(S_MONTH_JAN), tr(S_MONTH_FEB), tr(S_MONTH_MAR), tr(S_MONTH_APR), tr(S_MONTH_MAY), tr(S_MONTH_JUN),
                                  tr(S_MONTH_JUL), tr(S_MONTH_AUG), tr(S_MONTH_SEP), tr(S_MONTH_OCT), tr(S_MONTH_NOV), tr(S_MONTH_DEC)};
-          char d[40];
-          bool german = i18n_lang == LANG_DE || i18n_lang == LANG_ALS;   // "Montag, 12. Dezember"
-          snprintf(d, sizeof(d), german ? "%s, %d. %s" : "%s %d %s", days[(now.day_of_week + 6) % 7],
-                   now.day_of_month, months[(now.month + 11) % 12]);
+          char d[64];
+          fmt_date(d, sizeof(d), days[(now.day_of_week + 6) % 7], now.day_of_month, months[(now.month + 11) % 12]);
           if (i18n_lang == LANG_EN) {   // 12 h: AM / PM after the date (the clock digits are alone)
             size_t l = strlen(d);
             snprintf(d + l, sizeof(d) - l, "   %s", now.hour < 12 ? "AM" : "PM");
           }
-          lv_label_set_text(id(lbl_s_date), d);
+          // long dates (Croatian, Ukrainian...): smaller font when wider than the screen
+          lv_point_t sz;
+          lv_text_get_size(&sz, d, id(sleep_date)->get_lv_font(), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+          lv_obj_set_style_text_font(id(lbl_s_date), sz.x > 460 ? id(txt_b22)->get_lv_font() : id(sleep_date)->get_lv_font(), LV_PART_MAIN);
+          label_set(id(lbl_s_date), d);
 
   # ---- Start / stop / done ------------------------------------------------
   - id: start_oven
@@ -3456,7 +3469,7 @@ script:
           id(elapsed_s) = 0;
           id(remaining_s) = id(timer_min) * 60;
           lv_obj_add_state(id(btn_start), LV_STATE_CHECKED);
-          lv_label_set_text(id(lbl_start), tr(S_BTN_STOP));
+          label_set(id(lbl_start), tr(S_BTN_STOP));
           id(update_state).execute();
           id(snapshot_write).execute();   // resumable right away (not at the next periodic snapshot)
       - climate.control:
@@ -3492,7 +3505,7 @@ script:
             ESP_LOGW("pid", "Autotune cancelled (oven stopped): gains unchanged");
           }
           lv_obj_remove_state(id(btn_start), LV_STATE_CHECKED);
-          lv_label_set_text(id(lbl_start), tr(S_BTN_START));
+          label_set(id(lbl_start), tr(S_BTN_START));
           id(update_state).execute();
           id(snapshot_write).execute();   // nothing to resume anymore (active = 0)
       - climate.control:
@@ -3842,13 +3855,13 @@ script:
             char b[24];
             if (*pvals[i] == 0) snprintf(b, sizeof(b), "%s", tr(S_POWER_UNPLUGGED));
             else             snprintf(b, sizeof(b), "%d W", *pvals[i]);
-            lv_label_set_text(lbls[i], b);
+            label_set(lbls[i], b);
             lv_slider_set_value(slds[i], *pvals[i], LV_ANIM_OFF);
           }
           id(relay_min_s) = std::max(2, std::min(10, id(relay_min_s)));
           char m[12];
           snprintf(m, sizeof(m), "%d s", id(relay_min_s));
-          lv_label_set_text(id(lbl_t_min), m);
+          label_set(id(lbl_t_min), m);
           lv_slider_set_value(id(slider_t_min), id(relay_min_s), LV_ANIM_OFF);
           id(update_elements).execute();
 
@@ -3942,9 +3955,9 @@ script:
             // CPU per task: name / core / % columns (sysinfo.h; instrumentation)
             EXT_RAM_BSS_ATTR static char tn[1024], tc[160], tp[256];   // in PSRAM
             task_stats::text(tn, sizeof(tn), tc, sizeof(tc), tp, sizeof(tp), 24);
-            lv_label_set_text(id(lbl_tasks_n), tn);
-            lv_label_set_text(id(lbl_tasks_c), tc);
-            lv_label_set_text(id(lbl_tasks_p), tp);
+            label_set(id(lbl_tasks_n), tn);
+            label_set(id(lbl_tasks_c), tc);
+            label_set(id(lbl_tasks_p), tp);
           }
           #endif
           snprintf(g, sizeof(g),
@@ -3953,7 +3966,7 @@ script:
                    ci.revision / 100, ci.revision % 100, ci.cores,
                    CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ, cpu, (unsigned) (flash / (1024 * 1024)),
                    ps, ram, LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, LVGL_VERSION_PATCH);
-          lv_label_set_text(id(lbl_inf_l), g);
+          label_set(id(lbl_inf_l), g);
 
           // Network and status
           char sig[16], uptime[24];
@@ -3969,7 +3982,7 @@ script:
                    !id(probe_real_selected) ? tr(S_INFO_PROBE_EMULATED)
                        : (!id(probe_real_ok) ? tr(S_INFO_PROBE_FAULT)
                           : (id(real_mode) ? tr(S_INFO_PROBE_REAL_RELAYS_ON) : tr(S_INFO_PROBE_REAL_RELAYS_EMU))));
-          lv_label_set_text(id(lbl_inf_r), d);
+          label_set(id(lbl_inf_r), d);
 
           // Energy use: last cycle (saved) and current cycle
           {
@@ -3996,7 +4009,7 @@ script:
                 snprintf(c + n, sizeof(c) - n, tr(S_FMT_ENERGY_TOTAL), tot);
               }
             }
-            lv_label_set_text(id(lbl_energy), c);
+            label_set(id(lbl_energy), c);
           }
           id(update_hardware).execute();
 
@@ -4015,11 +4028,11 @@ script:
                      (id(heating) ? id(pid_u) : 0.0f) * 100.0f,
                      pid->get_proportional_term() * 100.0f, pid->get_integral_term() * 100.0f,
                      pid->get_derivative_term() * 100.0f, id(relay_min_s));
-            lv_label_set_text(id(lbl_pid_l), pg);
-            lv_label_set_text(id(lbl_pid_r), pd);
+            label_set(id(lbl_pid_l), pg);
+            label_set(id(lbl_pid_r), pd);
             char c[24];
             snprintf(c, sizeof(c), tr(S_FMT_CHART_SETPOINT), id(setpoint));
-            lv_label_set_text(id(lbl_g_sp), c);
+            label_set(id(lbl_g_sp), c);
           }
 
           // Charts (10 min) and latest errors
@@ -4028,7 +4041,7 @@ script:
                       id(lbl_g_tmax), id(lbl_g_tmin), id(lbl_g_pmax), (float) id(p_total), 432, 80, 50);
           EXT_RAM_BSS_ATTR static char err[ERRORS_MAX * ERRORS_LEN + 16];   // in PSRAM
           errors_text(err, sizeof(err));
-          lv_label_set_text(id(lbl_errors), err);
+          label_set(id(lbl_errors), err);
           // Release notes right under the errors (their height varies)
           lv_obj_update_layout(id(lbl_errors));
           lv_obj_align_to(id(lbl_changes_t), id(lbl_errors), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
@@ -4040,7 +4053,7 @@ script:
     then:
       - lambda: |-
           auto txt = [](lv_obj_t *o, const char *s) {
-            if (strcmp(lv_label_get_text(o), s) != 0) lv_label_set_text(o, s);
+            label_set(o, s);
           };
           uint32_t now = millis();
           auto &pr = ble_probe::P[ble_probe::sel];   // slot shown on the page
@@ -4247,7 +4260,7 @@ script:
             lv_obj_set_style_text_color(id(lbl_bt), lv_color_hex(c), LV_PART_MAIN);
           }
           auto txt = [](lv_obj_t *o, const char *t) {
-            if (strcmp(lv_label_get_text(o), t) != 0) lv_label_set_text(o, t);
+            if (strcmp(lv_label_get_text(o), t) != 0) label_set(o, t);
           };
           int shown[ble_probe::N_PROBES], n = 0;
           for (int i = 0; i < ble_probe::N_PROBES; i++)
@@ -4520,7 +4533,7 @@ script:
             - lambda: |-
                 id(reset_armed) = true;
                 lv_obj_add_state(id(btn_reset), LV_STATE_CHECKED);
-                lv_label_set_text(id(lbl_reset), tr(S_RESET_CONFIRM));
+                label_set(id(lbl_reset), tr(S_RESET_CONFIRM));
             - script.execute: reset_disarm
 
   # Reset: cancels the request if no 2nd press within 5 s
@@ -4531,7 +4544,7 @@ script:
       - lambda: |-
           id(reset_armed) = false;
           lv_obj_remove_state(id(btn_reset), LV_STATE_CHECKED);
-          lv_label_set_text(id(lbl_reset), tr(S_RESET_ALL));
+          label_set(id(lbl_reset), tr(S_RESET_ALL));
 
   # Reset (Info > reset button, confirmed): EVERY persistent data is
   # erased, like a new oven: the RTC markers and the whole settings storage
@@ -4546,7 +4559,7 @@ script:
     then:
       - lambda: |-
           if (id(heating)) id(stop_oven).execute();   // relays off, no resume after a reset
-          lv_label_set_text(id(lbl_reset), tr(S_RESET_RUNNING));
+          label_set(id(lbl_reset), tr(S_RESET_RUNNING));
           lv_refr_now(nullptr);
       - delay: 300ms
       - lambda: |-
@@ -4575,7 +4588,7 @@ script:
           id(setpoint) = v;
           char buf[24];
           snprintf(buf, sizeof(buf), "%d°", v);
-          lv_label_set_text(id(lbl_arc_sp), buf);
+          label_set(id(lbl_arc_sp), buf);
           lv_arc_set_value(id(arc_setpoint), v);
           id(update_state).execute();
       - climate.control:
@@ -4589,7 +4602,7 @@ script:
           id(setpoint_edit) = std::max(${setpoint_min_c}, std::min(${setpoint_max_c}, id(setpoint_edit)));
           char buf[12];
           snprintf(buf, sizeof(buf), "%d°", id(setpoint_edit));
-          lv_label_set_text(id(lbl_sp_val), buf);
+          label_set(id(lbl_sp_val), buf);
           if (lv_slider_get_value(id(slider_sp)) != id(setpoint_edit))
             lv_slider_set_value(id(slider_sp), id(setpoint_edit), LV_ANIM_OFF);
 
@@ -4669,7 +4682,7 @@ script:
           if (m == 0)      snprintf(buf, sizeof(buf), "%s", tr(S_TMR_NONE));
           else if (m < 60) snprintf(buf, sizeof(buf), tr(S_FMT_TMR_SUM_MIN), pre, m);
           else             snprintf(buf, sizeof(buf), tr(S_FMT_TMR_SUM_HM), pre, m / 60, m % 60);
-          lv_label_set_text(id(lbl_tmr_summary), buf);
+          label_set(id(lbl_tmr_summary), buf);
 
   # Timer page confirmation:
   #  - while cooking: the chosen value becomes the new REMAINING time
@@ -4741,9 +4754,9 @@ script:
           }
           if (id(wifi_failed_ms) != 0 && now - id(wifi_failed_ms) < 15000 && !wifi_ui::is_off())
             snprintf(dt, sizeof(dt), tr(S_FMT_WIFI_FAILED), id(wifi_target).c_str());
-          if (strcmp(lv_label_get_text(id(lbl_wf_state)), st) != 0) lv_label_set_text(id(lbl_wf_state), st);
-          if (strcmp(lv_label_get_text(id(lbl_wf_detail)), dt) != 0) lv_label_set_text(id(lbl_wf_detail), dt);
-          if (strcmp(lv_label_get_text(id(lbl_wf_off)), off_btn) != 0) lv_label_set_text(id(lbl_wf_off), off_btn);
+          if (strcmp(lv_label_get_text(id(lbl_wf_state)), st) != 0) label_set(id(lbl_wf_state), st);
+          if (strcmp(lv_label_get_text(id(lbl_wf_detail)), dt) != 0) label_set(id(lbl_wf_detail), dt);
+          if (strcmp(lv_label_get_text(id(lbl_wf_off)), off_btn) != 0) label_set(id(lbl_wf_off), off_btn);
           // Icon in the color of the reception quality (same as the bars of the list)
           lv_obj_set_style_text_color(id(lbl_wf_icon),
                                       lv_color_hex(conn ? wifi_ui::bars_color_(wifi_ui::bars_(ap.rssi)) : 0x7D8391),
@@ -4776,10 +4789,10 @@ script:
           } else {
             char t[64];
             snprintf(t, sizeof(t), tr(S_FMT_WIFI_NETWORK), ssid.c_str());
-            lv_label_set_text(id(lbl_wp_title), t);
+            label_set(id(lbl_wp_title), t);
             id(kb_name_mode) = false;   // keyboard page: Wi-Fi password
             lv_obj_set_hidden(id(btn_wp_eye), false);
-            lv_label_set_text(id(lbl_wp_go), tr(S_WIFI_CONNECT));
+            label_set(id(lbl_wp_go), tr(S_WIFI_CONNECT));
             lv_textarea_set_max_length(id(ta_wp), 64);
             lv_textarea_set_text(id(ta_wp), wifi_ui::saved_pass(ssid).c_str());
             lv_textarea_set_password_mode(id(ta_wp), true);
@@ -4879,15 +4892,15 @@ script:
       - lambda: |-
           char b[8];
           snprintf(b, sizeof(b), "%02d", id(settime_d));
-          lv_label_set_text(id(lbl_st_d), b);
+          label_set(id(lbl_st_d), b);
           snprintf(b, sizeof(b), "%02d", id(settime_mo));
-          lv_label_set_text(id(lbl_st_mo), b);
+          label_set(id(lbl_st_mo), b);
           snprintf(b, sizeof(b), "%04d", id(settime_y));
-          lv_label_set_text(id(lbl_st_y), b);
+          label_set(id(lbl_st_y), b);
           snprintf(b, sizeof(b), "%02d", id(settime_h));
-          lv_label_set_text(id(lbl_st_h), b);
+          label_set(id(lbl_st_h), b);
           snprintf(b, sizeof(b), "%02d", id(settime_m));
-          lv_label_set_text(id(lbl_st_m), b);
+          label_set(id(lbl_st_m), b);
           // The date in words, to check it at a glance ("samedi 12 décembre 2026")
           struct tm lt = {};
           lt.tm_mday = id(settime_d);
@@ -4899,14 +4912,12 @@ script:
           const StrId months[] = {S_MONTH_JAN, S_MONTH_FEB, S_MONTH_MAR, S_MONTH_APR, S_MONTH_MAY, S_MONTH_JUN,
                                   S_MONTH_JUL, S_MONTH_AUG, S_MONTH_SEP, S_MONTH_OCT, S_MONTH_NOV, S_MONTH_DEC};
           char w[64];
-          bool german = i18n_lang == LANG_DE || i18n_lang == LANG_ALS;
-          snprintf(w, sizeof(w), german ? "%s, %d. %s %d" : "%s %d %s %d", tr(days[lt.tm_wday]), id(settime_d),
-                   tr(months[id(settime_mo) - 1]), id(settime_y));
-          lv_label_set_text(id(lbl_st_words), w);
+          fmt_date(w, sizeof(w), tr(days[lt.tm_wday]), id(settime_d), tr(months[id(settime_mo) - 1]), id(settime_y));
+          label_set(id(lbl_st_words), w);
           // Note: no network time, or network time (a manual setting is replaced)
-          lv_label_set_text(id(lbl_st_note), tr(id(ntp_ok) ? S_SETTIME_NOTE_NTP : S_SETTIME_NOTE));
+          label_set(id(lbl_st_note), tr(id(ntp_ok) ? S_SETTIME_NOTE_NTP : S_SETTIME_NOTE));
           // Left button: LATER at boot, CANCEL from the menu
-          lv_label_set_text(id(lbl_st_left), tr(id(settime_from_menu) ? S_OTA_CANCEL : S_SETTIME_LATER));
+          label_set(id(lbl_st_left), tr(id(settime_from_menu) ? S_OTA_CANCEL : S_SETTIME_LATER));
   # Network time received while the page is shown at boot: back to the
   # previous page (opened from the menu: left alone, the user is setting it)
   - id: settime_close
@@ -4984,7 +4995,7 @@ script:
           if (t < 60)           snprintf(b, sizeof(b), "%d s", t);
           else if (t % 60 == 0) snprintf(b, sizeof(b), "%d min", t / 60);
           else                  snprintf(b, sizeof(b), "%d min %d s", t / 60, t % 60);
-          lv_label_set_text(id(lbl_probe_timeout), b);
+          label_set(id(lbl_probe_timeout), b);
 
   # Tip alarm reached: message over any page until touched, screen woken up,
   # end-of-cooking ring
@@ -5044,9 +5055,9 @@ script:
       - lambda: |-
           char b[16];
           snprintf(b, sizeof(b), "%d°", id(alarm_lo_edit));
-          lv_label_set_text(id(lbl_alarm_lo), b);
+          label_set(id(lbl_alarm_lo), b);
           snprintf(b, sizeof(b), "%d°", id(alarm_hi_edit));
-          lv_label_set_text(id(lbl_alarm_hi), b);
+          label_set(id(lbl_alarm_hi), b);
           // bound off: value dimmed, switch off
           lv_obj_set_style_text_color(id(lbl_alarm_lo), lv_color_hex(id(alarm_lo_on) ? 0x5A9BFF : 0x3A3F4A), LV_PART_MAIN);
           lv_obj_set_style_text_color(id(lbl_alarm_hi), lv_color_hex(id(alarm_hi_on) ? 0xFF8A2B : 0x3A3F4A), LV_PART_MAIN);
@@ -5062,7 +5073,7 @@ script:
             size_t l = strlen(n);
             snprintf(n + l, sizeof(n) - l, "  (%+.1f°/min)", pr.rate);
           }
-          lv_label_set_text(id(lbl_alarm_now), n);
+          label_set(id(lbl_alarm_now), n);
   - id: alarm_set
     then:
       - lambda: |-
@@ -5097,8 +5108,8 @@ script:
           if (screen_shown() == id(page_lang)->obj) gesture_go(id(page_settime)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN);
           else lv_screen_load_anim(id(page_settime)->obj, LV_SCREEN_LOAD_ANIM_NONE, 0, 0, false);
 
-  # Language page (first boot / factory reset): chosen language, then the
-  # first page
+  # Language page: chosen language, then back to Settings > Display (opened
+  # from there) or the first page (first boot / factory reset)
   - id: lang_pick
     parameters:
       lang: int
@@ -5106,9 +5117,17 @@ script:
       - script.execute:
           id: set_language
           lang: !lambda return lang;
-      - lambda: id(lang_ask) = 0;
-      - script.execute: flash_commit
-      - script.execute: first_page
+      - if:
+          condition:
+            lambda: return id(lang_from_settings);
+          then:
+            - lambda: |-
+                id(lang_from_settings) = false;
+                gesture_go(id(page_settings)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN);
+          else:
+            - lambda: id(lang_ask) = 0;
+            - script.execute: flash_commit
+            - script.execute: first_page
 
   # Info: restart (2nd press within 5 s), cooking resumed after it
   - id: reboot_press
@@ -5118,7 +5137,7 @@ script:
             lambda: return id(reboot_armed);
           then:
             - lambda: |-
-                lv_label_set_text(id(lbl_reboot), tr(S_REBOOT_RUNNING));
+                label_set(id(lbl_reboot), tr(S_REBOOT_RUNNING));
                 lv_refr_now(nullptr);
             - delay: 300ms
             - lambda: App.safe_reboot();
@@ -5126,7 +5145,7 @@ script:
             - lambda: |-
                 id(reboot_armed) = true;
                 lv_obj_add_state(id(btn_reboot), LV_STATE_CHECKED);
-                lv_label_set_text(id(lbl_reboot), tr(S_REBOOT_CONFIRM));
+                label_set(id(lbl_reboot), tr(S_REBOOT_CONFIRM));
             - script.execute: reboot_disarm
   - id: reboot_disarm
     mode: restart
@@ -5135,27 +5154,27 @@ script:
       - lambda: |-
           id(reboot_armed) = false;
           lv_obj_remove_state(id(btn_reboot), LV_STATE_CHECKED);
-          lv_label_set_text(id(lbl_reboot), tr(S_REBOOT));
+          label_set(id(lbl_reboot), tr(S_REBOOT));
 
   # Oven name (Info > edit button): the keyboard page in "name" mode
   - id: name_edit
     then:
       - lambda: |-
           id(kb_name_mode) = true;
-          lv_label_set_text(id(lbl_wp_title), tr(S_OVEN_NAME));
+          label_set(id(lbl_wp_title), tr(S_OVEN_NAME));
           lv_textarea_set_max_length(id(ta_wp), oven_name::MAX_LEN);
           lv_textarea_set_password_mode(id(ta_wp), false);
           lv_textarea_set_text(id(ta_wp), oven_name::get());
           lv_obj_set_hidden(id(btn_wp_forget), true);
           lv_obj_set_hidden(id(btn_wp_eye), true);
-          lv_label_set_text(id(lbl_wp_go), tr(S_BTN_OK));
+          label_set(id(lbl_wp_go), tr(S_BTN_OK));
           gesture_go(id(page_wifi_pass)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
   # Oven name shown on the Info page (and taken by the splash at the next boot)
   - id: name_show
     then:
       - lambda: |-
           const char *n = oven_name::get();
-          lv_label_set_text(id(lbl_oven_name), n[0] ? n : tr(S_OVEN_NAME_NONE));
+          label_set(id(lbl_oven_name), n[0] ? n : tr(S_OVEN_NAME_NONE));
           splash::model_text_ = n;
 
   # Settings menu: a short state under each tile (brightness, volume,
@@ -5164,7 +5183,7 @@ script:
     then:
       - lambda: |-
           auto set = [](lv_obj_t *o, const char *t) {
-            if (strcmp(lv_label_get_text(o), t) != 0) lv_label_set_text(o, t);
+            if (strcmp(lv_label_get_text(o), t) != 0) label_set(o, t);
           };
           char b[40];
           snprintf(b, sizeof(b), "%d %%", (int) roundf(id(backlight).current_values.get_brightness() * 100.0f));
@@ -5276,7 +5295,7 @@ script:
             else     lv_obj_remove_state(o, LV_STATE_DISABLED);
           };
           auto txt = [](lv_obj_t *o, const char *t) {
-            if (strcmp(lv_label_get_text(o), t) != 0) lv_label_set_text(o, t);
+            if (strcmp(lv_label_get_text(o), t) != 0) label_set(o, t);
           };
           // Probe
           check(id(sw_probe), id(probe_real_selected));
@@ -5318,7 +5337,7 @@ script:
     then:
       - lambda: |-
           bool d = id(thermo_fault);
-          lv_label_set_text(id(lbl_al_state), d ? tr(S_ALERT_BLOCKED) : tr(S_ALERT_RESTORED));
+          label_set(id(lbl_al_state), d ? tr(S_ALERT_BLOCKED) : tr(S_ALERT_RESTORED));
           lv_obj_set_style_text_color(id(lbl_al_state), lv_color_hex(d ? 0xFF5A5A : 0x5BD69A), LV_PART_MAIN);
           float t = id(oven_temp).state;
           EXT_RAM_BSS_ATTR static char tx[1300];   // in PSRAM
@@ -5328,7 +5347,7 @@ script:
               id(thermo_on), id(thermo_expected), id(thermo_actual), std::isnan(t) ? 0.0f : t, id(setpoint),
               id(setpoint),
               id(probe_real_selected) ? "" : tr(S_ALERT_SIM_NOTE));
-          if (strcmp(lv_label_get_text(id(lbl_al_text)), tx) != 0) lv_label_set_text(id(lbl_al_text), tx);
+          if (strcmp(lv_label_get_text(id(lbl_al_text)), tx) != 0) label_set(id(lbl_al_text), tx);
 
   # ---- Total energy use: reset to zero (Info page) --------------------------
   # 1st press: arms (5 s to confirm). 2nd press: total reset to zero,
@@ -5345,7 +5364,7 @@ script:
                 id(total_kwh) = 0.0f;
                 auto now = id(sntp_time).now();
                 id(total_since) = now.is_valid() ? (uint32_t) now.timestamp : 0;
-                lv_label_set_text(id(lbl_total_reset), tr(S_ENERGY_RESET));
+                label_set(id(lbl_total_reset), tr(S_ENERGY_RESET));
                 lv_obj_remove_state(id(btn_total_reset), LV_STATE_CHECKED);
                 ESP_LOGW("energy", "Total energy use reset to zero");
             - script.execute: flash_commit
@@ -5353,7 +5372,7 @@ script:
           else:
             - lambda: |-
                 id(total_reset_armed) = true;
-                lv_label_set_text(id(lbl_total_reset), tr(S_ENERGY_RESET_CONFIRM));
+                label_set(id(lbl_total_reset), tr(S_ENERGY_RESET_CONFIRM));
                 lv_obj_add_state(id(btn_total_reset), LV_STATE_CHECKED);
             - script.execute: total_reset_disarm
 
@@ -5363,7 +5382,7 @@ script:
       - delay: 5s
       - lambda: |-
           id(total_reset_armed) = false;
-          lv_label_set_text(id(lbl_total_reset), tr(S_ENERGY_RESET));
+          label_set(id(lbl_total_reset), tr(S_ENERGY_RESET));
           lv_obj_remove_state(id(btn_total_reset), LV_STATE_CHECKED);
 
   # Settings > Display page: sliders at the current brightness and
@@ -5375,10 +5394,10 @@ script:
           lv_slider_set_value(id(slider_bright), l, LV_ANIM_OFF);
           char b[12];
           snprintf(b, sizeof(b), "%d %%", l);
-          lv_label_set_text(id(lbl_bright), b);
+          label_set(id(lbl_bright), b);
           lv_slider_set_value(id(slider_sens), id(touch_sensitivity), LV_ANIM_OFF);
           snprintf(b, sizeof(b), "%d", id(touch_sensitivity));
-          lv_label_set_text(id(lbl_sens), b);
+          label_set(id(lbl_sens), b);
 
   # ---- Resume a cooking after a reboot --------------------------------------
   # Restores the cooking described by the stored snapshot (pending_snapshot,
@@ -5421,14 +5440,14 @@ script:
           }
           char buf[24];
           snprintf(buf, sizeof(buf), "%d°", (int) r.setpoint);
-          lv_label_set_text(id(lbl_arc_sp), buf);
+          label_set(id(lbl_arc_sp), buf);
           lv_arc_set_value(id(arc_setpoint), r.setpoint);
           if (r.grill)  lv_obj_add_state(id(btn_grill), LV_STATE_CHECKED);
           else          lv_obj_remove_state(id(btn_grill), LV_STATE_CHECKED);
           if (r.bottom) lv_obj_add_state(id(btn_bottom), LV_STATE_CHECKED);
           else          lv_obj_remove_state(id(btn_bottom), LV_STATE_CHECKED);
           lv_obj_add_state(id(btn_start), LV_STATE_CHECKED);
-          lv_label_set_text(id(lbl_start), tr(S_BTN_STOP));
+          label_set(id(lbl_start), tr(S_BTN_STOP));
           ESP_LOGW("resume", "Cooking resumed after a restart (%d s left)", (int) r.remaining_s);
           id(update_state).execute();
       - climate.control:
@@ -5609,7 +5628,7 @@ script:
           bool at_sp = id(heating) && id(reached);   // at the setpoint
           bool preheating = id(heating) && !id(reached);
           auto txt = [](lv_obj_t *o, const char *t) {
-            if (strcmp(lv_label_get_text(o), t) != 0) lv_label_set_text(o, t);
+            if (strcmp(lv_label_get_text(o), t) != 0) label_set(o, t);
           };
           auto set_disabled = [](lv_obj_t *o, bool off) {
             if (off) lv_obj_add_state(o, LV_STATE_DISABLED);
@@ -5738,7 +5757,7 @@ script:
           static const uint32_t colors[] = {0x7D8391, 0xFF9A3C, 0x5BD69A, 0x6FA8FF};
           // Lean updates: LVGL only redraws what really changes
           auto txt = [](lv_obj_t *o, const char *s) {
-            if (strcmp(lv_label_get_text(o), s) != 0) lv_label_set_text(o, s);
+            label_set(o, s);
           };
           auto hide = [](lv_obj_t *o, bool h) {
             if (lv_obj_is_hidden(o) != h) lv_obj_set_hidden(o, h);
@@ -5967,7 +5986,7 @@ font:
     file: "gfonts://Inter@700"
     size: 34
     bpp: 4
-    glyphs: " .,0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzéûÀÂÆÇÉÈÊËÎÏÔŒÙÛÜŸàâæçèêëîïôœùüÿÄÖäößÌÒìò!\"#$%&'()*+-/:;<=>?@[\\]^_`{|}~ ¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÁÃÅÍÐÑÓÕ×ØÚÝÞáãåíðñóõ÷øúýþ€‘’‚“”„…–—•"
+    glyphs: " .,0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzéûÀÂÆÇÉÈÊËÎÏÔŒÙÛÜŸàâæçèêëîïôœùüÿÄÖäößÌÒìò!\"#$%&'()*+-/:;<=>?@[\\]^_`{|}~ ¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÁÃÅÍÐÑÓÕ×ØÚÝÞáãåíðñóõ÷øúýþ€‘’‚“”„…–—•ČčžВНПСЧабвгдежзиклнопрстуцчюяі"
   # Timer page rollers (hours / minutes)
   # Date digits of the date and time page (day, month, year)
   - id: date_40
@@ -5985,13 +6004,13 @@ font:
     file: "gfonts://Inter@700"
     size: 16
     bpp: 4
-    glyphs: " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÉÈÊÔÛÆÇËÎÏŒÙÜŸÄÖÌÒ!\"#$%&'()*+,-./:;<=>?@[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ ¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÁÃÅÍÐÑÓÕ×ØÚÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿœ€‘’‚“”„…–—•"
+    glyphs: " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÉÈÊÔÛÆÇËÎÏŒÙÜŸÄÖÌÒ!\"#$%&'()*+,-./:;<=>?@[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ ¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÁÃÅÍÐÑÓÕ×ØÚÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿœ€‘’‚“”„…–—•ĆćČčĐđŠšŽžЄІЇАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгдежзийклмнопрстуфхцчшщьюяєіїґ"
   # Update alert banner (bold, uppercase)
   - id: txt_b22
     file: "gfonts://Inter@700"
     size: 22
     bpp: 4
-    glyphs: " ,ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÉÈÊÔÛÆÇËÎÏŒÙÜŸÄÖÌÒ!\"#$%&'()*+-./0123456789:;<=>?@[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ ¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÁÃÅÍÐÑÓÕ×ØÚÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿœ€‘’‚“”„…–—•"
+    glyphs: " ,ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÉÈÊÔÛÆÇËÎÏŒÙÜŸÄÖÌÒ!\"#$%&'()*+-./0123456789:;<=>?@[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ ¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÁÃÅÍÐÑÓÕ×ØÚÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿœ€‘’‚“”„…–—•ĆćČčĐđŠšŽžЄІЇАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгдежзийклмнопрстуфхцчшщьюяєіїґ"
   # OTA update percentage: bold Roboto, fixed-width digits
   - id: ota_96
     file: "gfonts://Roboto@700"
@@ -6017,7 +6036,7 @@ font:
     file: "gfonts://Roboto@500"
     size: 15
     bpp: 4
-    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:-<>%°()éèàçÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßáâãäåæêëìíîïðñòóôõö÷øùúûüýþÿŒœŸ«»’…–—€!\"#$&'*+/;=?@[\\]^_`{|}~ ¡¢£¤¥¦§¨©ª¬®¯±²³´µ¶·¸¹º¼½¾¿‘‚“”„•"
+    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:-<>%°()éèàçÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßáâãäåæêëìíîïðñòóôõö÷øùúûüýþÿŒœŸ«»’…–—€!\"#$&'*+/;=?@[\\]^_`{|}~ ¡¢£¤¥¦§¨©ª¬®¯±²³´µ¶·¸¹º¼½¾¿‘‚“”„•ĆćČčĐđŠšŽžЄІЇАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгдежзийклмнопрстуфхцчшщьюяєіїґ"
   # Fixed-width font: received frames of the probe page (bytes in columns)
   - id: mono_12
     file: "gfonts://Roboto Mono@500"
@@ -6029,17 +6048,17 @@ font:
     size: 16
     bpp: 4
     # Full printable ASCII: Bluetooth device names may use [ ] # & @ ...
-    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°ÁÃÄÅÆÇËÌÍÎÏÐÑÒÓÕÖ×ØÙÚÜÝÞßáãäåæìíðñòóõö÷øúüýþÿŒœŸ«»’…–—€ ¡¢£¤¥¦§¨©ª¬®¯±²³´µ¶·¸¹º¼½¾¿‘‚“”„•"
+    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°ÁÃÄÅÆÇËÌÍÎÏÐÑÒÓÕÖ×ØÙÚÜÝÞßáãäåæìíðñòóõö÷øúüýþÿŒœŸ«»’…–—€ ¡¢£¤¥¦§¨©ª¬®¯±²³´µ¶·¸¹º¼½¾¿‘‚“”„•ĆćČčĐđŠšŽžЄІЇАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгдежзийклмнопрстуфхцчшщьюяєіїґ"
   - id: txt_14
     file: "gfonts://Inter@500"
     size: 14
     bpp: 4
-    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°ÁÃÄÅÆÇËÌÍÎÏÐÑÒÓÕÖ×ØÙÚÜÝÞßáãäåæìíðñòóõö÷øúüýþÿŒœŸ«»’…–—€ ¡¢£¤¥¦§¨©ª¬®¯±²³´µ¶·¸¹º¼½¾¿‘‚“”„•"
+    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°ÁÃÄÅÆÇËÌÍÎÏÐÑÒÓÕÖ×ØÙÚÜÝÞßáãäåæìíðñòóõö÷øúüýþÿŒœŸ«»’…–—€ ¡¢£¤¥¦§¨©ª¬®¯±²³´µ¶·¸¹º¼½¾¿‘‚“”„•ĆćČčĐđŠšŽžЄІЇАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгдежзийклмнопрстуфхцчшщьюяєіїґ"
   - id: txt_12
     file: "gfonts://Inter@600"
     size: 12
     bpp: 4
-    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°Œœ«»ÁÃÄÅÆÇËÌÍÎÏÐÑÒÓÕÖ×ØÙÚÜÝÞßáãäåæìíðñòóõö÷øúüýþÿŸ’…–—€ ¡¢£¤¥¦§¨©ª¬®¯±²³´µ¶·¸¹º¼½¾¿‘‚“”„•"
+    glyphs: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÀÂÉÈÊÔÛàâçéèêëîïôûù°Œœ«»ÁÃÄÅÆÇËÌÍÎÏÐÑÒÓÕÖ×ØÙÚÜÝÞßáãäåæìíðñòóõö÷øúüýþÿŸ’…–—€ ¡¢£¤¥¦§¨©ª¬®¯±²³´µ¶·¸¹º¼½¾¿‘‚“”„•ĆćČčĐđŠšŽžЄІЇАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгдежзийклмнопрстуфхцчшщьюяєіїґ"
 
 # ---------------------------------------------------------------------------
 # Mode icons (generated by gen_icons.py, recolored by LVGL)
@@ -8630,31 +8649,27 @@ lvgl:
       text_color: 0xE8EAF0
       scrollable: false
       widgets:
+        # "Language" in each language (not in i18n.h: shown before the choice)
         - label:
             align: TOP_MID
-            y: 50
-            text: "Choisissez votre langue"
-            text_font: txt_16
-            text_color: 0xE8EAF0
-        - label:
-            align: TOP_MID
-            y: 78
-            text: "Choose your language  ·  Sprache wählen  ·  Wähl dini Sproch"
+            y: 22
+            text: "Langue  ·  Language  ·  Sprache  ·  Idioma  ·  Lingua  ·  Jezik  ·  Мова"
             text_font: txt_14
-            text_color: 0x8A8F98
+            text_color: 0xC9CDD6
         - obj:
             align: TOP_MID
-            y: 112
+            y: 52
             width: 300
             height: 1
             bg_color: 0x3A3F4A
             border_width: 0
             radius: 0
         - button:
-            x: 40
-            y: 126
-            width: 186
-            height: 64
+            id: lp_0
+            x: 20
+            y: 78
+            width: 140
+            height: 66
             radius: 18
             bg_color: 0x161920
             border_width: 1
@@ -8662,28 +8677,28 @@ lvgl:
             shadow_width: 0
             pressed:
               bg_color: 0x22262F
-              border_color: 0xC9CDD6
             widgets:
               - label:
                   align: CENTER
                   y: -9
-                  text: "Français"
+                  text: !lambda "return std::string(LANG_NAMES[0]);"
                   text_font: txt_16
                   text_color: 0xFFFFFF
               - label:
                   align: CENTER
                   y: 14
-                  text: "FR"
+                  text: !lambda "return std::string(LANG_CODES[0]);"
                   text_font: txt_12
                   text_color: 0x8A8F98
                   text_letter_space: 3
             on_click:
               - script.execute: { id: lang_pick, lang: 0 }
         - button:
-            x: 254
-            y: 126
-            width: 186
-            height: 64
+            id: lp_1
+            x: 170
+            y: 78
+            width: 140
+            height: 66
             radius: 18
             bg_color: 0x161920
             border_width: 1
@@ -8691,28 +8706,28 @@ lvgl:
             shadow_width: 0
             pressed:
               bg_color: 0x22262F
-              border_color: 0xC9CDD6
             widgets:
               - label:
                   align: CENTER
                   y: -9
-                  text: "English"
+                  text: !lambda "return std::string(LANG_NAMES[1]);"
                   text_font: txt_16
                   text_color: 0xFFFFFF
               - label:
                   align: CENTER
                   y: 14
-                  text: "EN"
+                  text: !lambda "return std::string(LANG_CODES[1]);"
                   text_font: txt_12
                   text_color: 0x8A8F98
                   text_letter_space: 3
             on_click:
               - script.execute: { id: lang_pick, lang: 1 }
         - button:
-            x: 40
-            y: 204
-            width: 186
-            height: 64
+            id: lp_2
+            x: 320
+            y: 78
+            width: 140
+            height: 66
             radius: 18
             bg_color: 0x161920
             border_width: 1
@@ -8720,28 +8735,28 @@ lvgl:
             shadow_width: 0
             pressed:
               bg_color: 0x22262F
-              border_color: 0xC9CDD6
             widgets:
               - label:
                   align: CENTER
                   y: -9
-                  text: "Deutsch"
+                  text: !lambda "return std::string(LANG_NAMES[2]);"
                   text_font: txt_16
                   text_color: 0xFFFFFF
               - label:
                   align: CENTER
                   y: 14
-                  text: "DE"
+                  text: !lambda "return std::string(LANG_CODES[2]);"
                   text_font: txt_12
                   text_color: 0x8A8F98
                   text_letter_space: 3
             on_click:
               - script.execute: { id: lang_pick, lang: 2 }
         - button:
-            x: 254
-            y: 204
-            width: 186
-            height: 64
+            id: lp_3
+            x: 20
+            y: 154
+            width: 140
+            height: 66
             radius: 18
             bg_color: 0x161920
             border_width: 1
@@ -8749,23 +8764,167 @@ lvgl:
             shadow_width: 0
             pressed:
               bg_color: 0x22262F
-              border_color: 0xC9CDD6
             widgets:
               - label:
                   align: CENTER
                   y: -9
-                  text: "Elsässisch"
+                  text: !lambda "return std::string(LANG_NAMES[3]);"
                   text_font: txt_16
                   text_color: 0xFFFFFF
               - label:
                   align: CENTER
                   y: 14
-                  text: "ALS"
+                  text: !lambda "return std::string(LANG_CODES[3]);"
                   text_font: txt_12
                   text_color: 0x8A8F98
                   text_letter_space: 3
             on_click:
               - script.execute: { id: lang_pick, lang: 3 }
+        - button:
+            id: lp_4
+            x: 170
+            y: 154
+            width: 140
+            height: 66
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x3A3F4A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  align: CENTER
+                  y: -9
+                  text: !lambda "return std::string(LANG_NAMES[4]);"
+                  text_font: txt_16
+                  text_color: 0xFFFFFF
+              - label:
+                  align: CENTER
+                  y: 14
+                  text: !lambda "return std::string(LANG_CODES[4]);"
+                  text_font: txt_12
+                  text_color: 0x8A8F98
+                  text_letter_space: 3
+            on_click:
+              - script.execute: { id: lang_pick, lang: 4 }
+        - button:
+            id: lp_5
+            x: 320
+            y: 154
+            width: 140
+            height: 66
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x3A3F4A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  align: CENTER
+                  y: -9
+                  text: !lambda "return std::string(LANG_NAMES[5]);"
+                  text_font: txt_16
+                  text_color: 0xFFFFFF
+              - label:
+                  align: CENTER
+                  y: 14
+                  text: !lambda "return std::string(LANG_CODES[5]);"
+                  text_font: txt_12
+                  text_color: 0x8A8F98
+                  text_letter_space: 3
+            on_click:
+              - script.execute: { id: lang_pick, lang: 5 }
+        - button:
+            id: lp_6
+            x: 20
+            y: 230
+            width: 140
+            height: 66
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x3A3F4A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  align: CENTER
+                  y: -9
+                  text: !lambda "return std::string(LANG_NAMES[6]);"
+                  text_font: txt_16
+                  text_color: 0xFFFFFF
+              - label:
+                  align: CENTER
+                  y: 14
+                  text: !lambda "return std::string(LANG_CODES[6]);"
+                  text_font: txt_12
+                  text_color: 0x8A8F98
+                  text_letter_space: 3
+            on_click:
+              - script.execute: { id: lang_pick, lang: 6 }
+        - button:
+            id: lp_7
+            x: 170
+            y: 230
+            width: 140
+            height: 66
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x3A3F4A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  align: CENTER
+                  y: -9
+                  text: !lambda "return std::string(LANG_NAMES[7]);"
+                  text_font: txt_16
+                  text_color: 0xFFFFFF
+              - label:
+                  align: CENTER
+                  y: 14
+                  text: !lambda "return std::string(LANG_CODES[7]);"
+                  text_font: txt_12
+                  text_color: 0x8A8F98
+                  text_letter_space: 3
+            on_click:
+              - script.execute: { id: lang_pick, lang: 7 }
+        - button:
+            id: lp_8
+            x: 320
+            y: 230
+            width: 140
+            height: 66
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x3A3F4A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  align: CENTER
+                  y: -9
+                  text: !lambda "return std::string(LANG_NAMES[8]);"
+                  text_font: txt_16
+                  text_color: 0xFFFFFF
+              - label:
+                  align: CENTER
+                  y: 14
+                  text: !lambda "return std::string(LANG_CODES[8]);"
+                  text_font: txt_12
+                  text_color: 0x8A8F98
+                  text_letter_space: 3
+            on_click:
+              - script.execute: { id: lang_pick, lang: 8 }
 
     # =======================================================================
     # Manual time: shown settime_delay_s after boot if no NTP time came (no
@@ -9766,71 +9925,30 @@ lvgl:
                   x: 20
                   text: !lambda "return std::string(tr(S_SET_LANGUAGE));"
                   text_font: txt_16
-              # Language names, always in their own language (not translated)
+              # Current language (its own name), opens the language page
               - button:
-                  id: btn_lang_fr
+                  id: btn_lang
                   align: RIGHT_MID
-                  x: -262
-                  width: 80
+                  x: -10
+                  width: 170
                   height: 30
                   radius: 15
                   bg_color: 0x22262F
                   shadow_width: 0
+                  pressed:
+                    bg_color: 0x2E333D
                   widgets:
                     - label:
+                        id: lbl_lang_name
                         align: CENTER
                         text: "Français"
                         text_font: txt_14
+                        text_color: 0xE8EAF0
                   on_click:
-                    - script.execute: { id: set_language, lang: 0 }
-              - button:
-                  id: btn_lang_en
-                  align: RIGHT_MID
-                  x: -178
-                  width: 80
-                  height: 30
-                  radius: 15
-                  bg_color: 0x22262F
-                  shadow_width: 0
-                  widgets:
-                    - label:
-                        align: CENTER
-                        text: "English"
-                        text_font: txt_14
-                  on_click:
-                    - script.execute: { id: set_language, lang: 1 }
-              - button:
-                  id: btn_lang_de
-                  align: RIGHT_MID
-                  x: -94
-                  width: 80
-                  height: 30
-                  radius: 15
-                  bg_color: 0x22262F
-                  shadow_width: 0
-                  widgets:
-                    - label:
-                        align: CENTER
-                        text: "Deutsch"
-                        text_font: txt_14
-                  on_click:
-                    - script.execute: { id: set_language, lang: 2 }
-              - button:
-                  id: btn_lang_als
-                  align: RIGHT_MID
-                  x: -10
-                  width: 80
-                  height: 30
-                  radius: 15
-                  bg_color: 0x22262F
-                  shadow_width: 0
-                  widgets:
-                    - label:
-                        align: CENTER
-                        text: "Elsässisch"
-                        text_font: txt_14
-                  on_click:
-                    - script.execute: { id: set_language, lang: 3 }
+                    - lambda: |-
+                        id(lang_from_settings) = true;
+                        id(update_lang_buttons).execute();
+                        gesture_go(id(page_lang)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN);
 
         - label:
             align: BOTTOM_MID
@@ -10666,7 +10784,7 @@ lvgl:
                         char b[24];
                         if (id(p_convection) == 0) snprintf(b, sizeof(b), "%s", tr(S_POWER_UNPLUGGED));
                         else              snprintf(b, sizeof(b), "%d W", id(p_convection));
-                        lv_label_set_text(id(lbl_p_convection), b);
+                        label_set(id(lbl_p_convection), b);
                         id(update_elements).execute();
               - label:
                   x: 20
@@ -10710,7 +10828,7 @@ lvgl:
                         char b[24];
                         if (id(p_grill) == 0) snprintf(b, sizeof(b), "%s", tr(S_POWER_UNPLUGGED));
                         else              snprintf(b, sizeof(b), "%d W", id(p_grill));
-                        lv_label_set_text(id(lbl_p_grill), b);
+                        label_set(id(lbl_p_grill), b);
                         id(update_elements).execute();
               - label:
                   x: 20
@@ -10754,7 +10872,7 @@ lvgl:
                         char b[24];
                         if (id(p_bottom) == 0) snprintf(b, sizeof(b), "%s", tr(S_POWER_UNPLUGGED));
                         else              snprintf(b, sizeof(b), "%d W", id(p_bottom));
-                        lv_label_set_text(id(lbl_p_bottom), b);
+                        label_set(id(lbl_p_bottom), b);
                         id(update_elements).execute();
               - label:
                   x: 20
@@ -10797,7 +10915,7 @@ lvgl:
                         id(relay_min_s) = (int) x;
                         char b[12];
                         snprintf(b, sizeof(b), "%d s", id(relay_min_s));
-                        lv_label_set_text(id(lbl_t_min), b);
+                        label_set(id(lbl_t_min), b);
 
         - label:
             align: BOTTOM_MID

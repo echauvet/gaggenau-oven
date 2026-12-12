@@ -1,11 +1,16 @@
-# Gitignore settings for ESPHome
-# This is an example and may include too much for your use-case.
-# You can modify this file to suit your needs.
+# ESPHome: build cache and secrets (Wi-Fi, API keys)
 /.esphome/
 /secrets.yaml
-flash*
+
+# Build / flash logs
+flash*.log
+
+# Python
 __pycache__/
 *.pyc
 
-# MCP server: generated TLS certificate and key
+# Generated files (comments must stay on their own line in this file)
+# - tools/gen_chime.py: preview of the synthesized chime
+/chime_preview.wav
+# - MCP server: self-signed TLS certificate and its private key
 mcp/certs/

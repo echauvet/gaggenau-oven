@@ -25,7 +25,7 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes
 |---|---|
 | **Cooking** | Setpoint, preheat, timer, convection / bottom / grill, PID regulation with autotune, resume after a power cut or an update |
 | **Bluetooth probes** | Up to 3 devices: K1, Inkbird / iBBQ, MEATER, Weber iGrill, standard GATT, BTHome, Xiaomi; **unknown devices learned by themselves**; battery and remaining time, tip alarm |
-| **Screen** | 4 languages, colour themes, charts, sleep clock, date and time setting for ovens without network |
+| **Screen** | 9 languages, colour themes, charts, sleep clock, date and time setting for ovens without network |
 | **Network** | Wi-Fi remembered on the device, captive portal per oven, OTA updates, Home Assistant |
 | **Without wiring** | A thermal model emulates the oven: everything can be tried before touching mains |
 | **AI control** | An [MCP server](mcp/README.md) lets an AI assistant read and drive the oven (heating only with explicit confirmation) |
@@ -73,23 +73,33 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes
 
 ### Languages
 
-French, English, German and Alsatian, switched at once from the screen or Home Assistant.
+Nine languages, switched at once from the screen or Home Assistant: French, English, German, Alsatian, Spanish, Portuguese, Italian, Croatian and Ukrainian. Dates follow each language's own order.
 
 <table>
   <tr>
     <td align="center" width="50%">
+      <img src="docs/images/lang.png" alt="Language page: a 3 by 3 grid of the nine languages, each written in its own language, Português framed as the current one.">
+      <br><sub><b>Language page</b> · first start, or Settings › Display</sub>
+    </td>
+    <td align="center" width="50%">
       <img src="docs/images/fr_menu.png" alt="Settings menu in French: Écran, Son, Thème, Four, Wi-Fi, Sonde BT, Date et heure, Infos.">
       <br><sub><b>Français</b></sub>
     </td>
-    <td align="center" width="50%">
-      <img src="docs/images/de_display.png" alt="Display settings in German: brightness and touch sensitivity sliders, and the language row with Français, English, Deutsch selected, Elsässisch.">
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="docs/images/uk_main.png" alt="Main screen in Ukrainian: oven off at 20 degrees, timer 20:00, Bluetooth probe tip 19.3 degrees, and the start button ПУСК.">
+      <br><sub><b>Українська</b></sub>
+    </td>
+    <td align="center">
+      <img src="docs/images/de_time.png" alt="Date and time page in German: Tag, Monat, Jahr, Stunde, Minute, and the date Samstag, 12. Dezember 2026.">
       <br><sub><b>Deutsch</b></sub>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <img src="docs/images/de_time.png" alt="Date and time page in German: Tag, Monat, Jahr, Stunde, Minute, and the date Samstag, 12. Dezember 2026.">
-      <br><sub><b>Deutsch</b></sub>
+      <img src="docs/images/es_sleep.png" alt="Sleep screen in Spanish: large clock and the date Sábado 12 de diciembre.">
+      <br><sub><b>Español</b></sub>
     </td>
     <td align="center">
       <img src="docs/images/als_main.png" alt="Main screen in Alsatian while preheating: VORHEIZE, PARAT IN 00:40, oven at 169.4 degrees towards 180, and the ÀNHALTE stop button.">
@@ -170,7 +180,31 @@ The oven's original thermostat stays in charge whatever the assistant asks.
 
 ## Development
 
-Work happens on **`dev`**; **`main`** is protected and receives pull requests only. Code and comments are in English, screen texts in `i18n.h` (one column per language).
+```
+four.yaml              ESPHome configuration (build settings at the top)
+instrumentation.yaml   diagnostic package (off in production builds)
+firmware/              C++ headers, by domain
+  core/                on-screen texts (i18n.h), changelog, boot, system info
+  oven/                resume after power loss, PID autotune, energy, charts
+  bt/                  Bluetooth probes and sensors, manufacturer lookup
+  ui/                  page transitions, splash, Wi-Fi page, animations
+  audio/               synthesized sounds
+esphome_ext/           local copies of ESPHome components (font, captive portal, dual-core LVGL)
+components/            SIMD drawing routines for LVGL
+tools/                 generators (icons, sounds, manufacturer table, wiring) and version bump
+tests/                 on-device validation, multilingual screenshots, MCP check
+mcp/                   MCP server (AI control)
+```
+
+| Command (from the repository root) | Does |
+|---|---|
+| `python tools/bump_version.py` | next firmware version, before each build |
+| `esphome run four.yaml --device four-g.local` | build and flash over the air |
+| `python tests/validate.py` | firmware running (no rollback), health, every page and action, log |
+| `python tests/screenshots.py out/ fr de uk` | screenshots in the given languages (instrumented build) |
+| `python tests/mcp_smoke.py` | read-only check of the MCP server against the oven |
+
+Work happens on **`dev`**; **`main`** is protected and receives pull requests only. Code and comments are in English; every screen text lives in `firmware/core/i18n.h`, one column per language. Code aims at clean and lean: labels are only rewritten when their text changes (`label_set`), fonts carry only the characters the texts use, history buffers live in PSRAM.
 
 ## License
 

@@ -24,7 +24,7 @@ from PIL import Image, ImageChops, ImageDraw
 WIDTH = 400      # final logo width (px); height follows the aspect ratio
 MARGIN = 2       # black border around the letters (px)
 X = 8            # supersampling factor
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons", "logo_stencil.png")
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "icons", "logo_stencil.png")
 
 PATH = (
     "M 869.59813,1075.725 C 863.58651,1075.725 858.72313,1080.5885 858.72313,1086.6 C 858.72313,1092.6114 "

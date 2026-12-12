@@ -4,6 +4,15 @@
 #pragma once
 
 static const char FW_CHANGES[] =
+    "- 9 languages: Spanish, Portuguese, Italian, Croatian and Ukrainian added; "
+    "dates in each language's order. Language page as a 3 x 3 grid, also opened "
+    "from Settings > Display (button with the current language).\n"
+    "- Fonts: only the extra characters the texts use (Croatian letters, "
+    "Ukrainian Cyrillic); long sleep-screen dates switch to a smaller font.\n"
+    "- Faster screens: a label is only rewritten when its text changes (Info "
+    "page at rest: drawing 14 % -> 1 % of a core).\n"
+    "- Project sorted into folders: firmware/ (core, oven, bt, ui, audio), "
+    "tools/, tests/ (validation, multilingual screenshots, MCP check).\n"
     "- Date and time page: day, month, year, hour and minute (was the time only), "
     "the date in words to check it; also from a new tile of the settings menu "
     "\"Date & time\" (for an oven that never gets network time).\n"

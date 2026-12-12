@@ -22,6 +22,7 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/preferences.h"
 #include "lvgl.h"
+#include "anim_step.h"   // label_set()
 #include "i18n.h"
 #include "instrumentation.h"   // FW_INSTRUMENTED
 #include "oui.h"               // manufacturer from the MAC address
@@ -2039,17 +2040,17 @@ static inline void alarm_show(const char *title, const char *sub, const char *ok
   lv_obj_set_style_border_color(card, lv_color_hex(0xFF5A5A), 0);
   lv_obj_set_scrollable(card, false);
   lv_obj_t *ic = lv_label_create(card);
-  lv_label_set_text(ic, LV_SYMBOL_BELL);
+  label_set(ic, LV_SYMBOL_BELL);
   lv_obj_set_style_text_font(ic, f_icon, 0);
   lv_obj_set_style_text_color(ic, lv_color_hex(0xFF5A5A), 0);
   lv_obj_align(ic, LV_ALIGN_TOP_MID, 0, 16);
   lv_obj_t *t = lv_label_create(card);
-  lv_label_set_text(t, title);
+  label_set(t, title);
   lv_obj_set_style_text_font(t, f_title, 0);
   lv_obj_set_style_text_color(t, lv_color_hex(0xFFFFFF), 0);
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 56);
   lv_obj_t *st = lv_label_create(card);
-  lv_label_set_text(st, sub);
+  label_set(st, sub);
   lv_obj_set_style_text_font(st, f_sub, 0);
   lv_obj_set_style_text_color(st, lv_color_hex(0xC9CDD6), 0);
   lv_obj_align(st, LV_ALIGN_TOP_MID, 0, 92);
@@ -2060,7 +2061,7 @@ static inline void alarm_show(const char *title, const char *sub, const char *ok
   lv_obj_set_style_bg_color(b, lv_color_hex(0xE0263A), 0);
   lv_obj_set_style_shadow_width(b, 0, 0);
   lv_obj_t *bl = lv_label_create(b);
-  lv_label_set_text(bl, ok);
+  label_set(bl, ok);
   lv_obj_set_style_text_font(bl, f_sub, 0);
   lv_obj_set_style_text_color(bl, lv_color_hex(0xFFFFFF), 0);
   lv_obj_center(bl);
@@ -2229,7 +2230,7 @@ static inline void cand_frame(const char *pre, const uint8_t *d, size_t n) {
   if (disc_frame_lbl_ != nullptr) {
     char t[140];
     disc_frame_text_(t, sizeof(t));
-    lv_label_set_text(disc_frame_lbl_, t);
+    label_set(disc_frame_lbl_, t);
   }
 }
 static bool cand_random_ = false;   // candidate's address random: no manufacturer
@@ -2277,7 +2278,7 @@ static void disc_tick_(lv_timer_t *) {
   if (--disc_left_ > 0) {   // countdown on the IGNORE button
     char t[40];
     snprintf(t, sizeof(t), "%s (%d)", disc_ign_txt_, disc_left_);
-    if (disc_ign_lbl_ != nullptr) lv_label_set_text(disc_ign_lbl_, t);
+    if (disc_ign_lbl_ != nullptr) label_set(disc_ign_lbl_, t);
     return;
   }
   // no answer: remembered for a later pairing from the probe page
@@ -2314,12 +2315,12 @@ static inline void disc_show(const char *title, const char *add_txt, const char 
   lv_obj_set_style_border_color(card, lv_color_hex(0x5A9BFF), 0);
   lv_obj_set_scrollable(card, false);
   lv_obj_t *ic = lv_label_create(card);
-  lv_label_set_text(ic, LV_SYMBOL_BLUETOOTH);
+  label_set(ic, LV_SYMBOL_BLUETOOTH);
   lv_obj_set_style_text_font(ic, f_icon, 0);
   lv_obj_set_style_text_color(ic, lv_color_hex(0x5A9BFF), 0);
   lv_obj_align(ic, LV_ALIGN_TOP_MID, 0, 14);
   lv_obj_t *t = lv_label_create(card);
-  lv_label_set_text(t, title);
+  label_set(t, title);
   lv_obj_set_style_text_font(t, f_title, 0);
   lv_obj_set_style_text_color(t, lv_color_hex(0xFFFFFF), 0);
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 54);
@@ -2327,7 +2328,7 @@ static inline void disc_show(const char *title, const char *add_txt, const char 
   mac_format(cand_mac_, m);
   snprintf(sub, sizeof(sub), "%s   %s", cand_name_, m);
   lv_obj_t *st = lv_label_create(card);
-  lv_label_set_text(st, sub);
+  label_set(st, sub);
   lv_obj_set_style_text_font(st, f_sub, 0);
   lv_obj_set_style_text_color(st, lv_color_hex(0xC9CDD6), 0);
   lv_obj_align(st, LV_ALIGN_TOP_MID, 0, 88);
@@ -2337,14 +2338,14 @@ static inline void disc_show(const char *title, const char *add_txt, const char 
   proto_vendor(pv, sizeof(pv), cand_fmt_, cand_mac_, cand_random_, cand_company_);
   snprintf(pr, sizeof(pr), tr(S_FMT_DISC_PROTO), pv);
   lv_obj_t *pl = lv_label_create(card);
-  lv_label_set_text(pl, pr);
+  label_set(pl, pr);
   lv_obj_set_style_text_font(pl, f_small, 0);
   lv_obj_set_style_text_color(pl, lv_color_hex(0x9AA0AD), 0);
   lv_obj_align(pl, LV_ALIGN_TOP_MID, 0, 116);
   char fr[140];
   disc_frame_text_(fr, sizeof(fr));
   lv_obj_t *fl = lv_label_create(card);
-  lv_label_set_text(fl, fr);
+  label_set(fl, fr);
   lv_obj_set_width(fl, 410);
   lv_label_set_long_mode(fl, LV_LABEL_LONG_MODE_WRAP);
   lv_obj_set_style_text_align(fl, LV_TEXT_ALIGN_CENTER, 0);
@@ -2363,11 +2364,11 @@ static inline void disc_show(const char *title, const char *add_txt, const char 
     lv_obj_set_style_bg_color(bt, lv_color_hex(add ? 0x2F6FD6 : 0x2A2F3A), 0);
     lv_obj_t *bl = lv_label_create(bt);
     if (add) {
-      lv_label_set_text(bl, add_txt);
+      label_set(bl, add_txt);
     } else {   // IGNORE, with the countdown (disc_tick_())
       char txt[40];
       snprintf(txt, sizeof(txt), "%s (%d)", ign_txt, DISC_TIMEOUT_S);
-      lv_label_set_text(bl, txt);
+      label_set(bl, txt);
       disc_ign_lbl_ = bl;
     }
     lv_obj_set_style_text_font(bl, f_sub, 0);
@@ -2484,8 +2485,8 @@ static inline Row &row_add() {
   lv_obj_set_style_text_font(r.info, info_font_, LV_PART_MAIN);
   lv_obj_set_style_text_color(r.info, lv_color_hex(0x7D8391), LV_PART_MAIN);
   lv_obj_align(r.info, LV_ALIGN_RIGHT_MID, -16, 0);
-  lv_label_set_text(r.name, "");
-  lv_label_set_text(r.info, "");
+  label_set(r.name, "");
+  label_set(r.info, "");
   rows.push_back(r);
   return rows.back();
 }
@@ -2510,8 +2511,8 @@ static inline void rows_update(uint32_t accent) {
       if (d->rssi == ble_scan::NOT_HEARD) snprintf(sig, sizeof(sig), "--");
       else snprintf(sig, sizeof(sig), "%d dBm", d->rssi);
       snprintf(info, sizeof(info), "%s%s%s   %s", tag, tag[0] ? "   " : "", sig, d->mac);
-      if (strcmp(lv_label_get_text(r.name), nm.c_str()) != 0) lv_label_set_text(r.name, nm.c_str());
-      if (strcmp(lv_label_get_text(r.info), info) != 0) lv_label_set_text(r.info, info);
+      if (strcmp(lv_label_get_text(r.name), nm.c_str()) != 0) label_set(r.name, nm.c_str());
+      if (strcmp(lv_label_get_text(r.info), info) != 0) label_set(r.info, info);
       uint32_t c = s == sel ? accent : (s >= 0 ? 0x5A606C : 0xE8EAF0);
       lv_obj_set_style_text_color(r.name, lv_color_hex(c), LV_PART_MAIN);
       snprintf(r.mac, sizeof(r.mac), "%s", d->mac);

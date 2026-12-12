@@ -16,6 +16,6 @@ d.line((c, c, c, c - r * 0.62), fill=(255, 255), width=int(3 * S))          # ho
 d.line((c, c, c + r * 0.48, c + r * 0.2), fill=(255, 255), width=int(3 * S))  # minute hand
 d.ellipse((c - 2 * S, c - 2 * S, c + 2 * S, c + 2 * S), fill=(255, 255))
 img = img.resize((W, W), Image.LANCZOS)
-out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons", "clock_menu.png")
+out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "icons", "clock_menu.png")
 img.save(out)
 print("->", out)

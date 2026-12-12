@@ -11,6 +11,7 @@
 #include <cstdio>
 #include "esp_attr.h"
 #include "lvgl.h"
+#include "anim_step.h"   // label_set()
 
 #define G_N 120
 
@@ -194,9 +195,9 @@ static inline void charts_update(lv_obj_t *cv_t, lv_obj_t *cv_d, lv_obj_t *l_tem
   }
   char b[12];
   snprintf(b, sizeof(b), "%.0f°", vmax);
-  lv_label_set_text(lbl_tmax, b);
+  label_set(lbl_tmax, b);
   snprintf(b, sizeof(b), "%.0f°", vmin);
-  lv_label_set_text(lbl_tmin, b);
+  label_set(lbl_tmin, b);
   snprintf(b, sizeof(b), "%.0f W", pmax);
-  lv_label_set_text(lbl_pmax, b);
+  label_set(lbl_pmax, b);
 }

@@ -20,7 +20,7 @@ esphome:
     # dispatch) routed to lv_prof_hooks.h -> sysinfo.h (lvprof). STYLE stays
     # off (called for every style lookup: far too frequent).
     - -DLV_USE_PROFILER=1
-    - -DLV_PROFILER_INCLUDE=\"C:/Users/Eric/esphome/lv_prof_hooks.h\"
+    - -DLV_PROFILER_INCLUDE=\"C:/Users/Eric/esphome/firmware/core/lv_prof_hooks.h\"
     - -DLV_PROFILER_REFR=1
     - -DLV_PROFILER_LAYOUT=1
     - -DLV_PROFILER_DRAW=1
@@ -193,7 +193,9 @@ api:
                     {id(page_powers)->obj, "powers"},     {id(page_setpoint)->obj, "setpoint"},
                     {id(page_timer)->obj, "timer"},       {id(page_sleep)->obj, "sleep"},
                     {id(page_settime)->obj, "settime"},   {id(page_settings_menu)->obj, "menu"},
-                    {id(page_wifi)->obj, "wifi"},         {id(page_wifi_pass)->obj, "wifipass"}};
+                    {id(page_wifi)->obj, "wifi"},         {id(page_wifi_pass)->obj, "wifipass"},
+                    {id(page_lang)->obj, "lang"},         {id(page_autotune)->obj, "autotune"},
+                    {id(page_alert)->obj, "alert"}};
                 for (auto &p : pages)
                   if (pg == p.second) {
                     if (p.first == id(page_info)->obj) id(update_info).execute();

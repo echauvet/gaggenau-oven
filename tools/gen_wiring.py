@@ -153,7 +153,7 @@ notes = [
 for i, t in enumerate(notes):
     d.text((30, 730 + i * 18 - 0), t, font=font(15), fill=INK)
 
-out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "images", "wiring.png")
+out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "images", "wiring.png")
 os.makedirs(os.path.dirname(out), exist_ok=True)
 img.save(out, optimize=True)
 print("->", out)

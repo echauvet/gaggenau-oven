@@ -25,7 +25,7 @@ SIZE = 40        # final size (px)
 X = 8            # supersampling factor
 T = SIZE * X
 STROKE = 17      # stroke width at 8x scale (~2 px final)
-FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons")
+FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "icons")
 
 
 def new_canvas():

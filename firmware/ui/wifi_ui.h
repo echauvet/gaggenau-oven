@@ -27,6 +27,7 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/preferences.h"
 #include "lvgl.h"
+#include "anim_step.h"   // label_set()
 #include "i18n.h"
 
 // Private member access: ESPHome's list of networks (sta_)
@@ -286,8 +287,8 @@ static inline Row &row_add_() {
     lv_obj_align(o, LV_ALIGN_RIGHT_MID, -16 - (3 - b) * 7, (18 - bh) / 2);
     r.bar[b] = o;
   }
-  lv_label_set_text(r.name, "");
-  lv_label_set_text(r.info, "");
+  label_set(r.name, "");
+  label_set(r.info, "");
   rows_.push_back(r);
   return rows_.back();
 }
@@ -353,8 +354,8 @@ static inline void rows_update(uint32_t accent) {
       snprintf(info, sizeof(info), "%s%s%s", saved ? tr(S_WIFI_SAVED) : "", saved && !it.auth ? "  " : "",
                it.auth ? "" : tr(S_WIFI_OPEN));
     bars_set_(r, it.visible ? bars_(it.rssi) : 0);
-    if (strcmp(lv_label_get_text(r.name), it.ssid.c_str()) != 0) lv_label_set_text(r.name, it.ssid.c_str());
-    if (strcmp(lv_label_get_text(r.info), info) != 0) lv_label_set_text(r.info, info);
+    if (strcmp(lv_label_get_text(r.name), it.ssid.c_str()) != 0) label_set(r.name, it.ssid.c_str());
+    if (strcmp(lv_label_get_text(r.info), info) != 0) label_set(r.info, info);
     bool in_use = it.ssid == cur;
     lv_color_t nc = lv_color_hex(in_use ? accent : (it.visible ? 0xE8EAF0 : 0x7D8391));
     if (!lv_color_eq(lv_obj_get_style_text_color(r.name, LV_PART_MAIN), nc))   // no restyle every second
