@@ -83,12 +83,19 @@ The oven is a Home Assistant device, so assistants reach it through Home Assista
 | Want | Way |
 |---|---|
 | 📱 See and control it | Home Assistant app |
-| 🗣️ "Hey Google, oven temperature?" | Home Assistant Cloud → Google Assistant or Alexa |
+| 🎙️ Voice, free and local | **Assist** in the Home Assistant app (below) |
+| 🗣️ "Hey Google, oven temperature?" | Home Assistant Cloud (subscription) → Google Assistant or Alexa |
 | 💬 A conversational AI | Assist in Home Assistant, with Gemini, Claude or ChatGPT as its conversation agent |
 
 > [!CAUTION]
 > Expose only readings (temperatures, probe, timer) to voice assistants. The **Oven** switch also starts heating:
 > keep it unexposed, and expose [this script](docs/home-assistant/stop_oven.yaml) instead, which only turns it off.
+
+**Assist in three steps** (no Google, no subscription):
+
+1. Android: Home Assistant app settings → Assistant → make it the **default digital assistant** (long press on Home opens Assist). iPhone: the Assist button of the app, or a Siri shortcut.
+2. Add [the stop script](docs/home-assistant/stop_oven.yaml), expose it (Settings → Voice assistants → Expose) and give it an alias in your language, e.g. "Arrêt du four".
+3. Say "Activate *alias*". The script's "last triggered" confirms it ran.
 
 The [MCP server](mcp/README.md) is for developer tools (Claude Code, Cursor…), not needed here.
 
