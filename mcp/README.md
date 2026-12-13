@@ -1,6 +1,6 @@
 # Oven MCP server
 
-Lets an AI assistant (Claude Code, Claude Desktop or any
+Lets an AI assistant (Claude, Gemini CLI, GitHub Copilot or any
 [MCP](https://modelcontextprotocol.io) client) read and drive the oven through
 its ESPHome native API, the same API Home Assistant uses.
 
@@ -25,22 +25,8 @@ The oven's original thermostat stays in series and in charge whatever the AI ask
 pip install -r mcp/requirements.txt
 ```
 
-Claude Code (`.mcp.json` at the root of the repository, or `claude mcp add`):
-
-```json
-{
-  "mcpServers": {
-    "gaggenau-oven": {
-      "command": "python",
-      "args": ["mcp/oven_mcp.py"],
-      "env": { "OVEN_HOST": "four-g.local" }
-    }
-  }
-}
-```
-
-Claude Desktop: the same entry in `claude_desktop_config.json`, with the full
-path to `oven_mcp.py`.
+Then declare the server in the assistant: see
+[Connecting an assistant](#connecting-an-assistant).
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -76,6 +62,110 @@ python mcp/oven_mcp.py --https      # or --http
 
 Reaching it from the Internet (for web assistants) is not provided: it would
 need a secure tunnel and is left to the owner's decision.
+
+## Connecting an assistant
+
+Two ways, whatever the assistant:
+
+- **Local (stdio)**: the assistant starts `oven_mcp.py` itself. The Python it
+  runs needs `mcp/requirements.txt`. Give the full path of the script.
+- **Network**: the server runs on its own (`--http` or `--https`, see above)
+  and the assistant connects to `http(s)://<computer>:8765/mcp` with the
+  token in an `Authorization: Bearer` header.
+
+Below, replace `/path/to/gaggenau-oven` with where the repository is.
+
+### Claude Code
+
+Nothing to do in this repository: `.mcp.json` at its root declares the server.
+Elsewhere: `claude mcp add gaggenau-oven -e OVEN_HOST=four-g.local -- python /path/to/gaggenau-oven/mcp/oven_mcp.py`.
+
+### Claude Desktop
+
+In `claude_desktop_config.json` (Windows: `%APPDATA%\Claude\`, macOS:
+`~/Library/Application Support/Claude/`), then restart the app:
+
+```json
+{
+  "mcpServers": {
+    "gaggenau-oven": {
+      "command": "python",
+      "args": ["/path/to/gaggenau-oven/mcp/oven_mcp.py"],
+      "env": { "OVEN_HOST": "four-g.local" }
+    }
+  }
+}
+```
+
+### Gemini CLI
+
+In `~/.gemini/settings.json`, the same `mcpServers` entry as Claude Desktop.
+Over the network instead:
+
+```json
+{
+  "mcpServers": {
+    "gaggenau-oven": {
+      "httpUrl": "http://192.168.1.20:8765/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+`/mcp` in Gemini CLI lists the server and its tools.
+
+### GitHub Copilot (VS Code)
+
+In `.vscode/mcp.json` of the workspace, then Copilot Chat in **Agent** mode
+(the tools show under the tools button):
+
+```json
+{
+  "servers": {
+    "gaggenau-oven": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["${workspaceFolder}/mcp/oven_mcp.py"],
+      "env": { "OVEN_HOST": "four-g.local" }
+    }
+  }
+}
+```
+
+Over the network, VS Code asks for the token once and keeps it as a secret:
+
+```json
+{
+  "inputs": [
+    { "id": "oven-token", "type": "promptString", "description": "Oven MCP token", "password": true }
+  ],
+  "servers": {
+    "gaggenau-oven": {
+      "type": "http",
+      "url": "http://192.168.1.20:8765/mcp",
+      "headers": { "Authorization": "Bearer ${input:oven-token}" }
+    }
+  }
+}
+```
+
+### Other clients
+
+Cursor, Windsurf, Continue, LM Studio and most MCP clients take the same
+`mcpServers` entry as Claude Desktop, in their own file (for example
+`.cursor/mcp.json`).
+
+### Limits
+
+- **Web assistants** (claude.ai, Gemini web, ChatGPT, Microsoft 365 Copilot)
+  only reach servers on the Internet; this server refuses public addresses on
+  purpose, so they cannot drive the oven.
+- **Self-signed HTTPS** is refused by many clients: on the home network,
+  `--http` with the token is simpler; otherwise give a trusted certificate
+  (`OVEN_MCP_CERT`, `OVEN_MCP_KEY`).
+- Whatever the assistant, heating starts only with `confirm=true` and the
+  oven's original thermostat stays in charge.
 
 ## Example
 
