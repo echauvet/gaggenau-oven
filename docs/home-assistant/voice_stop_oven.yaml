@@ -1,0 +1,27 @@
+# Home Assistant automation: Assist sentences that stop the oven.
+# Assist only knows a few built-in phrasings; these sentence triggers make
+# "arrête le four" work in any Assist (phone app, voice satellite, text).
+# Runs stop_oven.yaml, which only turns heating off.
+#
+# Add it: Settings > Automations & scenes > + Create automation >
+# Create new automation > menu (top right) > Edit in YAML > paste > Save.
+# Assist must be set to the language of the sentences
+# (Settings > Voice assistants > your assistant > Language).
+alias: Voice - stop the oven
+description: Stops the oven heating when Assist hears one of these sentences.
+mode: single
+triggers:
+  - trigger: conversation
+    command:
+      - "arrête le four"
+      - "arrête la cuisson"
+      - "éteins le four"
+      - "coupe le four"
+      - "stop the oven"
+      - "turn off the oven"
+conditions: []
+actions:
+  - action: script.turn_on
+    target:
+      entity_id: script.stop_the_oven
+  - set_conversation_response: "Four arrêté."

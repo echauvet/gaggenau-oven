@@ -94,8 +94,8 @@ The oven is a Home Assistant device, so assistants reach it through Home Assista
 **Assist in three steps** (no Google, no subscription):
 
 1. Android: Home Assistant app settings → Assistant → make it the **default digital assistant** (long press on Home opens Assist). iPhone: the Assist button of the app, or a Siri shortcut.
-2. Add [the stop script](docs/home-assistant/stop_oven.yaml), expose it (Settings → Voice assistants → Expose) and give it an alias in your language, e.g. "Arrêt du four".
-3. Say "Activate *alias*". The script's "last triggered" confirms it ran.
+2. Add [the stop script](docs/home-assistant/stop_oven.yaml) and [its voice sentences](docs/home-assistant/voice_stop_oven.yaml) (Settings → Automations & scenes, *Edit in YAML*); Assist set to your language.
+3. Say "arrête le four" (or "stop the oven"): Assist answers "Four arrêté."
 
 The [MCP server](mcp/README.md) is for developer tools (Claude Code, Cursor…), not needed here.
 
