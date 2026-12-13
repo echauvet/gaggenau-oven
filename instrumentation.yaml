@@ -25,6 +25,19 @@ esphome:
     - -DLV_PROFILER_LAYOUT=1
     - -DLV_PROFILER_DRAW=1
     - -DLV_PROFILER_STYLE=0
+    # Drawing time by kind in the swdraw tasks (firmware/core/draw_prof.h):
+    # LVGL's software drawing functions wrapped at link time
+    - -Wl,--wrap=lv_draw_sw_fill
+    - -Wl,--wrap=lv_draw_sw_border
+    - -Wl,--wrap=lv_draw_sw_box_shadow
+    - -Wl,--wrap=lv_draw_sw_label
+    - -Wl,--wrap=lv_draw_sw_image
+    - -Wl,--wrap=lv_draw_sw_layer
+    - -Wl,--wrap=lv_draw_sw_arc
+    - -Wl,--wrap=lv_draw_sw_mask_rect
+    - -Wl,--wrap=lv_draw_sw_blend
+    - -Wl,--wrap=lv_font_get_glyph_dsc_internal
+    - -Wl,--wrap=lv_text_get_next_line
 
 api:
   actions:
@@ -74,6 +87,8 @@ api:
               root["lvgl"] = b;
               objprof::summary(b, sizeof(b));
               root["objs"] = b;
+              draw_prof::summary(b, sizeof(b));
+              root["draw"] = b;   // swdraw tasks, by kind of work
               root["fps"] = task_stats::smooth_.fps;
               root["frame_max_ms"] = task_stats::smooth_.frame_max_ms;
               root["gap_max_ms"] = task_stats::smooth_.gap_max_ms;

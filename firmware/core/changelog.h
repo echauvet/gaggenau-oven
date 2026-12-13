@@ -1,185 +1,205 @@
 // Main changes of the current release, shown at the bottom of the Info page
 // (after the errors), in English. Update at EACH release (user's request,
 // 2026-12-03): newest first, short lines.
+// One string per entry: one LVGL label each (changes_fill()), so the page
+// only lays out and draws the entries in view while it scrolls.
 #pragma once
 
-static const char FW_CHANGES[] =
+#include "lvgl.h"
+
+static const char *const FW_CHANGES[] = {
+    "- Smoother Info page scrolling: these notes are drawn entry by entry (the "
+    "line breaks of one 13 KB text were recomputed for every frame).",
     "- 9 languages: Spanish, Portuguese, Italian, Croatian and Ukrainian added; "
     "dates in each language's order. Language page as a 3 x 3 grid, also opened "
-    "from Settings > Display (button with the current language).\n"
+    "from Settings > Display (button with the current language).",
     "- Fonts: only the extra characters the texts use (Croatian letters, "
-    "Ukrainian Cyrillic); long sleep-screen dates switch to a smaller font.\n"
+    "Ukrainian Cyrillic); long sleep-screen dates switch to a smaller font.",
     "- Faster screens: a label is only rewritten when its text changes (Info "
-    "page at rest: drawing 14 % -> 1 % of a core).\n"
+    "page at rest: drawing 14 % -> 1 % of a core).",
     "- Project sorted into folders: firmware/ (core, oven, bt, ui, audio), "
-    "tools/, tests/ (validation, multilingual screenshots, MCP check).\n"
+    "tools/, tests/ (validation, multilingual screenshots, MCP check).",
     "- Date and time page: day, month, year, hour and minute (was the time only), "
     "the date in words to check it; also from a new tile of the settings menu "
-    "\"Date & time\" (for an oven that never gets network time).\n"
-    "- Text fonts: whole Latin-1 set and typographic characters.\n"
+    "\"Date & time\" (for an oven that never gets network time).",
+    "- Text fonts: whole Latin-1 set and typographic characters.",
     "- German and Alsatian added (Settings > Display, first boot page, Home "
     "Assistant \"Display language\"); date \"Montag, 12. Dezember\" style; "
-    "AZERTY keyboard in Alsatian too.\n"
+    "AZERTY keyboard in Alsatian too.",
     "- Captive portal access point named after the oven: \"GAGGENAU OVEN\" + the "
-    "last two bytes of its Wi-Fi MAC (several ovens in reach).\n"
-    "- ESPHome 2026.11.3.\n"
-    "- Production build (no instrumentation).\n"
+    "last two bytes of its Wi-Fi MAC (several ovens in reach).",
+    "- ESPHome 2026.11.3.",
+    "- Production build (no instrumentation).",
     "- Battery life: samples restart at any charge (0.02 V rise, or a charge found "
-    "after a boot); measured slope kept within 1/2..2x the reference (41 h).\n"
+    "after a boot); measured slope kept within 1/2..2x the reference (41 h).",
     "- K1: the charge shown goes up when the smoothed voltage is 0.02 V above "
     "the one of the % shown (partial charge, or charged while the oven was off); "
-    "battery life samples restart then.\n"
+    "battery life samples restart then.",
     "- K1 back from its charger: for 10 min the old charge stays (the voltage is "
     "inflated by the charge, falling back within minutes), then the settled "
     "voltage 0.02 V or more above the one before counts as a recharge (a "
     "partial charge is counted). Same after a boot (charged while the oven was "
-    "off); the saved charge and life are shown meanwhile.\n"
+    "off); the saved charge and life are shown meanwhile.",
     "- Code cleanup after a review: K1 taken back from an unknown device starts "
     "afresh, oldest minute dropped first in the battery %, new-device message "
     "keeps the screen awake, charts saved after the time sync, oven name from the "
-    "portal sent only when changed, unused code removed.\n"
-    "- K1 charge: 1.80 V = 0 %, 2.70 V = 100 % (was 1.79 / 2.71 V).\n"
+    "portal sent only when changed, unused code removed.",
+    "- K1 charge: 1.80 V = 0 %, 2.70 V = 100 % (was 1.79 / 2.71 V).",
     "- Received data: manufacturer data whole, with the company name when its "
     "id is real (\"MD 012D Sony:\"); a device's own address in place of the id "
-    "shown as plain bytes (\"MD: 20 22 07 22 05 E1 ...\").\n"
+    "shown as plain bytes (\"MD: 20 22 07 22 05 E1 ...\").",
     "- Instrumented build: diag_ui gatt / gattread / gattval / gattsub / "
-    "gattwrite / gattnotes / gattsecure (GATT services of a connected device).\n"
-    "- Received data in a fixed-width font (bytes in columns).\n"
+    "gattwrite / gattnotes / gattsecure (GATT services of a connected device).",
+    "- Received data in a fixed-width font (bytes in columns).",
     "- Screen fonts: whole Latin-1 set (Ç, Œ, Ÿ, « »...) in the text fonts, French "
     "capitals in the bold ones; a character missing from a font is drawn as the "
-    "nearest letter (é -> e) or a space, never a box.\n"
+    "nearest letter (é -> e) or a space, never a box.",
     "- Captive portal: oven name limited to mDNS characters (letters, digits, "
-    "hyphen).\n"
+    "hyphen).",
     "- Battery life: smoothed voltage sampled every 5 min of connected time "
     "(timestamped, by MAC), slope over the last 6 h. Shown as soon as the "
     "charge is known: reference rate (full in 41 h) first, the measured slope "
-    "taking over within 2 h (was: 3 steps of 0.03 V, hours).\n"
+    "taking over within 2 h (was: 3 steps of 0.03 V, hours).",
     "- A device moved to another slot keeps its history, state, alarm and "
-    "learned fields (all stored by MAC; erased only by FORGET).\n"
+    "learned fields (all stored by MAC; erased only by FORGET).",
     "- Protected value refused (earbuds battery): link encryption asked, then "
-    "read again.\n"
+    "read again.",
     "- Probe page: \"RECEIVED DATA\" section below the nearby devices (page "
-    "scrolls): the last 10 frames with their time, newest first.\n"
-    "- K1 offline after 10 s without a frame (other devices: Info setting).\n"
-    "- Paired devices listened to from the boot (was 15 s after).\n"
+    "scrolls): the last 10 frames with their time, newest first.",
+    "- K1 offline after 10 s without a frame (other devices: Info setting).",
+    "- Paired devices listened to from the boot (was 15 s after).",
     "- New device proposed during sleep too (the screen wakes up); BTHome v1 "
-    "sensors never proposed (pairable from the scan list).\n"
+    "sensors never proposed (pairable from the scan list).",
     "- Instrumented build: diag_ui \"ble\" (advertisement cost, slot internals, "
-    "battery life steps).\n"
+    "battery life steps).",
     "- Probe page: device whose values are not known yet (earbuds, protocol "
-    "being learned): no value captions, the battery alone.\n"
+    "being learned): no value captions, the battery alone.",
     "- Probe page and \"Probe N raw data\": also the last manufacturer data not "
-    "decoded (to identify a device, e.g. a battery in it).\n"
+    "decoded (to identify a device, e.g. a battery in it).",
     "- Manufacturer also from the Bluetooth company id of the advertisements "
-    "(4,088 companies, 29 kB) when the address is random (Sony earbuds...).\n"
+    "(4,088 companies, 29 kB) when the address is random (Sony earbuds...).",
     "- Google Fast Pair (earbuds, headphones): recognised, battery of the earbuds "
-    "when sent; never proposed, no learning.\n"
+    "when sent; never proposed, no learning.",
     "- Info charts and error log also saved every minute while cooking: kept "
-    "after a power loss.\n"
+    "after a power loss.",
     "- Info charts and error log kept across an update or a restart (saved with "
     "the time at shutdown; the reboot shown as a gap in the charts, dropped "
-    "after more than 10 min).\n"
-    "- Probe page: manufacturer on the state line (\"Probe connected\").\n"
+    "after more than 10 min).",
+    "- Probe page: manufacturer on the state line (\"Probe connected\").",
     "- Manufacturer from the MAC address (IEEE registry, 40,000 prefixes, "
     "compressed: 282 kB) after the protocol on the probe page and in the "
-    "new-device message (public addresses only).\n"
+    "new-device message (public addresses only).",
     "- Unknown protocol: the whole frame shown (address included), up to a full "
-    "31-byte advertisement.\n"
-    "- Version 1.2. Startup sound at 70 % after a factory reset (was 100 %).\n"
+    "31-byte advertisement.",
+    "- Version 1.2. Startup sound at 70 % after a factory reset (was 100 %).",
     "- K1-BT probe never switched to learning (\"Auto\") when its first frame is "
-    "late (several connections); the 8 s wait counts from the notifications on.\n"
+    "late (several connections); the 8 s wait counts from the notifications on.",
     "- K1-BT advertisement decoded (MAC, tip, ambient, voltage): values even "
     "without a connection; a K1 taken for an unknown device (\"Auto\") becomes a "
-    "K1 again (voltage, its battery curve).\n"
+    "K1 again (voltage, its battery curve).",
     "- Learning of unknown devices: their own address at the start of an "
     "advertisement (whole, reversed, or split with the company id) is skipped, "
     "never taken for a value (a K1 address byte was read as 34 % battery). "
-    "Devices learned before are learned again.\n"
+    "Devices learned before are learned again.",
     "- Probe page: protocol of a connected device (K1, iBBQ, MEATER) shown as soon "
-    "as it is recognised, in any slot.\n"
+    "as it is recognised, in any slot.",
     "- SCAN: list shown at once, listening 31 % of the time (was 10 % with no "
     "device paired); the scan goes on after a pairing, stopped only by the user "
     "(SEARCHING button, close, page left); a device already in a slot is not "
     "paired again (its connection was dropped). Slot shown: ringed in the accent "
-    "color, the ring pulsing during the scan.\n"
-    "- New probe message: recognised protocol and last frame received (live).\n"
-    "- Probe page: K1 battery voltage next to the battery icon (was the raw value).\n"
-    "- Probe page: detected protocol in brackets after the address.\n"
+    "color, the ring pulsing during the scan.",
+    "- New probe message: recognised protocol and last frame received (live).",
+    "- Probe page: K1 battery voltage next to the battery icon (was the raw value).",
+    "- Probe page: detected protocol in brackets after the address.",
     "- Unknown devices: the battery is learned too (a % byte, or 16-bit millivolts), "
-    "next to the temperatures; given once the learning is fixed, only when clear.\n"
+    "next to the temperatures; given once the learning is fixed, only when clear.",
     "- K1 probe: bytes 4-5 are the battery voltage (LTO cell, 1/100 V); charge linear "
     "from 1.79 V (0 %) to 2.71 V (100 %) (now 1.80 / 2.70 V); voltage strongly smoothed (readings far "
     "from the median dropped, means of 10+ readings, 10 min median, 20 min average); Home "
-    "Assistant \"Probe N voltage\" in volts (was \"charge raw\").\n"
+    "Assistant \"Probe N voltage\" in volts (was \"charge raw\").",
     "- Device seen as K1 but sending no K1 frame within 8 s: learned like an "
-    "unknown device.\n"
-    "- Plant sensors (Mi Flora / Flower Care) never proposed as probes.\n"
-    "- Old Bluetooth data migration (before 1.1.105) removed.\n"
-    "- French: \"PRÊT DANS\" (the oven) instead of \"PRÊTE DANS\".\n"
+    "unknown device.",
+    "- Plant sensors (Mi Flora / Flower Care) never proposed as probes.",
+    "- Old Bluetooth data migration (before 1.1.105) removed.",
+    "- French: \"PRÊT DANS\" (the oven) instead of \"PRÊTE DANS\".",
     "- Proposed Bluetooth device left without an answer: remembered, listed first "
-    "(\"Suggested\") in the scan results of the probe page, paired with one tap.\n"
-    "- LVGL messages logged whole (they were cut at the first parenthesis).\n"
-    "- Main screen: the setpoint in the gauge no longer blinks.\n"
+    "(\"Suggested\") in the scan results of the probe page, paired with one tap.",
+    "- LVGL messages logged whole (they were cut at the first parenthesis).",
+    "- Main screen: the setpoint in the gauge no longer blinks.",
     "- Full code review: comments, dead code, BTHome v2 sizes, IEEE float special "
-    "values, splash end, sleep on the language page.\n"
+    "values, splash end, sleep on the language page.",
     "- Build without any warning: LVGL 9.6 flag functions, buffer sizes, image format "
-    "of ESPHome 2026.11.\n"
+    "of ESPHome 2026.11.",
     "- New supported Bluetooth probe in reach: proposed (ADD to a free slot / IGNORE); "
-    "no answer within 15 s: not now.\n"
-    "- Oven language also chosen in the captive portal (page switches at once).\n"
-    "- Keyboard: AZERTY in French, QWERTY in English.\n"
-    "- Time: 24 h in French, 12 h AM / PM in English (top bar, sleep screen, end times).\n"
+    "no answer within 15 s: not now.",
+    "- Oven language also chosen in the captive portal (page switches at once).",
+    "- Keyboard: AZERTY in French, QWERTY in English.",
+    "- Time: 24 h in French, 12 h AM / PM in English (top bar, sleep screen, end times).",
     "- Oven name: set in Info (EDIT) or in the captive portal; shown on the boot "
-    "splash and sent to Home Assistant (\"Oven name\").\n"
+    "splash and sent to Home Assistant (\"Oven name\").",
     "- RESET EVERYTHING erases all persistent data (settings, Wi-Fi networks, "
     "Bluetooth pairings and history, language, energy, autotune): like a new oven. "
-    "Factory values gathered at the top of the configuration.\n"
+    "Factory values gathered at the top of the configuration.",
     "- Main screen probe line: ambient shown as its value alone (gray); the whole "
-    "probe area is one touch zone.\n"
+    "probe area is one touch zone.",
     "- Fix: the sleep screen came only after a cooking had been started (after a "
-    "restart the oven believed it was already asleep).\n"
+    "restart the oven believed it was already asleep).",
     "- Captive portal \"GAGGENAU OVEN\" (open access point when no known network is "
     "in reach), page in the look of the boot splash; the network chosen there joins "
-    "the remembered ones.\n"
-    "- Language page at the first boot and after a factory reset.\n"
-    "- Info: RESTART button (press twice) under RESET EVERYTHING.\n"
+    "the remembered ones.",
+    "- Language page at the first boot and after a factory reset.",
+    "- Info: RESTART button (press twice) under RESET EVERYTHING.",
     "- Boot splash: animated Wi-Fi icon while connecting, clock while waiting for the "
-    "network time (instead of the step text).\n"
+    "network time (instead of the step text).",
     "- Main screen: device battery under 10 % blinks smoothly; probe line text 15 px "
-    "(the Bluetooth icon was cut in French).\n"
+    "(the Bluetooth icon was cut in French).",
     "- Code review: Wi-Fi list no longer loses a remembered network when the home "
     "network is picked; slide / fade cut short no longer ends the next one at once; "
     "fewer flash writes (energy counter, snapshots); bounded lists; Bluetooth: no "
     "memory left behind at each pairing, no overflow after 49 days; tuning values "
-    "gathered at the top of the configuration. ESPHome 2026.11.2.\n"
+    "gathered at the top of the configuration. ESPHome 2026.11.2.",
     "- Tip alarm per Bluetooth device: tap the tip temperature on the probe page; two "
     "bounds, each on / off: not below / not above. When crossed: message over any page, "
     "only once the tip has been inside the range; ring repeated until the screen is "
     "touched, screen woken up. Never acts on the oven. "
-    "Kept by MAC. Time to reach each bound estimated from the tip trend.\n"
-    "- Weber iGrill (mini, 2, 3, Pulse): authentication, 4 probes, battery.\n"
-    "- iBBQ clones sold under other names: tried when a device gives no K1 frame.\n"
+    "Kept by MAC. Time to reach each bound estimated from the tip trend.",
+    "- Weber iGrill (mini, 2, 3, Pulse): authentication, 4 probes, battery.",
+    "- iBBQ clones sold under other names: tried when a device gives no K1 frame.",
     "- Any BLE thermometer: standard Health Thermometer / Environmental Sensing / "
     "Battery Level decoded; unknown devices: temperature fields learned by themselves "
-    "from their frames (\"Auto\"), kept by MAC.\n"
+    "from their frames (\"Auto\"), kept by MAC.",
     "- Splash sound: own volume in the Sound page (\"Startup\", test button; first "
     "value = build setting splash_volume); the chord keeps resonating while Wi-Fi is "
-    "not connected, then fades out.\n"
-    "- Status bar: dots under the Bluetooth icon, one per connected device (from 2).\n"
-    "- Bigger probe line under the gauge (16 px text, icon and battery).\n"
+    "not connected, then fades out.",
+    "- Status bar: dots under the Bluetooth icon, one per connected device (from 2).",
+    "- Bigger probe line under the gauge (16 px text, icon and battery).",
     "- BBQ thermometers: Inkbird / iBBQ family (connection or broadcast), MEATER, "
-    "Combustion Inc. Protocol of a connected device found from its services.\n"
-    "- Plant sensors (Xiaomi Flower Care, MiBeacon): soil moisture shown.\n"
-    "- Up to 3 Bluetooth devices (slots 1-3 at the top of the probe page).\n"
+    "Combustion Inc. Protocol of a connected device found from its services.",
+    "- Plant sensors (Xiaomi Flower Care, MiBeacon): soil moisture shown.",
+    "- Up to 3 Bluetooth devices (slots 1-3 at the top of the probe page).",
     "- Main screen: one line under the gauge; with several devices online, the next "
-    "one scrolls in every 5 s.\n"
+    "one scrolls in every 5 s.",
     "- Passive Bluetooth sensors recognized by themselves from their advertisements "
-    "(BTHome v1/v2, pvvx, ATC1441, Xiaomi MiBeacon): temperature, humidity, battery.\n"
+    "(BTHome v1/v2, pvvx, ATC1441, Xiaomi MiBeacon): temperature, humidity, battery.",
     "- Device results (battery history and state) stored by MAC address; erased when "
-    "another device takes the slot.\n"
-    "- Last known battery level shown as soon as a device is back.\n"
-    "- Devices stay online until a set time without values (Info: 10 s to 5 min).\n"
+    "another device takes the slot.",
+    "- Last known battery level shown as soon as a device is back.",
+    "- Devices stay online until a set time without values (Info: 10 s to 5 min).",
     "- Battery: shown after 10 frames, never goes up, slow drop; time base = "
-    "connected time (kept across power cuts and updates). Battery life smoothed.\n"
-    "- Scan list: named devices only.\n"
-    "- Settings menu with icons; next page button; back to the main screen after 10 s idle.";
+    "connected time (kept across power cuts and updates). Battery life smoothed.",
+    "- Scan list: named devices only.",
+    "- Settings menu with icons; next page button; back to the main screen after 10 s idle.",
+};
+
+// Fills the release-notes box of the Info page, once. Text style (font, color,
+// line spacing) is inherited from the box; texts are static (no copy).
+static inline void changes_fill(lv_obj_t *box) {
+  if (lv_obj_get_child_count(box) != 0) return;
+  lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_style_pad_row(box, 3, 0);   // = text_line_space: same look as one text
+  for (const char *entry : FW_CHANGES) {
+    lv_obj_t *l = lv_label_create(box);
+    lv_obj_set_width(l, lv_pct(100));
+    lv_label_set_text_static(l, entry);
+  }
+}

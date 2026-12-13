@@ -210,12 +210,13 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.27"
+    version: "1.2.30"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
     - firmware/core/changelog.h   # main changes of this release (Info page, English)
     - firmware/core/instrumentation.h   # FW_INSTRUMENTED (0 without the instrumentation package)
+    - firmware/core/draw_prof.h   # drawing time by kind (instrumentation only)
     - firmware/ui/diag_pill.h   # "test running" pill (instrumentation, validate.py)
     - firmware/ui/fast_slide.h   # page slides with snapshots, screen_shown()
     - firmware/ui/anim_step.h   # opa_step(): smooth blinking capped at 25 updates/s
@@ -4043,9 +4044,10 @@ script:
           errors_text(err, sizeof(err));
           label_set(id(lbl_errors), err);
           // Release notes right under the errors (their height varies)
+          changes_fill(id(info_changes));
           lv_obj_update_layout(id(lbl_errors));
           lv_obj_align_to(id(lbl_changes_t), id(lbl_errors), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
-          lv_obj_align_to(id(lbl_changes), id(lbl_changes_t), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 6);
+          lv_obj_align_to(id(info_changes), id(lbl_changes_t), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 6);
 
   # ---- Bluetooth probe page (ble_scan.h) ---------------------------------------
   # State of the paired probe, temperatures, raw data, scan and device list
@@ -12260,13 +12262,22 @@ lvgl:
                   text_font: txt_12
                   text_color: 0x5A606C
                   text_letter_space: 3
-              - label:
-                  id: lbl_changes
+              # One label per entry (changes_fill, filled by update_info): a
+              # single 13 KB label had its line breaks re-walked from the top
+              # for every drawn chunk (70 % of a core while scrolling). The
+              # entries inherit the text style of this box (column layout set there).
+              - obj:
+                  id: info_changes
                   x: 16
                   y: 1464
                   width: 432
-                  long_mode: WRAP
-                  text: !lambda "return std::string(FW_CHANGES);"
+                  height: SIZE_CONTENT
+                  pad_all: 0
+                  radius: 0
+                  bg_opa: TRANSP
+                  border_width: 0
+                  scrollable: false
+                  clickable: false
                   text_font: txt_12
                   text_line_space: 3
                   text_color: 0x9AA0AD

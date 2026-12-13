@@ -69,7 +69,8 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   « CPU per task » : `[page]`, % par tâche, LVGL, kpx/s, rectangles les plus redessinés.
   Mesures et pilotage de l'écran **sans entité HA** (l'utilisateur ne veut pas alourdir HA) : actions
   API `diag_stats` (JSON : page, CPU par tâche, profil LVGL via `lv_prof_hooks.h`, temps par objet,
-  RAM) et `diag_ui` (`page` / `scroll`). **Après chaque flash : lancer `tests/validate.py`** (Python du
+  RAM, `draw` = temps des tâches de dessin par nature : remplissage, texte, retours à la ligne,
+  glyphes, fusion…, via `-Wl,--wrap` et `draw_prof.h`) et `diag_ui` (`page` / `scroll`). **Après chaque flash : lancer `tests/validate.py`** (Python du
   Builder, `-I`) : firmware/rollback, santé, entités, toutes les pages ouvertes et défilées, actions
   réversibles sans toucher à la cuisson (langue, thème, neige, transitions), journal ; compare à
   `perf_baseline.json` (`--save-baseline` pour la mettre à jour, `--no-wait`, `--quick`).
@@ -184,7 +185,7 @@ instrumentation.yaml    package de diagnostic (ligne `instrumentation:` de `pack
 secrets.yaml            hors dépôt
 firmware/               en-têtes C++ inclus par four.yaml (`includes:`), par domaine
   core/                 i18n.h (textes, 9 langues), changelog.h, instrumentation.h, early_boot.h,
-                        oven_name.h, sysinfo.h, errors.h, lv_prof_hooks.h
+                        oven_name.h, sysinfo.h, errors.h, lv_prof_hooks.h, draw_prof.h
   oven/                 resume.h, reboot_keep.h, pid_autotune.h, energy.h, charts.h
   bt/                   ble_scan.h (sondes, batterie, apprentissage), ble_link.h (connexions),
                         oui.h + oui_table.h (fabricant d'après la MAC)
@@ -216,6 +217,7 @@ docs/                   images du README, guide PDF
   si le texte change (sinon remesure, redessin et remise en page inutiles à chaque rafraîchissement).
 - Polices : n'ajouter que les **caractères réellement utilisés** (calculés depuis `i18n.h`), jamais
   d'alphabet complet.
+- Pas de long libellé multiligne dans une zone qui défile : le découper (un libellé par paragraphe).
 - Données historisées → PSRAM ; pas de gros tampon sur la pile de la boucle (cf. plantage 1.2.22).
 - Commentaires en anglais US, explicites ; pas de code mort.
 
@@ -321,7 +323,9 @@ docs/                   images du README, guide PDF
   « Cellier » A4:C1:38:32:3A:CC = LYWSD03MMC pvvx en BTHome v1. Seuil hors ligne réglable (Info,
   `probe_timeout_s` 10 s–5 min). Ligne unique sous la jauge, défilement vertical toutes les 5 s
   (`main_probe_box`). Dernier % connu affiché dès le retour. Liste de scan : appareils nommés.
-  **`changelog.h`** : nouveautés en anglais en bas d'Infos, **à mettre à jour à chaque version**.
+  **`changelog.h`** : nouveautés en anglais en bas d'Infos, **à mettre à jour à chaque version** ;
+  une chaîne par entrée (`FW_CHANGES[]`), un libellé chacune (`changes_fill`) : un seul long libellé
+  faisait recalculer ses retours à la ligne depuis le début à chaque image (70 % d'un cœur au défilement).
 - **2 sondes Bluetooth max** (1.1.94+) : `ble_probe::P[2]` (struct `Probe`, ble_scan.h), clients
   `probe_client` / `probe_client2`, `max_connections: 2`. Slot 1 garde les clés d'origine
   (`oven_bleprobe_v1`), slot 2 : `oven_bleprobe2_v1`. Page sonde : pastilles « BT 1 / BT 2 » en tête
