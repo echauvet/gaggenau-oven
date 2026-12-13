@@ -8,6 +8,10 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Remote control shown: an order from Home Assistant, a voice assistant or "
+    "the MCP server (oven, setpoint, timer, elements) wakes the screen and opens "
+    "a \"Remote control\" window with the state reached and the previous orders, "
+    "with a soft click; it closes by itself or on a touch.",
     "- Snow sway and wind use an interpolated sine table to reduce animation CPU load.",
     "- Failed OTA updates preserve the cooking-resume snapshot until the next write.",
     "- Smoother Info page scrolling: these notes are drawn entry by entry (the "
