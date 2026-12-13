@@ -39,11 +39,6 @@ static inline void resume_write(const CookingSnapshot &r) {
   esphome::global_preferences->sync();
 }
 
-static inline void snapshot_clear() {
-  CookingSnapshot empty{};
-  resume_write(empty);
-}
-
 // Diagnostic ("Simulate power loss" button): the next software reboot is
 // treated as a power loss (RTC_NOINIT: survives the reset)
 static RTC_NOINIT_ATTR uint32_t simulate_power_loss_magic;

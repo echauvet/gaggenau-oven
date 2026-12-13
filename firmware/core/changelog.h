@@ -8,7 +8,7 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
-    "- OTA failure preserves the cooking-resume snapshot until the next write.",
+    "- Failed OTA updates preserve the cooking-resume snapshot until the next write.",
     "- Smoother Info page scrolling: these notes are drawn entry by entry (the "
     "line breaks of one 13 KB text were recomputed for every frame).",
     "- 9 languages: Spanish, Portuguese, Italian, Croatian and Ukrainian added; "
