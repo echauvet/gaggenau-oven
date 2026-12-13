@@ -21,8 +21,9 @@ Config:  OVEN_HOST     oven address           (default four-g.local)
 
 Safety: heating only starts with an explicit confirm=true; the setpoint is
 kept within the oven's own limits; stopping is always allowed; settings that
-restart, reset or switch the real relays also need confirm=true. The oven's
-original thermostat stays in series and in charge whatever is asked here.
+restart, reset or change real relay outputs during cooking need confirm=true.
+The oven's original thermostat stays in series and in charge whatever is
+asked here.
 """
 import asyncio
 import hmac
@@ -126,10 +127,46 @@ class Oven:
 def _as_bool(v: Any) -> bool:
     if isinstance(v, bool):
         return v
-    return str(v).strip().lower() in ("1", "true", "on", "yes")
+    if isinstance(v, int) and v in (0, 1):
+        return bool(v)
+    if isinstance(v, str):
+        value = v.strip().lower()
+        if value in ("1", "true", "on", "yes"):
+            return True
+        if value in ("0", "false", "off", "no"):
+            return False
+    raise ValueError("expected a boolean (true/false, on/off, yes/no or 1/0)")
 
 
 oven = Oven()
+
+REAL_OUTPUT_SWITCHES = {"bottom heat", "grill"}
+REAL_OUTPUT_NUMBERS = {"convection power", "grill power", "bottom heat power"}
+
+
+def _real_output_change_requires_confirmation(name: str, value: Any) -> bool:
+    key = name.lower()
+    if key not in REAL_OUTPUT_SWITCHES and key not in REAL_OUTPUT_NUMBERS:
+        return False
+
+    heating = oven.get("Oven")
+    real_mode = oven.get("Real mode (physical relays)")
+    if heating is False or real_mode is False:
+        return False
+    if heating is not True or real_mode is not True:
+        return True
+
+    if key in REAL_OUTPUT_SWITCHES:
+        current = oven.get(name)
+        return current is None or _as_bool(value) != bool(current)
+    if key in REAL_OUTPUT_NUMBERS:
+        current = oven.get(name)
+        return current is None or float(value) != float(current)
+    return False
+
+
+def _confirmation_required(name: str) -> dict:
+    return {"done": False, "reason": "%s may affect real relay outputs; confirm=true is required" % name}
 
 
 def _describe(e: Any) -> dict:
@@ -189,9 +226,14 @@ async def set_timer(minutes: int) -> dict:
 
 
 @mcp.tool()
-async def set_elements(bottom: bool | None = None, grill: bool | None = None) -> dict:
-    """Selects the heating elements besides convection: bottom heat and / or grill."""
+async def set_elements(bottom: bool | None = None, grill: bool | None = None,
+                       confirm: bool = False) -> dict:
+    """Selects bottom heat and / or grill. During real-mode cooking, changing
+    relay outputs needs confirm=true."""
     await oven.connect()
+    for name, value in (("Bottom heat", bottom), ("Grill", grill)):
+        if value is not None and not confirm and _real_output_change_requires_confirmation(name, value):
+            return _confirmation_required(name)
     if bottom is not None:
         await oven.set("Bottom heat", bottom)
     if grill is not None:
@@ -225,11 +267,14 @@ async def stop_oven() -> dict:
 async def set_entity(name: str, value: str = "", confirm: bool = False) -> dict:
     """Sets any entity by its name (see list_entities): switch (on/off), number,
     select option, button (value ignored) or text. Entities that heat, restart,
-    reset or switch the real relays need confirm=true."""
+    reset need confirm=true; changes to real relay outputs during cooking do too."""
     await oven.connect()
     e = oven.entity(name)
-    if e.name.lower() in SENSITIVE and not confirm:
-        return {"done": False, "reason": "%s needs confirm=true" % e.name}
+    if not confirm:
+        if e.name.lower() in SENSITIVE:
+            return {"done": False, "reason": "%s needs confirm=true" % e.name}
+        if _real_output_change_requires_confirmation(e.name, value):
+            return _confirmation_required(e.name)
     return {"name": e.name, "value": await oven.set(e.name, value)}
 
 

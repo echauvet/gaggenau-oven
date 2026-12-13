@@ -18,8 +18,11 @@ Appareil réseau : `four-g` (`four-g.local`), friendly name « Gaggenau Oven ».
   push forcé, pas de suppression, PR obligatoire, 0 approbation) et **`dev`** (travail).
   - Travailler **sur `dev` uniquement** : commiter les changements validés sur le four (compilés sans
     avertissement, flashés, `validate.py` OK), puis `git push` (origin/dev). Jamais de commit sur `main`.
-  - Publication : c'est **l'utilisateur** qui ouvre et fusionne la PR `dev` → `main` sur github.com
-    (pas de `gh` sur le PC). Ne pas fusionner, ne pas contourner la règle.
+  - Publication (depuis le 2026-12-13, « prends la main ») : **Claude ouvre et fusionne** la PR
+    `dev` → `main` avec `tools/github_pr.py` (`open "Titre" corps.md`, puis `merge N` ; pas de `gh` sur
+    le PC, jeton de Git Credential Manager). Seulement un **build de production validé** sur le four
+    (le script refuse si `packages:` n'est pas `{}` sur origin/dev) ; corps de PR en anglais.
+    Jamais de push direct ni forcé sur `main`, ne pas toucher à sa protection.
   - Identité du dépôt : `user.email` = adresse Gmail de l'utilisateur (config locale du dépôt, déjà
     réglée) ; ne jamais commiter avec l'adresse professionnelle.
   - Jamais de secrets (`secrets.yaml`, ignoré) ; fichiers générés hors suivi (`.gitignore` :
@@ -195,7 +198,7 @@ firmware/               en-têtes C++ inclus par four.yaml (`includes:`), par do
 esphome_ext/            copies locales de composants ESPHome (font, captive_portal, lvgl_dual_core)
 components/             lvgl_simd_esp32s3 (dessin SIMD)
 icons/                  images (générées par tools/gen_*.py)
-tools/                  bump_version.py, gen_icons / gen_logo / gen_menu_icons / gen_splash_icons,
+tools/                  bump_version.py, github_pr.py, gen_icons / gen_logo / gen_menu_icons / gen_splash_icons,
                         gen_chime, gen_oui, gen_wiring (chemins relatifs à la racine du dépôt)
 tests/                  validate.py (+ perf_baseline.json), screenshots.py (captures, toutes langues),
                         mcp_smoke.py (serveur MCP en lecture seule)

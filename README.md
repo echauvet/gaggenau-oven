@@ -76,6 +76,22 @@ esphome run four.yaml
 
 1. Pick the language. 2. Join the **GAGGENAU OVEN xxxx** Wi-Fi with a phone and choose your network. 3. Add the oven in Home Assistant.
 
+## Voice and AI assistants
+
+The oven is a Home Assistant device, so assistants reach it through Home Assistant, with no code:
+
+| Want | Way |
+|---|---|
+| 📱 See and control it | Home Assistant app |
+| 🗣️ "Hey Google, oven temperature?" | Home Assistant Cloud → Google Assistant or Alexa |
+| 💬 A conversational AI | Assist in Home Assistant, with Gemini, Claude or ChatGPT as its conversation agent |
+
+> [!CAUTION]
+> Expose only readings (temperatures, probe, timer) to voice assistants. The **Oven** switch also starts heating:
+> keep it unexposed, and expose a Home Assistant script that only turns it off if you want "stop the oven".
+
+The [MCP server](mcp/README.md) is for developer tools (Claude Code, Cursor…), not needed here.
+
 ## Development
 
 ```
