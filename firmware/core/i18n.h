@@ -2736,6 +2736,80 @@
     "Dodirnite zaslon za zaustavljanje", \
     "Торкніться екрана, щоб зупинити") \
   \
+  /* ---- Remote order window (order_toast.h) ---- */ \
+  X(S_ORDER_TITLE,       "COMMANDE À DISTANCE", "REMOTE CONTROL", \
+    "FERNSTEUERUNG", \
+    "FERNSTEIERUNG", \
+    "CONTROL REMOTO", \
+    "CONTROLO REMOTO", \
+    "COMANDO REMOTO", \
+    "DALJINSKO UPRAVLJANJE", \
+    "ДИСТАНЦІЙНЕ КЕРУВАННЯ") \
+  X(S_ORDER_START,       "Four démarré", "Oven started", \
+    "Ofen gestartet", \
+    "Ofe gstàrtet", \
+    "Horno encendido", \
+    "Forno ligado", \
+    "Forno acceso", \
+    "Pećnica uključena", \
+    "Духовку увімкнено") \
+  X(S_ORDER_STOP,        "Four arrêté", "Oven stopped", \
+    "Ofen gestoppt", \
+    "Ofe àbgstellt", \
+    "Horno apagado", \
+    "Forno desligado", \
+    "Forno spento", \
+    "Pećnica isključena", \
+    "Духовку вимкнено") \
+  X(S_FMT_ORDER_SETPOINT, "Consigne : %d °C", "Target: %d °C", \
+    "Solltemperatur: %d °C", \
+    "Sollwert: %d °C", \
+    "Consigna: %d °C", \
+    "Objetivo: %d °C", \
+    "Impostazione: %d °C", \
+    "Zadano: %d °C", \
+    "Задано: %d °C") \
+  X(S_FMT_ORDER_TIMER,   "Minuteur : %d min", "Timer: %d min", \
+    "Timer: %d min", \
+    "Wecker: %d min", \
+    "Temporizador: %d min", \
+    "Temporizador: %d min", \
+    "Timer: %d min", \
+    "Timer: %d min", \
+    "Таймер: %d хв") \
+  X(S_ORDER_BOTTOM_ON,   "Sole activée", "Bottom heat on", \
+    "Unterhitze an", \
+    "Unterhitz àn", \
+    "Calor inferior activado", \
+    "Calor inferior ligado", \
+    "Calore inferiore attivato", \
+    "Donji grijač uključen", \
+    "Нижній нагрів увімкнено") \
+  X(S_ORDER_BOTTOM_OFF,  "Sole désactivée", "Bottom heat off", \
+    "Unterhitze aus", \
+    "Unterhitz üs", \
+    "Calor inferior desactivado", \
+    "Calor inferior desligado", \
+    "Calore inferiore disattivato", \
+    "Donji grijač isključen", \
+    "Нижній нагрів вимкнено") \
+  X(S_ORDER_GRILL_ON,    "Grill activé", "Grill on", \
+    "Grill an", \
+    "Grill àn", \
+    "Grill activado", \
+    "Grelhador ligado", \
+    "Grill attivato", \
+    "Grill uključen", \
+    "Гриль увімкнено") \
+  X(S_ORDER_GRILL_OFF,   "Grill désactivé", "Grill off", \
+    "Grill aus", \
+    "Grill üs", \
+    "Grill desactivado", \
+    "Grelhador desligado", \
+    "Grill disattivato", \
+    "Grill isključen", \
+    "Гриль вимкнено") \
+  \
   /* ---- Diagnostic test pill (validate.py runs, instrumentation only) ---- */ \
   X(S_FMT_DIAG_ARM,    "TOUCHER POUR LANCER LES TESTS (AUTO DANS %d S)", "TAP TO START THE TESTS (AUTO IN %d S)", \
     "TIPPEN, UM DIE TESTS ZU STARTEN (AUTO IN %d S)", \

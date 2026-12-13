@@ -210,7 +210,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.35"
+    version: "1.2.37"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -220,6 +220,7 @@ esphome:
     - firmware/ui/diag_pill.h   # "test running" pill (instrumentation, validate.py)
     - firmware/ui/fast_slide.h   # page slides with snapshots, screen_shown()
     - firmware/ui/anim_step.h   # opa_step(): smooth blinking capped at 25 updates/s
+    - firmware/ui/order_toast.h   # remote order window (Home Assistant, voice, MCP)
     - firmware/bt/oui_table.h   # MAC prefix -> manufacturer (gen_oui.py, compressed)
     - firmware/bt/oui.h
     - firmware/bt/ble_scan.h
@@ -2568,12 +2569,18 @@ switch:
     icon: mdi:stove
     lambda: return id(heating);
     turn_on_action:
+      - script.execute:
+          id: wake_on_order
+          kind: 0
       - if:
           condition:
             lambda: return !id(heating) && !(id(probe_real_selected) && !id(probe_real_ok));
           then:
             - script.execute: start_oven
     turn_off_action:
+      - script.execute:
+          id: wake_on_order
+          kind: 0
       - if:
           condition:
             lambda: return id(heating);
@@ -2587,6 +2594,9 @@ switch:
     icon: mdi:grill
     lambda: return id(grill);
     turn_on_action:
+      - script.execute:
+          id: wake_on_order
+          kind: 1
       - lambda: |-
           if (id(p_grill) == 0) return;  // element disconnected
           id(grill) = true;
@@ -2599,6 +2609,9 @@ switch:
           id(grill) = false;
           lv_obj_remove_state(id(btn_grill), LV_STATE_CHECKED);
       - script.execute: update_state
+      - script.execute:
+          id: wake_on_order
+          kind: 1
   - platform: template
     name: "Bottom heat"
     # Reflects the actual state: no state forced at boot (otherwise the
@@ -2607,6 +2620,9 @@ switch:
     icon: mdi:heating-coil
     lambda: return id(bottom);
     turn_on_action:
+      - script.execute:
+          id: wake_on_order
+          kind: 2
       - lambda: |-
           if (id(p_bottom) == 0) return;  // element disconnected
           id(bottom) = true;
@@ -2619,6 +2635,9 @@ switch:
           id(bottom) = false;
           lv_obj_remove_state(id(btn_bottom), LV_STATE_CHECKED);
       - script.execute: update_state
+      - script.execute:
+          id: wake_on_order
+          kind: 2
 
 # -----------------------------------------------------------------------------
 # Home Assistant: adjustable values
@@ -2711,6 +2730,9 @@ number:
     lambda: return id(setpoint);
     set_action:
       - script.execute:
+          id: wake_on_order
+          kind: 3
+      - script.execute:
           id: setpoint_set
           value: !lambda return (int) x;
   - platform: template
@@ -2724,6 +2746,9 @@ number:
     update_interval: 10s   # state polled for Home Assistant
     lambda: return id(timer_min);
     set_action:
+      - script.execute:
+          id: wake_on_order
+          kind: 4
       - script.execute:
           id: timer_set
           minutes: !lambda return (int) x;
@@ -3924,6 +3949,36 @@ script:
           id: backlight
           brightness: !lambda return id(bright_before);
           transition_length: 200ms
+
+  # Order from Home Assistant, voice or MCP (oven, setpoint, timer, elements):
+  # someone took control, so it is shown. A sleeping screen wakes to the main
+  # screen and the idle time restarts (sleep again after sleep_after_s without
+  # touch). The touch screen never goes through these entities.
+  # kind: 0 oven on/off, 1 grill, 2 bottom heat, 3 setpoint, 4 timer. The
+  # order window (order_toast.h) shows the state reached, read 50 ms later
+  # (once the order applied: refused start, disconnected element, clamped
+  # value), with a soft click, never a ring.
+  - id: wake_on_order
+    mode: queued
+    parameters:
+      kind: int
+    then:
+      - lambda: |-
+          lv_display_trigger_activity(nullptr);
+          if (id(sleeping) && !id(exit_sleep).is_running()) id(exit_sleep).execute();
+      - delay: 50ms
+      - lambda: |-
+          char b[64];
+          switch (kind) {
+            case 0: snprintf(b, sizeof(b), "%s", tr(id(heating) ? S_ORDER_START : S_ORDER_STOP)); break;
+            case 1: snprintf(b, sizeof(b), "%s", tr(id(grill) ? S_ORDER_GRILL_ON : S_ORDER_GRILL_OFF)); break;
+            case 2: snprintf(b, sizeof(b), "%s", tr(id(bottom) ? S_ORDER_BOTTOM_ON : S_ORDER_BOTTOM_OFF)); break;
+            case 3: snprintf(b, sizeof(b), tr(S_FMT_ORDER_SETPOINT), (int) id(setpoint)); break;
+            default: snprintf(b, sizeof(b), tr(S_FMT_ORDER_TIMER), (int) id(timer_min)); break;
+          }
+          order_toast::show(b, tr(S_ORDER_TITLE), id(txt_14)->get_lv_font(), id(txt_b22)->get_lv_font(),
+                            id(txt_14)->get_lv_font(), &lv_font_montserrat_28, lv_color_hex(id(accent)));
+      - script.execute: play_click
 
   # ---- Info page -------------------------------------------------------------
   - id: update_info

@@ -193,7 +193,7 @@ firmware/               en-têtes C++ inclus par four.yaml (`includes:`), par do
   bt/                   ble_scan.h (sondes, batterie, apprentissage), ble_link.h (connexions),
                         oui.h + oui_table.h (fabricant d'après la MAC)
   ui/                   fast_slide.h, anim_step.h (label_set, opa_step), bl_fade.h, gestures.h,
-                        splash.h, ota_view.h, perf_overlay.h, snow.h, wifi_ui.h, diag_pill.h
+                        splash.h, ota_view.h, perf_overlay.h, snow.h, wifi_ui.h, diag_pill.h, order_toast.h
   audio/                beep.h, click.h, chime.h (inutilisé)
 esphome_ext/            copies locales de composants ESPHome (font, captive_portal, lvgl_dual_core)
 components/             lvgl_simd_esp32s3 (dessin SIMD)
@@ -367,6 +367,10 @@ docs/                   images du README, guide PDF
   accès au membre privé `backend_` → on_error « annulée », pas de redémarrage). Pendant la pause,
   tactile (`touch_panel->loop()`) et `lv_timer_handler()` sont appelés à la main.
   **Prévenir l'utilisateur** quand un firmware contient de l'instrumentation (`FW_INSTRUMENTED`).
+- **Commande à distance** (`order_toast.h`, script `wake_on_order`) : un ordre reçu par l'API (Home Assistant,
+  Assist, MCP : four, consigne, minuteur, sole, grill) réveille l'écran et ouvre une fenêtre « Commande à
+  distance » (état obtenu 50 ms après l'ordre + 2 ordres précédents, 8 s, toucher = fermer) avec le clic
+  doux `play_click`, jamais de sonnerie. Le tactile ne passe pas par ces entités HA.
 - Icône autotune : jaune + pastille = rapport non lu ; coche grise = rapport lu.
 - Valeurs par défaut sans sauvegarde : 20 °C, pulsée 2200 W, sole 1200 W, grill 0 W.
 
