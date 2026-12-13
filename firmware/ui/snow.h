@@ -45,19 +45,46 @@ struct Field {
 };
 EXT_RAM_BSS_ATTR static Field fields[N_FIELDS];   // in PSRAM
 static const int ROT_FRAMES = 12;   // crystal rotation: 12 images over 60 deg (6-fold symmetry)
+static const int SIN_TABLE_SIZE = 256;
+static const float TAU = 6.28318530718f;
 static const lv_image_dsc_t *img_soft5 = nullptr, *img_soft8 = nullptr;
 static const lv_image_dsc_t *img_cr12[ROT_FRAMES] = {}, *img_cr17[ROT_FRAMES] = {};
+static float sin_table[SIN_TABLE_SIZE];
+static bool sin_table_ready = false;
 static lv_timer_t *timer = nullptr;
-static float elapsed = 0.0f;
+static float wind_phase_a = 0.0f, wind_phase_b = 1.7f;
 
 static float rnd(float a, float b) { return a + (b - a) * (esp_random() % 10000) / 10000.0f; }
+
+// Interpolation replaces per-flake sine calls in the animation loop.
+static void init_sin_table() {
+  if (sin_table_ready) return;
+  for (int i = 0; i < SIN_TABLE_SIZE; i++) sin_table[i] = std::sin(TAU * i / SIN_TABLE_SIZE);
+  sin_table_ready = true;
+}
+
+static float fast_sin(float phase) {
+  phase = std::fmod(phase, TAU);
+  if (phase < 0.0f) phase += TAU;
+  float pos = phase * (SIN_TABLE_SIZE / TAU);
+  int index = (int) pos;
+  float fraction = pos - index;
+  int current = index & (SIN_TABLE_SIZE - 1);
+  int next = (current + 1) & (SIN_TABLE_SIZE - 1);
+  return sin_table[current] + (sin_table[next] - sin_table[current]) * fraction;
+}
+
+static float advance_phase(float phase, float step) {
+  phase += step;
+  return phase >= TAU ? phase - TAU : phase;
+}
 
 static void place(Field &c, int i, bool at_top) {
   const Layer &k = LAYERS[c.layer[i]];
   c.x[i] = rnd(-10.0f, 490.0f);
   c.y[i] = at_top ? rnd(-40.0f, -6.0f) : rnd(-10.0f, 320.0f);
   c.v[i] = rnd(k.v_min, k.v_max);
-  c.phase[i] = rnd(0.0f, 6.28f);
+  c.phase[i] = rnd(0.0f, TAU);
   c.amp[i] = rnd(0.15f, 0.45f) * (1 + c.layer[i]);   // sway (px per frame)
   c.rot[i] = rnd(0.0f, 360.0f);
   c.vrot[i] = rnd(-1.5f, 1.5f);
@@ -91,20 +118,17 @@ static bool update_vis_(Field &c, int i) {
 }
 
 static void frame(lv_timer_t *) {
-  elapsed += 0.05f;
-  // Kept small: a float stops advancing in steps of 0.05 beyond ~1e6 (about
-  // 10 days of snow, sleep screen left on); instead, a one-off jump of the
-  // wind and sway phases every few hours
-  if (elapsed > 10000.0f) elapsed -= 10000.0f;
-  // Gusty wind: sum of two slow oscillations (px per frame)
-  float wind = 0.55f * std::sin(elapsed * 0.21f) + 0.35f * std::sin(elapsed * 0.53f + 1.7f);
+  wind_phase_a = advance_phase(wind_phase_a, 0.0105f);
+  wind_phase_b = advance_phase(wind_phase_b, 0.0265f);
+  float wind = 0.55f * fast_sin(wind_phase_a) + 0.35f * fast_sin(wind_phase_b);
   lv_obj_t *screen = lv_screen_active();
   for (auto &c : fields) {
     if (!c.active || c.page != screen) continue;
     for (int i = 0; i < N; i++) {
       const Layer &k = LAYERS[c.layer[i]];
       c.y[i] += c.v[i];
-      c.x[i] += wind * k.wind + std::sin(elapsed * 1.4f + c.phase[i]) * c.amp[i];
+      c.phase[i] = advance_phase(c.phase[i], 0.07f);
+      c.x[i] += wind * k.wind + fast_sin(c.phase[i]) * c.amp[i];
       if (c.y[i] > 326.0f) place(c, i, true);
       if (c.x[i] < -20.0f) c.x[i] += 510.0f;   // blown off screen by the wind: wrap around
       if (c.x[i] > 490.0f) c.x[i] -= 510.0f;
@@ -131,6 +155,7 @@ static void frame(lv_timer_t *) {
 // c12 / c17: the 12 rotation frames of each crystal size
 static void images(const lv_image_dsc_t *s5, const lv_image_dsc_t *s8, const lv_image_dsc_t *const *c12,
                    const lv_image_dsc_t *const *c17) {
+  init_sin_table();
   img_soft5 = s5;
   img_soft8 = s8;
   for (int k = 0; k < ROT_FRAMES; k++) {
