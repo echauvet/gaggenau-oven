@@ -88,7 +88,7 @@ The oven is a Home Assistant device, so assistants reach it through Home Assista
 
 > [!CAUTION]
 > Expose only readings (temperatures, probe, timer) to voice assistants. The **Oven** switch also starts heating:
-> keep it unexposed, and expose a Home Assistant script that only turns it off if you want "stop the oven".
+> keep it unexposed, and expose [this script](docs/home-assistant/stop_oven.yaml) instead, which only turns it off.
 
 The [MCP server](mcp/README.md) is for developer tools (Claude Code, Cursor…), not needed here.
 
