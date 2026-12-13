@@ -12,10 +12,10 @@ its ESPHome native API, the same API Home Assistant uses.
 | `list_entities` | Every entity with its type, value, and range or options |
 | `set_setpoint` | Target temperature, kept within the oven's limits |
 | `set_timer` | Cooking timer in minutes (counts once the oven is hot) |
-| `set_elements` | Bottom heat and / or grill besides convection |
+| `set_elements` | Bottom heat and / or grill besides convection; changing real relay outputs during active real-mode cooking needs `confirm=true` |
 | `start_oven` | Starts heating, **only with `confirm=true`**; optional setpoint and timer |
 | `stop_oven` | Stops heating, always allowed |
-| `set_entity` | Any entity by name; heating, restart, reset and real-relay settings need `confirm=true` |
+| `set_entity` | Any entity by name; heating, restart and reset need `confirm=true`; real relay output changes during active real-mode cooking do too |
 
 The oven's original thermostat stays in series and in charge whatever the AI asks.
 

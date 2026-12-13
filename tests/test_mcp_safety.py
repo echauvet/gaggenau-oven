@@ -1,0 +1,110 @@
+import asyncio
+import importlib.util
+import unittest
+from pathlib import Path
+
+
+MODULE_PATH = Path(__file__).resolve().parents[1] / "mcp" / "oven_mcp.py"
+SPEC = importlib.util.spec_from_file_location("oven_mcp_under_test", MODULE_PATH)
+oven_mcp = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(oven_mcp)
+
+
+class SwitchInfo:
+    def __init__(self, name):
+        self.name = name
+
+
+class FakeOven:
+    def __init__(self):
+        self.values = {
+            "Oven": True,
+            "Real mode (physical relays)": True,
+            "Bottom heat": False,
+            "Grill": False,
+            "Bottom heat power": 1200,
+        }
+        self.entities = {name.lower(): SwitchInfo(name) for name in self.values}
+
+    async def connect(self):
+        return None
+
+    def entity(self, name):
+        return self.entities[name.lower()]
+
+    def get(self, name):
+        return self.values.get(name)
+
+    async def set(self, name, value):
+        self.values[name] = value
+        if name == "Bottom heat" and value:
+            self.values["Grill"] = False
+        elif name == "Grill" and value:
+            self.values["Bottom heat"] = False
+        return value
+
+
+class McpSafetyTests(unittest.TestCase):
+    def setUp(self):
+        self.original_oven = oven_mcp.oven
+        self.fake_oven = FakeOven()
+        oven_mcp.oven = self.fake_oven
+
+    def tearDown(self):
+        oven_mcp.oven = self.original_oven
+
+    def test_boolean_parser_rejects_unrecognized_values(self):
+        for value in (True, 1, " true ", "ON", "yes"):
+            with self.subTest(value=value):
+                self.assertIs(oven_mcp._as_bool(value), True)
+        for value in (False, 0, " false ", "OFF", "no"):
+            with self.subTest(value=value):
+                self.assertIs(oven_mcp._as_bool(value), False)
+        for value in ("maybe", "", 2, None):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    oven_mcp._as_bool(value)
+
+    def test_element_change_requires_confirmation_during_real_cooking(self):
+        result = asyncio.run(oven_mcp.set_elements(bottom=True))
+        self.assertFalse(result["done"])
+        self.assertFalse(self.fake_oven.values["Bottom heat"])
+
+        result = asyncio.run(oven_mcp.set_elements(bottom=True, confirm=True))
+        self.assertEqual(result["bottom heat"], True)
+
+    def test_element_setup_is_allowed_when_oven_is_off(self):
+        self.fake_oven.values["Oven"] = False
+        result = asyncio.run(oven_mcp.set_elements(bottom=True))
+        self.assertEqual(result["bottom heat"], True)
+
+    def test_unknown_relay_state_requires_confirmation(self):
+        self.fake_oven.values["Oven"] = None
+        result = asyncio.run(oven_mcp.set_elements(bottom=True))
+        self.assertFalse(result["done"])
+
+    def test_non_output_entities_do_not_need_relay_state(self):
+        self.fake_oven.values["Oven"] = None
+        self.assertFalse(oven_mcp._real_output_change_requires_confirmation("Christmas snow", False))
+
+    def test_generic_entity_change_requires_confirmation_during_real_cooking(self):
+        result = asyncio.run(oven_mcp.set_entity("Bottom heat", "true"))
+        self.assertFalse(result["done"])
+        self.assertFalse(self.fake_oven.values["Bottom heat"])
+
+    def test_invalid_boolean_entity_value_is_rejected_without_change(self):
+        with self.assertRaises(ValueError):
+            asyncio.run(oven_mcp.set_entity("Bottom heat", "maybe"))
+        self.assertFalse(self.fake_oven.values["Bottom heat"])
+
+    def test_relay_power_change_requires_confirmation_during_real_cooking(self):
+        self.fake_oven.entities["bottom heat power"] = type(
+            "NumberInfo", (), {"name": "Bottom heat power"}
+        )()
+        result = asyncio.run(oven_mcp.set_entity("Bottom heat power", "1000"))
+        self.assertFalse(result["done"])
+        self.assertEqual(self.fake_oven.values["Bottom heat power"], 1200)
+
+
+if __name__ == "__main__":
+    unittest.main()
