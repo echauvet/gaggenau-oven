@@ -1,0 +1,343 @@
+"""MCP server for the Gaggenau oven controller: lets an AI assistant read and
+drive the oven through its ESPHome native API (the same API Home Assistant
+uses).
+
+Run:     python oven_mcp.py                 stdio transport (an MCP client starts it)
+         python oven_mcp.py --http          HTTP transport (streamable HTTP, /mcp),
+                                            local network only, token required
+Config:  OVEN_HOST     oven address           (default four-g.local)
+         OVEN_PORT     ESPHome API port       (default 6053)
+         OVEN_API_KEY  API encryption key, if the firmware sets one (default: none)
+  HTTP:  OVEN_MCP_TOKEN  shared secret, 16 characters at least (required):
+                         clients send "Authorization: Bearer <token>"
+         OVEN_MCP_BIND   listening address  (default 0.0.0.0: every interface,
+                         but only private / loopback / link-local clients pass)
+         OVEN_MCP_PORT   listening port     (default 8765)
+ HTTPS:  python oven_mcp.py --https         same, encrypted (TLS):
+         OVEN_MCP_CERT / OVEN_MCP_KEY  certificate and key files (PEM); without
+                         them, a self-signed certificate for this computer (its
+                         name, local addresses, localhost) is made once in
+                         mcp/certs/ (not in git) and reused
+
+Safety: heating only starts with an explicit confirm=true; the setpoint is
+kept within the oven's own limits; stopping is always allowed; settings that
+restart, reset or switch the real relays also need confirm=true. The oven's
+original thermostat stays in series and in charge whatever is asked here.
+"""
+import asyncio
+import hmac
+import ipaddress
+import math
+import os
+import sys
+from typing import Any
+
+import aioesphomeapi
+from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
+
+HOST = os.environ.get("OVEN_HOST", "four-g.local")
+PORT = int(os.environ.get("OVEN_PORT", "6053"))
+API_KEY = os.environ.get("OVEN_API_KEY") or None
+
+# Entities whose change needs confirm=true (they heat, restart or reset)
+SENSITIVE = {"oven", "restart", "reset settings", "real mode (physical relays)", "real probe",
+             "simulate power loss", "pid autotune", "pid factory gains"}
+
+# Host header check of the SDK (against DNS rebinding) off: it only lets
+# "localhost" in, so LAN clients would be refused; in HTTP mode every request
+# needs the bearer token and a local address anyway (LocalTokenGuard)
+mcp = FastMCP("gaggenau-oven",
+              transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))
+
+
+class Oven:
+    """One API connection, entities by name, states kept up to date."""
+
+    def __init__(self) -> None:
+        self.client: aioesphomeapi.APIClient | None = None
+        self.entities: dict[str, Any] = {}      # lower-case name -> entity info
+        self.by_key: dict[int, Any] = {}
+        self.states: dict[int, Any] = {}
+        self.lock = asyncio.Lock()
+
+    async def connect(self) -> aioesphomeapi.APIClient:
+        async with self.lock:
+            if self.client is not None:
+                return self.client
+            c = aioesphomeapi.APIClient(HOST, PORT, None, noise_psk=API_KEY)
+            await asyncio.wait_for(c.connect(login=True, on_stop=self._on_stop), 15)
+            infos, _ = await c.list_entities_services()
+            self.entities = {e.name.lower(): e for e in infos if getattr(e, "name", "")}
+            self.by_key = {e.key: e for e in infos}
+            c.subscribe_states(lambda s: self.states.__setitem__(s.key, s))
+            self.client = c
+            await asyncio.sleep(1.5)   # first states
+            return c
+
+    async def _on_stop(self, expected: bool) -> None:
+        self.client = None
+
+    def entity(self, name: str) -> Any:
+        e = self.entities.get(name.lower())
+        if e is None:
+            raise ValueError("unknown entity %r (see list_entities)" % name)
+        return e
+
+    def value(self, e: Any) -> Any:
+        s = self.states.get(e.key)
+        if s is None or getattr(s, "missing_state", False):
+            return None
+        v = getattr(s, "state", None)
+        if isinstance(v, float):
+            # NaN / inf (no reading yet) are not valid JSON: report them as "no value".
+            return round(v, 2) if math.isfinite(v) else None
+        return v
+
+    def get(self, name: str) -> Any:
+        e = self.entities.get(name.lower())
+        return None if e is None else self.value(e)
+
+    async def set(self, name: str, value: Any) -> Any:
+        c = await self.connect()
+        e = self.entity(name)
+        kind = type(e).__name__
+        if kind == "SwitchInfo":
+            c.switch_command(e.key, _as_bool(value))
+        elif kind == "NumberInfo":
+            v = float(value)
+            if not e.min_value <= v <= e.max_value:
+                raise ValueError("%s must be within %s..%s" % (e.name, e.min_value, e.max_value))
+            c.number_command(e.key, v)
+        elif kind == "SelectInfo":
+            if value not in e.options:
+                raise ValueError("%s must be one of %s" % (e.name, list(e.options)))
+            c.select_command(e.key, value)
+        elif kind == "ButtonInfo":
+            c.button_command(e.key)
+        elif kind == "TextInfo":
+            c.text_command(e.key, str(value))
+        else:
+            raise ValueError("%s (%s) cannot be set" % (e.name, kind))
+        await asyncio.sleep(1.0)
+        return self.value(e)
+
+
+def _as_bool(v: Any) -> bool:
+    if isinstance(v, bool):
+        return v
+    return str(v).strip().lower() in ("1", "true", "on", "yes")
+
+
+oven = Oven()
+
+
+def _describe(e: Any) -> dict:
+    d = {"name": e.name, "type": type(e).__name__.replace("Info", "").lower(), "value": oven.value(e)}
+    if hasattr(e, "min_value"):
+        d.update(min=e.min_value, max=e.max_value, step=e.step)
+    if getattr(e, "options", None):
+        d["options"] = list(e.options)
+    unit = getattr(e, "unit_of_measurement", "")
+    if unit:
+        d["unit"] = unit
+    return d
+
+
+@mcp.tool()
+async def oven_status() -> dict:
+    """Current state of the oven: state, temperature, setpoint, time remaining,
+    heating power, energy, and every Bluetooth probe with a recent value."""
+    await oven.connect()
+    st = {k: oven.get(k) for k in ("State", "Oven", "Temperature", "Setpoint", "Temperature reached",
+                                    "Timer", "Time remaining", "Preheat remaining", "Mode", "Grill",
+                                    "Bottom heat", "Heating power", "Requested power",
+                                    "Heating blocked (oven thermostat)", "Last cycle energy",
+                                    "Oven total energy", "Real mode (physical relays)", "Real probe")}
+    probes = []
+    for n in (1, 2, 3):
+        if oven.get("Probe %d connected" % n):
+            probes.append({k: oven.get("Probe %d %s" % (n, k)) for k in
+                           ("tip (core)", "ambient", "humidity", "battery", "battery life", "voltage")}
+                          | {"slot": n})
+    st["probes"] = probes
+    return st
+
+
+@mcp.tool()
+async def list_entities(kind: str = "") -> list[dict]:
+    """Every entity of the oven with its type, value, and range or options.
+    kind: optional filter (sensor, switch, number, select, button, text...)."""
+    await oven.connect()
+    out = [_describe(e) for e in oven.entities.values()]
+    return [d for d in out if not kind or d["type"].startswith(kind.lower())]
+
+
+@mcp.tool()
+async def set_setpoint(celsius: float) -> dict:
+    """Sets the target temperature (°C), within the oven's limits."""
+    await oven.connect()
+    e = oven.entity("Setpoint")
+    v = max(e.min_value, min(e.max_value, float(celsius)))
+    return {"setpoint": await oven.set("Setpoint", v)}
+
+
+@mcp.tool()
+async def set_timer(minutes: int) -> dict:
+    """Sets the cooking timer in minutes (0 = no timer). It counts once the oven is hot."""
+    return {"timer": await oven.set("Timer", int(minutes))}
+
+
+@mcp.tool()
+async def set_elements(bottom: bool | None = None, grill: bool | None = None) -> dict:
+    """Selects the heating elements besides convection: bottom heat and / or grill."""
+    await oven.connect()
+    if bottom is not None:
+        await oven.set("Bottom heat", bottom)
+    if grill is not None:
+        await oven.set("Grill", grill)
+    return {"bottom heat": oven.get("Bottom heat"), "grill": oven.get("Grill")}
+
+
+@mcp.tool()
+async def start_oven(confirm: bool = False, setpoint: float | None = None, timer_minutes: int | None = None) -> dict:
+    """Starts heating. Needs confirm=true (it heats a real oven). Optional
+    setpoint (°C) and timer (minutes) set first."""
+    if not confirm:
+        return {"started": False, "reason": "confirm=true is required to start heating"}
+    await oven.connect()
+    if setpoint is not None:
+        await set_setpoint(setpoint)
+    if timer_minutes is not None:
+        await oven.set("Timer", int(timer_minutes))
+    await oven.set("Oven", True)
+    return {"started": True, "state": oven.get("State"), "setpoint": oven.get("Setpoint")}
+
+
+@mcp.tool()
+async def stop_oven() -> dict:
+    """Stops heating (always allowed)."""
+    await oven.set("Oven", False)
+    return {"stopped": True, "state": oven.get("State")}
+
+
+@mcp.tool()
+async def set_entity(name: str, value: str = "", confirm: bool = False) -> dict:
+    """Sets any entity by its name (see list_entities): switch (on/off), number,
+    select option, button (value ignored) or text. Entities that heat, restart,
+    reset or switch the real relays need confirm=true."""
+    await oven.connect()
+    e = oven.entity(name)
+    if e.name.lower() in SENSITIVE and not confirm:
+        return {"done": False, "reason": "%s needs confirm=true" % e.name}
+    return {"name": e.name, "value": await oven.set(e.name, value)}
+
+
+def _local_client(host: str) -> bool:
+    """Private, loopback or link-local address (IPv4, IPv6, IPv4-mapped IPv6)."""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return ip.is_private or ip.is_loopback or ip.is_link_local
+
+
+class LocalTokenGuard:
+    """ASGI wrapper of the HTTP transport: refuses clients outside the local
+    network (403) and requests without the right bearer token (401)."""
+
+    def __init__(self, app: Any, token: str) -> None:
+        self.app = app
+        self.expected = ("Bearer " + token).encode()
+
+    async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
+        if scope["type"] == "http":
+            client = scope.get("client")
+            if client is None or not _local_client(client[0]):
+                return await self._deny(send, 403, b"local network only")
+            auth = dict(scope.get("headers") or []).get(b"authorization", b"")
+            if not hmac.compare_digest(auth, self.expected):
+                return await self._deny(send, 401, b"missing or wrong token")
+        await self.app(scope, receive, send)
+
+    @staticmethod
+    async def _deny(send: Any, status: int, text: bytes) -> None:
+        await send({"type": "http.response.start", "status": status,
+                    "headers": [(b"content-type", b"text/plain")]})
+        await send({"type": "http.response.body", "body": text})
+
+
+def self_signed_cert() -> tuple[str, str]:
+    """Certificate + key for this computer (its name, local addresses,
+    localhost), made once in mcp/certs/ and reused: (cert_path, key_path)."""
+    import datetime
+    import socket
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "certs")
+    cert_p, key_p = os.path.join(d, "oven_mcp.crt"), os.path.join(d, "oven_mcp.key")
+    if os.path.exists(cert_p) and os.path.exists(key_p):
+        return cert_p, key_p
+    os.makedirs(d, exist_ok=True)
+    host = socket.gethostname()
+    names = [x509.DNSName(host), x509.DNSName(host + ".local"), x509.DNSName("localhost")]
+    ips = {"127.0.0.1"}
+    try:
+        ips.update(a for a in socket.gethostbyname_ex(host)[2] if _local_client(a))
+    except OSError:
+        pass
+    names += [x509.IPAddress(ipaddress.ip_address(a)) for a in sorted(ips)]
+    key = ec.generate_private_key(ec.SECP256R1())
+    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Gaggenau oven MCP (%s)" % host)])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject)
+            .public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(now - datetime.timedelta(minutes=5))
+            .not_valid_after(now + datetime.timedelta(days=825))
+            .add_extension(x509.SubjectAlternativeName(names), critical=False)
+            .sign(key, hashes.SHA256()))
+    with open(key_p, "wb") as f:
+        f.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                  serialization.NoEncryption()))
+    with open(cert_p, "wb") as f:
+        f.write(cert.public_bytes(serialization.Encoding.PEM))
+    print("Self-signed certificate made: %s (names: %s)" % (cert_p, ", ".join(str(n.value) for n in names)),
+          file=sys.stderr)
+    return cert_p, key_p
+
+
+def run_http(tls: bool) -> None:
+    import uvicorn
+
+    token = os.environ.get("OVEN_MCP_TOKEN", "")
+    if len(token) < 16:
+        sys.exit("HTTP mode: set OVEN_MCP_TOKEN to a secret of 16 characters at least "
+                 "(e.g. python -c \"import secrets; print(secrets.token_urlsafe(24))\")")
+    bind = os.environ.get("OVEN_MCP_BIND", "0.0.0.0")
+    port = int(os.environ.get("OVEN_MCP_PORT", "8765"))
+    ssl = {}
+    if tls:
+        cert, key = os.environ.get("OVEN_MCP_CERT"), os.environ.get("OVEN_MCP_KEY")
+        if not (cert and key):
+            cert, key = self_signed_cert()
+        ssl = {"ssl_certfile": cert, "ssl_keyfile": key}
+    print("Oven MCP server on %s://%s:%d/mcp (local network only, token required)"
+          % ("https" if tls else "http", bind, port), file=sys.stderr)
+    uvicorn.run(LocalTokenGuard(mcp.streamable_http_app(), token), host=bind, port=port,
+                log_level="warning", **ssl)
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if "--https" in args:
+        run_http(tls=True)
+    elif "--http" in args:
+        run_http(tls=False)
+    else:
+        mcp.run()

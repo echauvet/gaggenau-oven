@@ -9,10 +9,21 @@
 // frame rate. (5 coarse levels was cheaper but visibly stepped.)
 #pragma once
 #include <cstdint>
+#include <cstring>
 #include "esphome/core/hal.h"
 #include "lvgl.h"
 
 static constexpr uint32_t OPA_STEP_MS = 40;   // max 25 updates/s per object
+
+// Sets a label's text only when it changes. lv_label_set_text() always
+// re-measures the text, invalidates the label and marks the layout dirty,
+// even with the same text: on pages refreshed every second (Info, probe,
+// main screen) that was a full relayout of the page each time, for nothing.
+static inline void label_set(lv_obj_t *label, const char *text) {
+  const char *cur = lv_label_get_text(label);
+  if (cur != nullptr && strcmp(cur, text) == 0) return;
+  lv_label_set_text(label, text);
+}
 
 // LVGL frame period (refresh + animation timers), set at boot (four.yaml,
 // on_boot 370): 33 ms = 30 frames/s instead of ESPHome's 16 ms (60/s).

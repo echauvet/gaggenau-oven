@@ -10,6 +10,7 @@
 #include <cstdio>
 #include "esp_heap_caps.h"
 #include "lvgl.h"
+#include "anim_step.h"   // label_set()
 #include "i18n.h"
 #include "sysinfo.h"
 
@@ -36,7 +37,7 @@ static inline void build(const lv_font_t *font) {
   lv_obj_set_style_pad_hor(label_, 6, LV_PART_MAIN);
   lv_obj_set_style_pad_ver(label_, 2, LV_PART_MAIN);
   lv_obj_align(label_, LV_ALIGN_BOTTOM_LEFT, 2, -2);
-  lv_label_set_text(label_, "");
+  label_set(label_, "");
   lv_obj_set_hidden(label_, true);
 }
 
@@ -51,7 +52,7 @@ static inline void update(bool on) {
   info_size(ram, sizeof(ram), heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
   if (cpu_load[0] < 0) snprintf(t, sizeof(t), tr(S_FMT_PERF_OVERLAY), 0, 0, ram);
   else snprintf(t, sizeof(t), tr(S_FMT_PERF_OVERLAY), cpu_load[0], cpu_load[1], ram);
-  lv_label_set_text(label_, t);
+  label_set(label_, t);
   if (lv_obj_is_hidden(label_)) lv_obj_set_hidden(label_, false);
 }
 

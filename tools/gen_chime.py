@@ -16,6 +16,9 @@ Usage: py gen_chime.py
 import math
 import struct
 import wave
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
 
 SR = 16000          # same format as the speaker: 16 kHz, mono, 16-bit
 DURATION = 6.2      # seconds
@@ -74,7 +77,7 @@ def main() -> None:
 
     # WAV preview
     pcm = [max(-32768, min(32767, int(round(x * gain)))) for x in s]
-    with wave.open("chime_preview.wav", "wb") as w:
+    with wave.open(str(ROOT / "chime_preview.wav"), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(SR)
@@ -83,7 +86,7 @@ def main() -> None:
     # Score for the firmware
     notes = ",\n".join(f"    {{{t0:.3f}f, {f:.1f}f, {a:.2f}f, {tau:.2f}f}}" for t0, f, a, tau in NOTES)
     partials = ",\n".join(f"    {{{r:.2f}f, {a:.2f}f, {k:.2f}f}}" for r, a, k in PARTIALS)
-    with open("chime.h", "w", encoding="utf-8") as f:
+    with open(ROOT / "firmware" / "audio" / "chime.h", "w", encoding="utf-8") as f:
         f.write(HEADER.format(sr=SR, duration=DURATION, attack=ATTACK, fade=FADE, gain=gain,
                               notes=notes, partials=partials,
                               n_osc=len(NOTES) * len(PARTIALS)))

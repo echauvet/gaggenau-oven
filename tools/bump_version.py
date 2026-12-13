@@ -8,7 +8,7 @@ import re
 import sys
 from pathlib import Path
 
-path = Path(__file__).with_name("four.yaml")
+path = Path(__file__).resolve().parents[1] / "four.yaml"
 raw = path.read_bytes()
 crlf = b"\r\n" in raw
 text = raw.decode("utf-8")

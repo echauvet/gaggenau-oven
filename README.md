@@ -1,78 +1,99 @@
-# Gaggenau Oven — ESPHome touch controller
+<div align="center">
+
+# Gaggenau Oven
+
+**A touch-screen brain for a vintage Gaggenau EB 838 oven**<br>
+ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![ESPHome](https://img.shields.io/badge/ESPHome-2026.11-blue.svg)](https://esphome.io)
+[![ESPHome](https://img.shields.io/badge/ESPHome-2026.11.3-blue.svg)](https://esphome.io)
 [![LVGL](https://img.shields.io/badge/LVGL-9.6-orange.svg)](https://lvgl.io)
+[![Languages](https://img.shields.io/badge/languages-9-lightgrey.svg)](#screens)
 
-Touch-screen controller for a **Gaggenau EB 838** oven on a **WT32-SC01 Plus**
-(ESP32-S3, 3.5" display): PID regulation, timer, Bluetooth meat probes and
-Home Assistant, with [ESPHome](https://esphome.io) and [LVGL](https://lvgl.io).
+<img src="docs/images/main.png" width="640" alt="Main screen while preheating: oven at 67.6 degrees out of a 180 degree target on a large orange gauge, ready in 4 minutes 30, Bluetooth probe tip at 22.1 degrees, and an orange STOP button.">
 
-<p align="center">
-  <img src="docs/images/main.png" width="45%" alt="Main screen">
-  &nbsp;
-  <img src="docs/images/menu.png" width="45%" alt="Settings menu">
-  <br>
-  <img src="docs/images/power.png" width="45%" alt="Oven settings">
-  &nbsp;
-  <img src="docs/images/alarm.png" width="45%" alt="Probe tip alarm">
-</p>
+</div>
 
 > [!WARNING]
-> Switches mains-powered heating elements: wiring by a qualified person only.
+> Switches **mains-powered heating elements**: wiring by a qualified person only.
 > The oven's original thermostat stays in series and in charge.
 
 ## Features
 
-- **Cooking**: setpoint, preheat, timer, convection / bottom / grill, PID with
-  autotune, resume after a power cut or an update.
-- **Bluetooth** (3 devices): K1, iBBQ / Inkbird, MEATER, Weber iGrill, standard
-  GATT, BTHome, pvvx, ATC, MiBeacon, Combustion; **unknown devices learned**;
-  battery % and remaining time, tip alarm, maker from the MAC address.
-- **Screen**: French / English, themes, charts, sleep clock, boot splash.
-- **Network**: Wi-Fi remembered on the device, captive portal, OTA, Home Assistant API.
+| | |
+|---|---|
+| 🔥 **Cooking** | setpoint, preheat, timer, convection / bottom / grill, PID with autotune, resume after a power cut |
+| 🌡️ **Bluetooth** | up to 3 probes or sensors (K1, iBBQ, MEATER, BTHome, Xiaomi…), unknown ones learned, battery life, tip alarm |
+| 🖥️ **Screen** | 9 languages, themes, charts, sleep clock, date and time without network |
+| 📶 **Network** | Wi-Fi kept on the device, captive portal, OTA, Home Assistant |
+| 🧪 **No wiring needed** | a thermal model emulates the oven to try everything first |
+| 🤖 **AI** | [MCP server](mcp/README.md): Claude, Gemini, Copilot… read and drive the oven |
+
+## Screens
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/menu.png" alt="Settings menu: eight tiles, Display, Sound, Theme, Oven, Wi-Fi, BT probe, Date and time, Info."><br><sub>Settings</sub></td>
+    <td align="center" width="33%"><img src="docs/images/probe.png" alt="Bluetooth probe page: tip 22.1 degrees, ambient 23.4 degrees, battery 69 percent."><br><sub>Bluetooth probe</sub></td>
+    <td align="center" width="33%"><img src="docs/images/alarm.png" alt="Tip alarm: lower and upper bounds with switches, current tip temperature and trend."><br><sub>Tip alarm</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/power.png" alt="Oven settings: convection 2200 W, grill off, bottom 1200 W, minimum relay time 10 s."><br><sub>Heating elements</sub></td>
+    <td align="center"><img src="docs/images/timer.png" alt="Timer: hour and minute rollers and presets from 10 minutes to 2 hours."><br><sub>Timer</sub></td>
+    <td align="center"><img src="docs/images/time.png" alt="Date and time: day, month, year, hour and minute, the date written out below."><br><sub>Date and time</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/lang.png" alt="Language page: 3 by 3 grid of the nine languages."><br><sub>9 languages</sub></td>
+    <td align="center"><img src="docs/images/uk_main.png" alt="Main screen in Ukrainian with the start button ПУСК."><br><sub>Українська</sub></td>
+    <td align="center"><img src="docs/images/de_time.png" alt="Date and time page in German: Samstag, 12. Dezember 2026."><br><sub>Deutsch</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/fr_menu.png" alt="Settings menu in French."><br><sub>Français</sub></td>
+    <td align="center"><img src="docs/images/als_main.png" alt="Main screen in Alsatian while preheating, ÀNHALTE stop button."><br><sub>Elsässisch</sub></td>
+    <td align="center"><img src="docs/images/es_sleep.png" alt="Sleep clock in Spanish: Sábado 12 de diciembre."><br><sub>Español</sub></td>
+  </tr>
+</table>
 
 ## Wiring
 
-![Proposed wiring](docs/images/wiring.png)
+<img src="docs/images/wiring.png" alt="Wiring diagram: WT32-SC01 Plus EXT connector to a 2-relay module (IO11 convection, IO21 bottom or grill) and a MAX31865 with a 3-wire PT100 (IO10, 12, 13, 14); mains through the original thermostat, then the relays, to the elements.">
 
-The relay contacts are in series **after** the oven thermostat: the controller
-can only switch heating off. Drawn by `gen_wiring.py` from the pins of `four.yaml`.
+| EXT pin | GPIO | To |
+|---|---|---|
+| 1 / 2 | +5 V / GND | relays, MAX31865 |
+| 4 | IO11 | relay 1: convection |
+| 8 | IO21 | relay 2: bottom or grill |
+| 3 · 5 · 6 · 7 | IO10 · 12 · 13 · 14 | MAX31865 CS · CLK · SDI · SDO (optional) |
 
-## Without wiring: emulation
+Nothing wired yet? Temperature, relays and thermostat are emulated; real parts are switched on from the Info page.
 
-The board works on its own, with nothing connected to its GPIOs:
-
-- **Temperature**: a thermal model of the oven (heat capacity, losses: settings
-  `oven_heat_j_per_c`, `oven_loss_w_per_c`) heats with the requested power and
-  cools down after; it is kept across reboots and corrected for the time off.
-- **Relays**: virtual until **Real mode (physical relays)** is switched on
-  (Info page or Home Assistant); icons, power, energy and PID run the same.
-- **Oven thermostat**: **Original thermostat (simulation)** sets an emulated
-  thermostat, to test the heat-blocked alert.
-
-Real parts are declared once wired (`relays_installed`, `probe_installed` in
-`four.yaml`), then selected on the Info page (**Real probe**, **Real mode**).
-A real probe in fault stops the heating; the emulated one never does.
-
-## Build
+## Getting started
 
 ```bash
 git clone https://github.com/echauvet/gaggenau-oven.git && cd gaggenau-oven
 esphome run four.yaml
 ```
 
-- First boot: choose the language, then join the **GAGGENAU OVEN** access
-  point to set Wi-Fi.
-- Settings: `substitutions:` at the top of `four.yaml`.
-- Diagnostics: uncomment `instrumentation:` under `packages:`;
-  `validate.py` checks the device after a flash.
+1. Pick the language. 2. Join the **GAGGENAU OVEN xxxx** Wi-Fi with a phone and choose your network. 3. Add the oven in Home Assistant.
 
 ## Development
 
-Work on **`dev`**, pull requests to **`main`** (protected). Code and comments
-in English, screen texts in `i18n.h`.
+```
+four.yaml        configuration (build settings at the top)
+firmware/        C++ headers: core · oven · bt · ui · audio
+esphome_ext/     patched ESPHome components    components/  SIMD drawing
+tools/           generators, version bump      tests/       on-device checks
+mcp/             AI control server
+```
+
+| Command | Does |
+|---|---|
+| `python tools/bump_version.py` | next version, before each build |
+| `python tests/validate.py` | checks the flashed oven: firmware, health, pages, log |
+| `python tests/screenshots.py out/ fr de` | screenshots per language (instrumented build) |
+
+Work on `dev`, pull requests to `main`. Lean code: labels rewritten only on change, long texts split per paragraph, fonts limited to used characters, history in PSRAM.
 
 ## License
 
-[MIT](LICENSE) © 2026 Éric Chauvet. Not affiliated with Gaggenau or BSH.
+[MIT](LICENSE) © 2026 Éric Chauvet. Gaggenau is a trademark of its owner; this project is not affiliated with Gaggenau or BSH.

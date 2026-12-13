@@ -1,0 +1,100 @@
+"""Screenshots of the oven's screens, in one or more languages.
+
+Needs an instrumented build (diag_ui action: page change, screen capture,
+quiet mode). The language in use is restored at the end.
+
+    python tests/screenshots.py OUT_DIR [lang ...] [--host four-g.local]
+
+lang: fr en de als es pt it hr uk (default: all). Files: OUT_DIR/<lang>_<page>.png
+(480 x 320, RGB). Run with the ESPHome Builder Python (aioesphomeapi).
+"""
+import argparse
+import asyncio
+import base64
+import json
+import os
+import struct
+import zlib
+
+import aioesphomeapi
+
+LANGS = {"fr": "Français", "en": "English", "de": "Deutsch", "als": "Elsässisch", "es": "Español",
+         "pt": "Português", "it": "Italiano", "hr": "Hrvatski", "uk": "Українська"}
+# (file name, diag_ui page); None = tip alarm panel over the probe page
+PAGES = [("main", "main"), ("menu", "menu"), ("settings", "settings"), ("lang", "lang"), ("settime", "settime"),
+         ("sleep", "sleep"), ("timer", "timer"), ("setpoint", "setpoint"), ("power", "powers"), ("sound", "sound"),
+         ("theme", "theme"), ("wifi", "wifi"), ("probe", "probe"), ("alarm", None), ("info", "info"),
+         ("autotune", "autotune"), ("alert", "alert")]
+W, H = 480, 320
+
+
+def png(raw: bytes) -> bytes:
+    """RGB565 little-endian frame -> PNG"""
+    rows = bytearray()
+    for y in range(H):
+        rows.append(0)
+        for x in range(W):
+            v = raw[(y * W + x) * 2] | raw[(y * W + x) * 2 + 1] << 8
+            rows += bytes(((v >> 11) << 3, ((v >> 5) & 63) << 2, (v & 31) << 3))
+
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
+
+
+async def main(out: str, langs: list[str], host: str) -> None:
+    os.makedirs(out, exist_ok=True)
+    c = aioesphomeapi.APIClient(host, 6053, None)
+    await c.connect(login=True)
+    ents, services = await c.list_entities_services()
+    svc = {s.name: s for s in services}
+    if "diag_ui" not in svc:
+        raise SystemExit("diag_ui missing: flash an instrumented build first")
+    sel = next(e for e in ents if getattr(e, "name", "") == "Display language")
+    states = {}
+    c.subscribe_states(lambda st: states.__setitem__(st.key, getattr(st, "state", None)))
+    await asyncio.sleep(2)
+    before = states.get(sel.key)
+
+    async def ui(cmd, arg=""):
+        r = await c.execute_service(svc["diag_ui"], {"cmd": cmd, "arg": arg}, return_response=True)
+        return json.loads(r.response_data)
+
+    await ui("quiet", "1")   # no test pill on the captures
+    try:
+        for lang in langs:
+            c.select_command(sel.key, LANGS[lang])
+            await asyncio.sleep(3)
+            for name, page in PAGES:
+                if page is None:
+                    await ui("go", "probe/none")
+                    await asyncio.sleep(1.5)
+                    await ui("alarm", "1")
+                else:
+                    await ui("go", page + "/none")
+                await asyncio.sleep(2.5)
+                raw = b"".join([base64.b64decode((await ui("shot", str(y)))["data"]) for y in range(0, H, 2)])
+                with open(os.path.join(out, f"{lang}_{name}.png"), "wb") as f:
+                    f.write(png(raw))
+            print(lang, "done", flush=True)
+    finally:
+        await ui("go", "main/none")
+        await ui("quiet", "0")
+        if before:
+            c.select_command(sel.key, before)
+        await asyncio.sleep(1)
+        await c.disconnect()
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("out")
+    ap.add_argument("langs", nargs="*", help="language codes (default: all)")
+    ap.add_argument("--host", default="four-g.local")
+    a = ap.parse_args()
+    unknown = [x for x in a.langs if x not in LANGS]
+    if unknown:
+        ap.error("unknown language(s): %s (known: %s)" % (", ".join(unknown), " ".join(LANGS)))
+    asyncio.run(main(a.out, a.langs or list(LANGS), a.host))

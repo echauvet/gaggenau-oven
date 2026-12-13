@@ -15,6 +15,7 @@
 #pragma once
 #include "driver/gpio.h"
 #include "esp_rom_gpio.h"
+#include "esp_mac.h"   // esp_read_mac(): captive portal access point name (four.yaml on_boot)
 
 namespace early_boot {
 

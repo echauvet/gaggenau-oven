@@ -10,7 +10,7 @@ Appareil réseau : `four-g` (`four-g.local`), friendly name « Gaggenau Oven ».
   Textes affichés à l'écran en **français**, noms d'entités Home Assistant en **anglais**.
 - Commentaires du YAML soignés et explicites (« c'est pour vous »).
 - **Après chaque modification : compiler puis flasher en OTA**, sans attendre qu'on le demande,
-  puis valider avec `validate.py` (voir plus bas).
+  puis valider avec `tests/validate.py` (voir plus bas).
   Faire une sauvegarde de `four.yaml` dans le scratchpad avant une modif importante.
 - Ne pas supprimer les venvs Python ni le cache ESPHome (`.esphome/`, `C:\esphb`).
 - **Git (depuis le 2026-12-12)** : dépôt public https://github.com/echauvet/gaggenau-oven (licence MIT,
@@ -30,7 +30,7 @@ Appareil réseau : `four-g` (`four-g.local`), friendly name « Gaggenau Oven ».
 
 ## Build & flash
 
-ESPHome 2026.11.2 (depuis le 2026-12-03), ESP-IDF 5.5.6, LVGL 9.6 — on réutilise ceux d'ESPHome Builder (ne rien réinstaller) :
+ESPHome 2026.11.3 (depuis le 2026-12-12), ESP-IDF 5.5.6, LVGL 9.6 — on réutilise ceux d'ESPHome Builder (ne rien réinstaller) :
 
 ```bash
 ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
@@ -69,7 +69,8 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   « CPU per task » : `[page]`, % par tâche, LVGL, kpx/s, rectangles les plus redessinés.
   Mesures et pilotage de l'écran **sans entité HA** (l'utilisateur ne veut pas alourdir HA) : actions
   API `diag_stats` (JSON : page, CPU par tâche, profil LVGL via `lv_prof_hooks.h`, temps par objet,
-  RAM) et `diag_ui` (`page` / `scroll`). **Après chaque flash : lancer `validate.py`** (Python du
+  RAM, `draw` = temps des tâches de dessin par nature : remplissage, texte, retours à la ligne,
+  glyphes, fusion…, via `-Wl,--wrap` et `draw_prof.h`) et `diag_ui` (`page` / `scroll`). **Après chaque flash : lancer `tests/validate.py`** (Python du
   Builder, `-I`) : firmware/rollback, santé, entités, toutes les pages ouvertes et défilées, actions
   réversibles sans toucher à la cuisson (langue, thème, neige, transitions), journal ; compare à
   `perf_baseline.json` (`--save-baseline` pour la mettre à jour, `--no-wait`, `--quick`).
@@ -83,7 +84,9 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   glissement (2 rendus complets). Pages « affichées » : `screen_shown()` (et pas `lv_screen_active()`).
   Fondus = rétroéclairage (`bl_fade.h`, via le wrapper de `fast_slide.h` + fin du splash) ; veille
   et réveil en fondu (`exit_sleep` : `bl_fade::restore_to(bright_before)`).
-  **Page `page_settime`** : ouverte `settime_delay_s` (45 s) après le boot si pas de NTP (`ntp_ok`), se ferme à la
+  **Page `page_settime`** (« Date et heure », 1.2.22 : jour, mois, année, heure, minute + date en toutes lettres ;
+  aussi par la tuile « Date et heure » du menu Réglages, `settime_open_menu`, bouton ANNULER, pas de fermeture à la synchro
+  NTP) : ouverte `settime_delay_s` (45 s) après le boot si pas de NTP (`ntp_ok`), se ferme à la
   synchro NTP ; heure proposée = `last_epoch` (mémorisé toutes les 10 min + à l'arrêt) + uptime ;
   VALIDER → `settimeofday` (date de `last_epoch`, sinon date de compilation).
   **Démarrage** : le splash reste affiché (étape en cours : recherche / connexion Wi-Fi « réseau »,
@@ -155,7 +158,8 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
 ## Depuis 1.1.133 (2026-12-04/06)
 
 - **Plus de réseau Wi-Fi dans `four.yaml`** : réseaux mémorisés (`wifi_ui.h`, `oven_wifi_v1`, 5 max), page
-  Wi-Fi ou **portail captif** « GAGGENAU OVEN » (point d'accès ouvert quand aucun réseau connu n'est à
+  Wi-Fi ou **portail captif** « GAGGENAU OVEN XXXX » (XXXX = 2 derniers octets de la MAC Wi-Fi, réglé dans
+  le `on_boot` 370 ; point d'accès ouvert quand aucun réseau connu n'est à
   portée). Portail = copie locale `esphome_ext/captive_portal` (page `www/index.html` → `make_index.py` →
   `captive_index.h`, style du splash, FR/EN selon le téléphone) ; le réseau choisi passe par
   `captive_portal::on_save_` → `wifi_ui::connect`. À revérifier à chaque mise à jour d'ESPHome.
@@ -173,19 +177,66 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   cuisson ») : le firmware reprend la cuisson au redémarrage (instantané horodaté NTP, `resume.h`).
   Garder cet horodatage si on touche à la reprise.
 
-## Fichiers
+## Organisation du projet (2026-12-12)
 
-- `four.yaml` (~7300 lignes) : config principale.
-- `i18n.h` : **tous les textes affichés** (table X-macro, une colonne par langue, accès `tr(S_KEY)`).
+```
+four.yaml               config ESPHome principale (réglages de compilation en tête)
+instrumentation.yaml    package de diagnostic (ligne `instrumentation:` de `packages:`)
+secrets.yaml            hors dépôt
+firmware/               en-têtes C++ inclus par four.yaml (`includes:`), par domaine
+  core/                 i18n.h (textes, 9 langues), changelog.h, instrumentation.h, early_boot.h,
+                        oven_name.h, sysinfo.h, errors.h, lv_prof_hooks.h, draw_prof.h
+  oven/                 resume.h, reboot_keep.h, pid_autotune.h, energy.h, charts.h
+  bt/                   ble_scan.h (sondes, batterie, apprentissage), ble_link.h (connexions),
+                        oui.h + oui_table.h (fabricant d'après la MAC)
+  ui/                   fast_slide.h, anim_step.h (label_set, opa_step), bl_fade.h, gestures.h,
+                        splash.h, ota_view.h, perf_overlay.h, snow.h, wifi_ui.h, diag_pill.h
+  audio/                beep.h, click.h, chime.h (inutilisé)
+esphome_ext/            copies locales de composants ESPHome (font, captive_portal, lvgl_dual_core)
+components/             lvgl_simd_esp32s3 (dessin SIMD)
+icons/                  images (générées par tools/gen_*.py)
+tools/                  bump_version.py, gen_icons / gen_logo / gen_menu_icons / gen_splash_icons,
+                        gen_chime, gen_oui, gen_wiring (chemins relatifs à la racine du dépôt)
+tests/                  validate.py (+ perf_baseline.json), screenshots.py (captures, toutes langues),
+                        mcp_smoke.py (serveur MCP en lecture seule)
+mcp/                    serveur MCP (pilotage par IA), .mcp.json à la racine
+docs/                   images du README, guide PDF
+```
+
+- ESPHome copie les `includes:` **à plat** dans `src/` : les en-têtes s'incluent entre eux par leur seul
+  nom (`#include "i18n.h"`), quel que soit leur dossier. Nouvel en-tête : le ranger dans le bon dossier
+  et l'ajouter à `includes:` (l'ordre compte : `i18n.h` d'abord).
+- Commandes depuis la racine : `python tools/bump_version.py`, Python du Builder `-I tests/validate.py`,
+  `tests/screenshots.py OUT [fr en ...]` (build instrumenté), `tests/mcp_smoke.py`.
+
+## Règles de code (consigne de l'utilisateur, 2026-12-12)
+
+- **Propre, lisible et maintenable**, tout en visant **l'optimisation et la performance au maximum**
+  (RAM interne, CPU des 2 cœurs, redessins LVGL, taille du firmware).
+- Libellés LVGL : **`label_set(obj, txt)`** (anim_step.h) plutôt que `lv_label_set_text` : n'écrit que
+  si le texte change (sinon remesure, redessin et remise en page inutiles à chaque rafraîchissement).
+- Polices : n'ajouter que les **caractères réellement utilisés** (calculés depuis `i18n.h`), jamais
+  d'alphabet complet.
+- Pas de long libellé multiligne dans une zone qui défile : le découper (un libellé par paragraphe).
+- Données historisées → PSRAM ; pas de gros tampon sur la pile de la boucle (cf. plantage 1.2.22).
+- Commentaires en anglais US, explicites ; pas de code mort.
+
+## Fichiers (détails)
+
+- `four.yaml` (~12 000 lignes) : config principale.
+- `firmware/core/i18n.h` : **tous les textes affichés** (table X-macro, une colonne par langue, accès `tr(S_KEY)`).
   Tout nouveau texte d'écran va dans cette table, jamais en dur. En YAML : `text: !lambda "return std::string(tr(S_KEY));"`.
-  Hors table : logs, entités HA (anglais), nombres, icônes. Langues : **français + anglais**, choix
-  dans Réglages > Écran et select HA « Display language » (global `language`, mémorisé). Changement
-  à chaud par le script `set_language` (`i18n_relabel` sur toutes les pages + relance des scripts
-  d'affichage). Tout nouveau texte : les deux colonnes, mêmes `%` dans le même ordre, textes uniques
-  par colonne, caractères présents dans les glyphes de la police (vérifier les glyphes des polices grasses).
-  Vérif : `i18n_check.py` (scratchpad de la session du 2026-11-30, à recréer si besoin).
-  Toute nouvelle page LVGL doit être ajoutée à la liste `pages[]` de `set_language`.
-- Headers inclus : `beep.h` (son de fin de préchauffage « bip biiiiip » 2 kHz, synthétisé),
+  Hors table : logs, entités HA (anglais), nombres, icônes. **9 langues** (2026-12-12) : français, anglais,
+  allemand, alsacien (Bas-Rhin, à relire par un locuteur), espagnol, portugais (Portugal), italien, croate,
+  ukrainien. Mois croates et ukrainiens au génitif (dates seulement). Dates dans l'ordre de chaque langue :
+  `fmt_date()` ; noms/codes des langues : `LANG_NAMES` / `LANG_CODES`. Choix : page `page_lang` (grille 3×3,
+  au premier démarrage, ou par le bouton de langue de Réglages > Écran → retour aux réglages,
+  `lang_from_settings`), select HA « Display language ». Changement à chaud par `set_language`
+  (`i18n_relabel` sur toutes les pages + relance des scripts d'affichage). Tout nouveau texte : toutes les
+  colonnes, mêmes `%` dans le même ordre, textes uniques par colonne ; vérifier à l'écran
+  (`tests/screenshots.py`) : l'allemand, le croate et l'ukrainien sont les plus longs. Clavier AZERTY en
+  français / alsacien, QWERTY sinon. Toute nouvelle page LVGL doit être ajoutée à `pages[]` de `set_language`.
+- En-têtes : `beep.h` (son de fin de préchauffage « bip biiiiip » 2 kHz, synthétisé),
   `chime.h` (ancien carillon, gardé mais inutilisé), `click.h` (clic clavier
   haptique), `energy.h` (kWh par cycle + total), `errors.h`,
   `gestures.h` (swipes), `charts.h` (courbe temp/consigne), `sysinfo.h`, `snow.h` (flocons en
@@ -200,12 +251,12 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   « DEPUIS 1683 », version en bas à droite) + son synthétisé (souffle, accord, scintillement,
   volume « carillon »), sur la couche top LVGL. **Désactivable : `BOOT_SPLASH_ENABLED 0`** en tête
   de `splash.h` (le « toc » de démarrage revient). Script `play_splash`, image `ic_logo_stencil`.
-- `components/lvgl_simd_esp32s3` : routines de dessin SIMD d'Espressif branchées dans LVGL.
-- `gen_oui.py manuf company_identifiers.yaml` → `oui_table.h` (fabricant d'après la MAC, registre IEEE via `manuf`
-  de Wireshark ; blocs de 512 en deflate brut, 282 Ko) ; `oui.h` : recherche, bloc décompressé par
-  le tinfl de la ROM en PSRAM, cache 8. Adresses BLE aléatoires : pas de fabricant.
-- `gen_icons.py` → `icons/` ; `gen_logo.py` → `icons/logo_stencil.png` (pochoir du logo) ;
-  `gen_chime.py` → carillon.
+- `tools/gen_oui.py manuf company_identifiers.yaml` → `firmware/bt/oui_table.h` (fabricant d'après la MAC,
+  registre IEEE via `manuf` de Wireshark ; blocs de 512 en deflate brut, 282 Ko) ; `oui.h` : recherche,
+  bloc décompressé par le tinfl de la ROM en PSRAM, cache 8. Adresses BLE aléatoires : pas de fabricant.
+- **MCP** (`mcp/oven_mcp.py`) : déclaré dans `.mcp.json` → outils `mcp__gaggenau-oven__*` directement
+  dans Claude Code (dépendances : `pip install --user -r mcp/requirements.txt` pour le `python` système).
+  Ne jamais démarrer le four ni changer un réglage pour un test : lecture seule (`tests/mcp_smoke.py`).
 
 ## Points techniques à connaître
 
@@ -272,7 +323,9 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   « Cellier » A4:C1:38:32:3A:CC = LYWSD03MMC pvvx en BTHome v1. Seuil hors ligne réglable (Info,
   `probe_timeout_s` 10 s–5 min). Ligne unique sous la jauge, défilement vertical toutes les 5 s
   (`main_probe_box`). Dernier % connu affiché dès le retour. Liste de scan : appareils nommés.
-  **`changelog.h`** : nouveautés en anglais en bas d'Infos, **à mettre à jour à chaque version**.
+  **`changelog.h`** : nouveautés en anglais en bas d'Infos, **à mettre à jour à chaque version** ;
+  une chaîne par entrée (`FW_CHANGES[]`), un libellé chacune (`changes_fill`) : un seul long libellé
+  faisait recalculer ses retours à la ligne depuis le début à chaque image (70 % d'un cœur au défilement).
 - **2 sondes Bluetooth max** (1.1.94+) : `ble_probe::P[2]` (struct `Probe`, ble_scan.h), clients
   `probe_client` / `probe_client2`, `max_connections: 2`. Slot 1 garde les clés d'origine
   (`oven_bleprobe_v1`), slot 2 : `oven_bleprobe2_v1`. Page sonde : pastilles « BT 1 / BT 2 » en tête
@@ -302,7 +355,7 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   seulement sonde connectée, clic → page sonde), association mémorisée (`oven_bleprobe_v1`).
 - Moniteur CPU / SRAM libre en bas à gauche (couche top LVGL, non cliquable) : `perf_overlay.h`,
   interrupteur dans Infos, global `perf_overlay_on` mémorisé. Version firmware incrémentée à
-  chaque compile par `bump_version.py` (lancer avant la compile).
+  chaque compile par `tools/bump_version.py` (lancer avant la compile).
 - Écran de mise à jour : « Version actuelle vers nouvelle ». La nouvelle est lue dans la marque
   `"\x01FOURG-VERSION:x.y.z|__DATE__ __TIME__|instrumentation\x02"` (`ota_view.h`, ~390 Ko
   dans l'image) relue dans la partition cible à 35 % (le champ version de `esp_app_desc` =

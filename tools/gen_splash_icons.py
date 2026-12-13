@@ -11,7 +11,7 @@ import os
 
 from PIL import Image, ImageDraw
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # project root
 W, H = 76, 56          # splash.h ICON_W, ICON_H
 SS = 8                 # supersampling (smooth edges)
 
