@@ -1,0 +1,18 @@
+# Home Assistant script: stops the oven heating, never starts it.
+# Safe to expose to voice assistants ("Hey Google, run Stop the oven") instead
+# of the "Oven" switch, which can also turn heating on.
+#
+# Add it: Settings > Automations & scenes > Scripts > + Create script >
+# menu (top right) > Edit in YAML > paste this file > Save.
+# Then expose it: Settings > Voice assistants > Expose.
+#
+# Check the entity id first (Settings > Devices > Gaggenau Oven > "Oven"):
+# it is switch.gaggenau_oven_oven unless the device was renamed.
+alias: Stop the oven
+description: Turns the oven heating off. Never turns it on.
+icon: mdi:stove
+mode: single
+sequence:
+  - action: switch.turn_off
+    target:
+      entity_id: switch.gaggenau_oven_oven
