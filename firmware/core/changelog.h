@@ -8,6 +8,11 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Code review: Bluetooth battery life no longer reset every second on a "
+    "full or empty battery; charts and error log kept when the oven stops "
+    "before the time sync; same 5 s grace for both real-probe safety checks; "
+    "factory PID gains from the settings; Sound tile status shown; lighter "
+    "blinks and redraws; fewer flash writes while cooking.",
     "- Remote control shown: an order from Home Assistant, a voice assistant or "
     "the MCP server (oven, setpoint, timer, elements) wakes the screen and opens "
     "a \"Remote control\" window with the state reached and the previous orders, "

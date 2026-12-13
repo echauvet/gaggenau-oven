@@ -8,7 +8,7 @@ Sources:
     tells the maker of a device with a random address) -> manufacturer:
         https://bitbucket.org/bluetooth-SIG/public/raw/main/assigned_numbers/company_identifiers/company_identifiers.yaml
 Usage:  python gen_oui.py path/to/manuf path/to/company_identifiers.yaml
-        ->  oui_table.h (next to this script)
+        ->  firmware/bt/oui_table.h
 
 Shown on the probe page (state line) and in the new-device message, to tell
 what a Bluetooth device is (Telink, Apple, Sony...). Names shortened (no legal

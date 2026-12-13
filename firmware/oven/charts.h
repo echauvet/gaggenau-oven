@@ -4,7 +4,7 @@
 // with "line" widgets, LVGL rebuilt ~250 line segments at EVERY frame while
 // the Info page scrolled (measured 2026-12-02: 50-68 % CPU while scrolling).
 // The hidden "line" widgets of four.yaml are kept as style holders (color,
-// width, rounded ends) and as point buffers.
+// width, rounded ends) only.
 #pragma once
 #include <algorithm>
 #include <cmath>

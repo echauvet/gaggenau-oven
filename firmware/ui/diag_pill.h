@@ -25,6 +25,7 @@
 #include "esphome/core/hal.h"
 #include "lvgl.h"
 #include "i18n.h"
+#include "anim_step.h"   // label_set()
 
 namespace diag_pill {
 
@@ -66,7 +67,7 @@ static void look_(uint32_t bg, uint32_t border, uint32_t txt, StrId text) {
     snprintf(b, sizeof(b), tr(S_FMT_DIAG_ARM), left > 0 ? (int) ((left + 999) / 1000) : 0);
   }
   else snprintf(b, sizeof(b), "%s", tr(text));
-  if (strcmp(lv_label_get_text(l), b) != 0) lv_label_set_text(l, b);
+  label_set(l, b);
 }
 
 static void event_(lv_event_t *e) {
@@ -116,7 +117,7 @@ static void build_() {
   lv_obj_set_gesture_bubble(pill_, false);   // a drag is not a page swipe
   lv_obj_set_ext_click_area(pill_, 8);
   lv_obj_t *l = lv_label_create(pill_);
-  lv_label_set_text(l, "");
+  label_set(l, "");
   lv_obj_set_style_text_font(l, font_, LV_PART_MAIN);
   lv_obj_set_style_text_letter_space(l, 1, LV_PART_MAIN);
   lv_obj_set_clickable(l, false);

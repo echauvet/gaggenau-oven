@@ -215,7 +215,10 @@ async def set_setpoint(celsius: float) -> dict:
     """Sets the target temperature (°C), within the oven's limits."""
     await oven.connect()
     e = oven.entity("Setpoint")
-    v = max(e.min_value, min(e.max_value, float(celsius)))
+    v = float(celsius)
+    if not math.isfinite(v):
+        raise ValueError("setpoint must be a finite number")
+    v = max(e.min_value, min(e.max_value, v))
     return {"setpoint": await oven.set("Setpoint", v)}
 
 

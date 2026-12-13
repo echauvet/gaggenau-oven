@@ -1,14 +1,14 @@
 """Validation of the oven firmware after a change: run it after each flash.
 
-  python -I validate.py                  full run (~5 min)
-  python -I validate.py --no-wait        no 90 s rollback watch (firmware
+  python -I tests/validate.py                  full run (~5 min)
+  python -I tests/validate.py --no-wait        no 90 s rollback watch (firmware
                                          already known to be in place)
-  python -I validate.py --quick          firmware + health + entities only
-  python -I validate.py --save-baseline  also stores the measured loads as
+  python -I tests/validate.py --quick          firmware + health + entities only
+  python -I tests/validate.py --save-baseline  also stores the measured loads as
                                          the new reference (perf_baseline.json)
 
 Use the ESPHome Builder Python (aioesphomeapi):
-  /c/Users/Eric/AppData/Local/io.esphome.builder/python/python.exe -I validate.py
+  /c/Users/Eric/AppData/Local/io.esphome.builder/python/python.exe -I tests/validate.py
 
 Checks, each PASS / WARN / FAIL, exit code 1 if any FAIL:
  1. Firmware: the running build (API device_info) is the one just compiled
@@ -30,7 +30,7 @@ Checks, each PASS / WARN / FAIL, exit code 1 if any FAIL:
  6. Smoothness, 3 times each: the boot animation (replayed silently) and
     the sleep screen (clock, without dimming): frames drawn per second and,
     above all, the longest gap between two frames (a hitch / freeze).
- 7. "Mode fou" (stress), 30 s: random pages with random transitions
+ 7. Stress test, 30 s: random pages with random transitions
     (slides of every direction, covers, fades), the sleep screen, the boot
     animation replayed, scrolls, every 0.3 to 1 s. Checked: the device keeps
     answering, back on the main page, no internal RAM lost, no error.
@@ -493,7 +493,7 @@ MAX_SRAM_LOSS_KB = 4
 
 async def crazy(dev):
     import random
-    print(f"7. Mode fou ({CRAZY_SECONDS} s of random navigation)", flush=True)
+    print(f"7. Stress test ({CRAZY_SECONDS} s of random navigation)", flush=True)
     await show_label(dev, "MODE FOU")
     await dev.ui("page", "main")
     await asyncio.sleep(2.5)
@@ -535,7 +535,7 @@ async def crazy(dev):
     finally:
         stop[0] = True
         await task
-    report("PASS", "mode fou actions",
+    report("PASS", "stress test actions",
            f"{counts['go']} page changes, {counts['splash']} boot animations, {counts['scroll']} scrolls")
     await asyncio.sleep(6)   # last boot animation over
     await dev.ui("page", "main")
@@ -546,11 +546,11 @@ async def crazy(dev):
         st = await dev.stats()
     report("PASS" if st.get("page") == "main" else "FAIL", "back on the main page", st.get("page"))
     loss = sram0 - st["sram"]
-    report("PASS" if loss <= MAX_SRAM_LOSS_KB else "WARN", "internal RAM after the mode fou",
+    report("PASS" if loss <= MAX_SRAM_LOSS_KB else "WARN", "internal RAM after the stress test",
            f"{st['sram']:.1f} kB ({-loss:+.1f} kB)")
     blocks = [int(m.group(1)) for l in dev.logs[n_logs0:]
               for m in [re.search(r"lvgl took a long time for an operation \((\d+) ms\)", l)] if m]
-    report("PASS" if not blocks or max(blocks) < 300 else "WARN", "longest LVGL block during the mode fou",
+    report("PASS" if not blocks or max(blocks) < 300 else "WARN", "longest LVGL block during the stress test",
            f"{max(blocks) if blocks else '< 50'} ms (from the log), longest frame {max(frames) if frames else 0:.0f} ms")
 
 

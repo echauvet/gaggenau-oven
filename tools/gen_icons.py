@@ -145,7 +145,6 @@ def flakes():
                     d.line([(bx, by), (bx + math.cos(b) * r * ln, by - math.sin(b) * r * ln)],
                            fill=(255, 255), width=max(1, th - 2))
         d.ellipse([c - th, c - th, c + th, c + th], fill=(255, 255))
-        img.resize((size, size), Image.LANCZOS).save(os.path.join(FOLDER, f"flake_crystal_{size}.png"))
         # Rotation frames: 12 positions over 60 deg (6-fold symmetry), rotated
         # before downscaling. The snow (snow.h) swaps images instead of
         # asking LVGL to rotate them at every frame (costly transform).

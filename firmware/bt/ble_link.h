@@ -4,8 +4,8 @@
 //
 //   K1      Shenzhen Kuki K1-BTS (and same protocol): service 0xFFF0, 0xFFF1
 //           (notify + read, 20 bytes: tip / ambient int16 LE 1/10 °C,
-//           battery voltage uint16 LE 1/100 V). Read every 5 s as a fallback. Decoding: ble_probe
-//           ::Probe::on_data (ble_scan.h).
+//           battery voltage uint16 LE 1/100 V). Read every 5 s as a fallback;
+//           decoded by ble_probe::Probe::on_data (ble_scan.h).
 //   iBBQ    Inkbird IBT-2X / 4XS / 6XS and the many clones named "iBBQ":
 //           service 0xFFF0 with 0xFFF4 (real-time data). Login on 0xFFF2
 //           (fixed credentials), then on 0xFFF5: real-time data on, Celsius,
@@ -220,7 +220,7 @@ class ProbeLink : public esphome::ble_client::BLEClientNode {
   int regs_ = 0;
   // Standard / unknown devices (explore_)
   static const int MAX_CHARS = 40, MAX_LEARN = 6, MAX_READS = 6;
-  uint16_t learn_[MAX_LEARN] = {}, reads_[MAX_READS] = {};
+  uint16_t reads_[MAX_READS] = {};
   int n_learn_ = 0, n_reads_ = 0;
   uint16_t h_std_t_ = 0, h_std_h_ = 0, h_std_m_ = 0;
   float std_t_ = NAN, std_h_ = NAN;
@@ -372,7 +372,7 @@ class ProbeLink : public esphome::ble_client::BLEClientNode {
       // GAP / GATT / device information / time: not values
       if (u && ((u >= 0x2A00 && u <= 0x2A0F) || (u >= 0x2A23 && u <= 0x2A2A) || u == 0x2A50 || u == 0x2A2B)) continue;
       if (nt && this->n_learn_ < MAX_LEARN) {
-        this->learn_[this->n_learn_++] = h;
+        this->n_learn_++;
         this->notify_(h);
       }
       if (rd && this->n_reads_ < MAX_READS) this->reads_[this->n_reads_++] = h;

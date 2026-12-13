@@ -24,7 +24,7 @@ LANGS = {"fr": "Français", "en": "English", "de": "Deutsch", "als": "Elsässisc
 PAGES = [("main", "main"), ("menu", "menu"), ("settings", "settings"), ("lang", "lang"), ("settime", "settime"),
          ("sleep", "sleep"), ("timer", "timer"), ("setpoint", "setpoint"), ("power", "powers"), ("sound", "sound"),
          ("theme", "theme"), ("wifi", "wifi"), ("probe", "probe"), ("alarm", None), ("info", "info"),
-         ("autotune", "autotune"), ("alert", "alert")]
+         ("autotune", "autotune"), ("alert", "alert"), ("order", None)]
 W, H = 480, 320
 
 
@@ -59,7 +59,9 @@ async def main(out: str, langs: list[str], host: str) -> None:
     before = states.get(sel.key)
 
     async def ui(cmd, arg=""):
-        r = await c.execute_service(svc["diag_ui"], {"cmd": cmd, "arg": arg}, return_response=True)
+        r = await c.execute_service(svc["diag_ui"], {"cmd": cmd, "arg": arg}, return_response=True, timeout=10)
+        if r is None or not r.success:
+            raise RuntimeError(f"diag_ui {cmd} failed")
         return json.loads(r.response_data)
 
     await ui("quiet", "1")   # no test pill on the captures
@@ -68,7 +70,11 @@ async def main(out: str, langs: list[str], host: str) -> None:
             c.select_command(sel.key, LANGS[lang])
             await asyncio.sleep(3)
             for name, page in PAGES:
-                if page is None:
+                if name == "order":   # remote order window over the main screen
+                    await ui("go", "main/none")
+                    await asyncio.sleep(1.5)
+                    await ui("order")
+                elif page is None:
                     await ui("go", "probe/none")
                     await asyncio.sleep(1.5)
                     await ui("alarm", "1")

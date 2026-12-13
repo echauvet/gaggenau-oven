@@ -1,12 +1,9 @@
-// Cheap but smooth blinking.
-// A continuous LVGL fade restyles (hence redraws) its object at every LVGL
-// frame, ~60-70/s here. Measured on 2026-12-02: the paused timer (56 px
-// digits) and the setpoint blinking in the gauge took ~35 % of core 1, with
-// the object opacity (an intermediate layer per frame).
-// Now: text / image opacity (no layer) and opa_step(), which caps each
-// object's fade at 25 updates per second (40 ms) with fine opacity levels
-// (steps of 8): still smooth to the eye, ~2.5x fewer redraws than LVGL's
-// frame rate. (5 coarse levels was cheaper but visibly stepped.)
+// Cheap but smooth blinking. A continuous LVGL fade restyles (redraws) its
+// object at every frame; with object opacity (one layer per frame) the paused
+// timer and the blinking setpoint took ~35 % of core 1 (2026-12-02).
+// Now: text / image opacity (no layer) and opa_step(): at most 25 updates/s
+// per object (40 ms grid shared by all), opacity steps of 8 (smooth; 5 coarse
+// levels were visibly stepped).
 #pragma once
 #include <cstdint>
 #include <cstring>

@@ -44,6 +44,7 @@
 #include "lvgl.h"
 #include "i18n.h"
 #include "bl_fade.h"
+#include "anim_step.h"   // label_set()
 
 namespace splash {
 
@@ -185,7 +186,7 @@ static inline void build(const lv_image_dsc_t *stencil, const lv_font_t *font, u
   lv_obj_set_style_text_opa(ver_, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_align(ver_, LV_ALIGN_BOTTOM_RIGHT, -10, -8);
   no_input_(ver_);
-  // Oven model in the opposite corner (a reference, not translated)
+  // Oven name (oven_name.h), else the model, in the opposite corner (not translated)
   model_ = lv_label_create(root_);
   lv_label_set_text(model_, model_text_.empty() ? "EB 838-120" : model_text_.c_str());
   lv_obj_set_style_text_font(model_, font, LV_PART_MAIN);
@@ -528,7 +529,7 @@ static void hold_tick_(lv_timer_t *) {
     }
   }
   std::string s = step == 0 && boot_status_ ? boot_status_() : std::string();
-  if (s != lv_label_get_text(status_)) lv_label_set_text(status_, s.c_str());
+  label_set(status_, s.c_str());
 }
 
 // Starts the animation (once the speaker runs, so picture and sound match)
@@ -567,7 +568,7 @@ static void idle_build_() {
   line_cb_(line_, line_w_);
   shine_cb_(nullptr, logo_w_);     // shine out of the plate
   for (lv_obj_t *o : {tag_, ver_, model_, status_}) lv_obj_set_style_text_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-  lv_label_set_text(status_, idle_text_.c_str());
+  label_set(status_, idle_text_.c_str());
   lv_obj_add_event_cb(root_, idle_click_, LV_EVENT_CLICKED, nullptr);
 }
 // Shows the idle splash with a message, with a backlight fade
@@ -576,7 +577,7 @@ static inline void show_idle(const char *text) {
   if (!ENABLED || stencil_ == nullptr) return;
   idle_text_ = text;
   if (root_ != nullptr) {
-    if (idle_) lv_label_set_text(status_, text);
+    if (idle_) label_set(status_, text);
     return;
   }
   // Called again while fading in: the text is updated, nothing else (a second
@@ -664,11 +665,10 @@ class Sound {
   bool finished() const { return pos_ >= end_; }
   bool done() const { return finished() && off_ >= len_; }
 
-  // Sends the speaker what it accepts, but at most 2 slices of 512 samples
-  // (64 ms of sound, a few ms of computing) per call: called every 20 ms,
-  // that is still 3x real time, and the loop (hence the animation) is never
-  // held up long. Filling the 500 ms speaker buffer at once (8000 samples)
-  // blocked the loop for tens of ms: hitches in the boot animation.
+  // Sends the speaker what it accepts, at most 2 slices of 512 samples (64 ms
+  // of sound) per call: sound_task_ calls it every 15 ms on core 0 (~4x real
+  // time) without hogging it. Filling the 500 ms speaker buffer at once took
+  // tens of ms (hitches in the boot animation).
   template<typename SP> void feed(SP *sp) {
     int slices = 0;
     for (;;) {

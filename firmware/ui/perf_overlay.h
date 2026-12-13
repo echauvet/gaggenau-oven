@@ -7,6 +7,7 @@
 // every press, swipe and scroll through to the page underneath.
 // Refreshed every 2 s by four.yaml, right after cpu_sample() (sysinfo.h).
 #pragma once
+#include <algorithm>
 #include <cstdio>
 #include "esp_heap_caps.h"
 #include "lvgl.h"
@@ -50,8 +51,7 @@ static inline void update(bool on) {
   }
   char ram[16], t[64];
   info_size(ram, sizeof(ram), heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
-  if (cpu_load[0] < 0) snprintf(t, sizeof(t), tr(S_FMT_PERF_OVERLAY), 0, 0, ram);
-  else snprintf(t, sizeof(t), tr(S_FMT_PERF_OVERLAY), cpu_load[0], cpu_load[1], ram);
+  snprintf(t, sizeof(t), tr(S_FMT_PERF_OVERLAY), std::max(cpu_load[0], 0), std::max(cpu_load[1], 0), ram);
   label_set(label_, t);
   if (lv_obj_is_hidden(label_)) lv_obj_set_hidden(label_, false);
 }

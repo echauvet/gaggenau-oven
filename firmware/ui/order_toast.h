@@ -92,7 +92,7 @@ static inline void show(const char *order, const char *title, const lv_font_t *f
   snprintf(text_[0], LEN, "%s", order);
   for (int i = 0; i < LINES; i++) {
     label_set(lines_[i], text_[i]);
-    lv_obj_set_hidden(lines_[i], text_[i][0] == '\0');
+    lv_obj_set_hidden(lines_[i], text_[i][0] == '\0');   // no-op when unchanged
   }
   if (timer_ == nullptr) {
     timer_ = lv_timer_create([](lv_timer_t *) {
