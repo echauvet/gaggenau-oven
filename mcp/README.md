@@ -99,8 +99,37 @@ In `claude_desktop_config.json` (Windows: `%APPDATA%\Claude\`, macOS:
 
 ### Gemini CLI
 
-In `~/.gemini/settings.json`, the same `mcpServers` entry as Claude Desktop.
-Over the network instead:
+Install Gemini CLI if needed (`npm install -g @google/gemini-cli`). Install
+the server dependencies from the repository root:
+
+```powershell
+python -m pip install --user -r mcp\requirements.txt
+```
+
+On Windows, edit `%USERPROFILE%\.gemini\settings.json` (create the file or
+merge this entry into its existing JSON). Use the full path to the repository;
+JSON paths use doubled backslashes:
+
+```json
+{
+  "mcpServers": {
+    "gaggenau-oven": {
+      "command": "python",
+      "args": ["C:\\path\\to\\gaggenau-oven\\mcp\\oven_mcp.py"],
+      "env": { "OVEN_HOST": "four-g.local" }
+    }
+  }
+}
+```
+
+The `python` command must point to an interpreter where the requirements above
+are installed. If needed, use its full path as `command`. On macOS or Linux,
+put the same `mcpServers` entry in `~/.gemini/settings.json`, changing the
+script path to the repository's full path.
+
+The computer running Gemini CLI must be able to resolve `four-g.local` and
+reach the oven on the local network. Alternatively, run the server in HTTP
+mode and configure a network connection with its bearer token:
 
 ```json
 {
@@ -113,7 +142,8 @@ Over the network instead:
 }
 ```
 
-`/mcp` in Gemini CLI lists the server and its tools.
+Restart Gemini CLI if it was already running; `/mcp` lists the server and its
+tools. Gemini web cannot connect directly to this local-only server.
 
 ### GitHub Copilot (VS Code)
 
