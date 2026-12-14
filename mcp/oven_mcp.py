@@ -67,17 +67,22 @@ class Oven:
             if self.client is not None:
                 return self.client
             c = aioesphomeapi.APIClient(HOST, PORT, None, noise_psk=API_KEY)
-            await asyncio.wait_for(c.connect(login=True, on_stop=self._on_stop), 15)
+            await asyncio.wait_for(
+                c.connect(login=True, on_stop=lambda expected: self._on_stop(c, expected)),
+                15,
+            )
+            self.client = c
             infos, _ = await c.list_entities_services()
             self.entities = {e.name.lower(): e for e in infos if getattr(e, "name", "")}
             self.by_key = {e.key: e for e in infos}
             c.subscribe_states(lambda s: self.states.__setitem__(s.key, s))
-            self.client = c
             await asyncio.sleep(1.5)   # first states
             return c
 
-    async def _on_stop(self, expected: bool) -> None:
-        self.client = None
+    async def _on_stop(self, client: aioesphomeapi.APIClient, expected: bool) -> None:
+        async with self.lock:
+            if self.client is client:
+                self.client = None
 
     def entity(self, name: str) -> Any:
         e = self.entities.get(name.lower())

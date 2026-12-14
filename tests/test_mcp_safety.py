@@ -105,6 +105,21 @@ class McpSafetyTests(unittest.TestCase):
         self.assertFalse(result["done"])
         self.assertEqual(self.fake_oven.values["Bottom heat power"], 1200)
 
+    def test_stale_connection_stop_does_not_clear_current_connection(self):
+        old_client = object()
+        current_client = object()
+        oven_instance = oven_mcp.Oven()
+        oven_instance.client = current_client
+        asyncio.run(oven_instance._on_stop(old_client, True))
+        self.assertIs(oven_instance.client, current_client)
+
+    def test_current_connection_stop_clears_connection(self):
+        current_client = object()
+        oven_instance = oven_mcp.Oven()
+        oven_instance.client = current_client
+        asyncio.run(oven_instance._on_stop(current_client, True))
+        self.assertIsNone(oven_instance.client)
+
 
 if __name__ == "__main__":
     unittest.main()
