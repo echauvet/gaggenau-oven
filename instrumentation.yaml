@@ -141,7 +141,7 @@ api:
     #      per slot, state, protocol, maker, voltage smoothing, life history
     #  cmd "wifi_saved": remembered Wi-Fi networks (SSIDs only)
     #  cmd "splash_step", arg = 1 (Wi-Fi) | 2 (clock) | 0: splash step icon held
-    #  cmd "alarm", arg = slot 1-3: tip alarm panel of the probe page
+    #  cmd "alarm", arg = slot 1-3: tip alarm panel of the probe page (0 = closed)
     #  cmd "order": remote order window with the current setpoint and timer (no order sent)
     # Answer: {"ok": bool, "scrollables": n, "page": arg, "cancelled": bool}
     # (nothing is done once the test has been cancelled from the pill)
@@ -503,9 +503,13 @@ api:
                 splash::test_step_ = atoi(arg.c_str());
                 ok = true;
               } else if (cmd == "alarm") {
-                // Tip alarm panel of the probe page (screenshots), slot = arg (1-3)
-                if (!arg.empty()) ble_probe::sel = std::max(0, std::min(ble_probe::N_PROBES - 1, atoi(arg.c_str()) - 1));
-                id(alarm_open).execute();
+                // Tip alarm panel of the probe page (screenshots), slot = arg (1-3); "0" closes it
+                if (arg == "0") {
+                  lv_obj_set_hidden(id(pr_alarm_panel), true);
+                } else {
+                  if (!arg.empty()) ble_probe::sel = std::max(0, std::min(ble_probe::N_PROBES - 1, atoi(arg.c_str()) - 1));
+                  id(alarm_open).execute();
+                }
                 ok = true;
               } else if (cmd == "order") {
                 // Remote order window (screenshots): current setpoint, then timer; nothing changes

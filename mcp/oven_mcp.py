@@ -59,6 +59,7 @@ class Oven:
         self.client: aioesphomeapi.APIClient | None = None
         self.entities: dict[str, Any] = {}      # lower-case name -> entity info
         self.by_key: dict[int, Any] = {}
+        self.services: dict[str, Any] = {}      # API actions (notify, notify_cancel)
         self.states: dict[int, Any] = {}
         self.lock = asyncio.Lock()
 
@@ -72,7 +73,8 @@ class Oven:
                 15,
             )
             self.client = c
-            infos, _ = await c.list_entities_services()
+            infos, services = await c.list_entities_services()
+            self.services = {sv.name: sv for sv in services}
             self.entities = {e.name.lower(): e for e in infos if getattr(e, "name", "")}
             self.by_key = {e.key: e for e in infos}
             c.subscribe_states(lambda s: self.states.__setitem__(s.key, s))
@@ -284,6 +286,39 @@ async def set_entity(name: str, value: str = "", confirm: bool = False) -> dict:
         if _real_output_change_requires_confirmation(e.name, value):
             return _confirmation_required(e.name)
     return {"name": e.name, "value": await oven.set(e.name, value)}
+
+
+async def _action(name: str, data: dict) -> None:
+    c = await oven.connect()
+    sv = oven.services.get(name)
+    if sv is None:
+        raise ValueError("the oven firmware has no %r action (update it)" % name)
+    await c.execute_service(sv, data)
+
+
+@mcp.tool()
+async def notify(message: str, in_minutes: float = 0) -> dict:
+    """Shows a reminder on the oven screen, now or in in_minutes (up to 24 h),
+    e.g. "Turn the chicken over" in 20 min. Write it in the user's language,
+    short (two lines on the screen, about 60 characters; plain text, no emoji).
+    When due, the screen wakes up and rings until someone touches it; when
+    scheduled, a confirmation window shows on the oven. Never acts on the oven;
+    at most 4 pending; kept by the oven itself (lost if it restarts)."""
+    text = " ".join(str(message).split())
+    if not text:
+        raise ValueError("message is empty")
+    minutes = float(in_minutes)
+    if not math.isfinite(minutes) or not 0 <= minutes <= 24 * 60:
+        raise ValueError("in_minutes must be within 0..1440")
+    await _action("notify", {"message": text, "delay_s": int(round(minutes * 60))})
+    return {"scheduled": text, "in_minutes": minutes}
+
+
+@mcp.tool()
+async def cancel_notifications() -> dict:
+    """Drops every pending reminder (a message already on the screen stays until touched)."""
+    await _action("notify_cancel", {})
+    return {"cancelled": True}
 
 
 def _local_client(host: str) -> bool:

@@ -22,6 +22,19 @@ static inline void label_set(lv_obj_t *label, const char *text) {
   lv_label_set_text(label, text);
 }
 
+// Copies a UTF-8 text into out[n], cut on a character boundary when too long
+// (a cut inside a multi-byte character would draw a broken glyph).
+static inline void utf8_copy(char *out, size_t n, const char *src) {
+  if (n == 0) return;
+  size_t len = strlen(src);
+  if (len >= n) {
+    len = n - 1;
+    while (len > 0 && (src[len] & 0xC0) == 0x80) len--;   // back to a character start
+  }
+  memcpy(out, src, len);
+  out[len] = '\0';
+}
+
 // LVGL frame period (refresh + animation timers), set at boot (four.yaml,
 // on_boot 370): 33 ms = 30 frames/s instead of ESPHome's 16 ms (60/s).
 // All animations then fall into the same frames (one refresh for all);

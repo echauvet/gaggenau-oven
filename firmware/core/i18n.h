@@ -2809,6 +2809,23 @@
     "Grill disattivato", \
     "Grill isključen", \
     "Гриль вимкнено") \
+  /* Reminders sent through the API (reminders.h): scheduled, then due */ \
+  X(S_FMT_REMINDER_IN,   "Rappel dans %d min : %s", "Reminder in %d min: %s", \
+    "Erinnerung in %d Min.: %s", \
+    "Erinnerung in %d Min.: %s", \
+    "Recordatorio en %d min: %s", \
+    "Lembrete daqui a %d min: %s", \
+    "Promemoria tra %d min: %s", \
+    "Podsjetnik za %d min: %s", \
+    "Нагадування через %d хв: %s") \
+  X(S_FMT_REMINDER_SUB,  "Rappel · %s", "Reminder · %s", \
+    "Erinnerung · %s", \
+    "Erinnerung · %s", \
+    "Recordatorio · %s", \
+    "Lembrete · %s", \
+    "Promemoria · %s", \
+    "Podsjetnik · %s", \
+    "Нагадування · %s") \
   \
   /* ---- Diagnostic test pill (validate.py runs, instrumentation only) ---- */ \
   X(S_FMT_DIAG_ARM,    "TOUCHER POUR LANCER LES TESTS (AUTO DANS %d S)", "TAP TO START THE TESTS (AUTO IN %d S)", \

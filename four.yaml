@@ -189,8 +189,8 @@ substitutions:
 # measurements, API actions diag_stats / diag_ui used by validate.py, test
 # pill, CPU table of the Info page, OTA "instrumentation" notice.
 # Details in instrumentation.h.
-packages:
-  instrumentation: !include instrumentation.yaml
+packages: {}
+  # instrumentation: !include instrumentation.yaml
 
 # LVGL DRAWING ON BOTH CORES (esphome_ext/lvgl_dual_core): LVGL with
 # FreeRTOS and 2 software draw units = 2 "swdraw" tasks sharing each frame,
@@ -213,7 +213,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.42"
+    version: "1.2.45"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -224,6 +224,7 @@ esphome:
     - firmware/ui/fast_slide.h   # page slides with snapshots, screen_shown()
     - firmware/ui/anim_step.h   # opa_step(): smooth blinking capped at 25 updates/s
     - firmware/ui/order_toast.h   # remote order window (Home Assistant, voice, MCP)
+    - firmware/ui/reminders.h   # reminders sent through the API (notify action)
     - firmware/bt/oui_table.h   # MAC prefix -> manufacturer (gen_oui.py, compressed)
     - firmware/bt/oui.h
     - firmware/bt/ble_scan.h
@@ -715,6 +716,35 @@ api:
         if (client_info.find("Home Assistant") != std::string::npos)
           id(ha_clients) = std::max(0, id(ha_clients) - 1);
     - script.execute: update_connection
+  actions:
+    # Reminder on the screen (MCP notify tool, Home Assistant
+    # esphome.four_g_notify): message shown after delay_s seconds (0 = now,
+    # 24 h max), with the end-of-cooking ring until the screen is touched.
+    # Never acts on the oven. Kept in RAM (reminders.h): lost on restart.
+    - action: notify
+      variables:
+        message: string
+        delay_s: int
+      then:
+        - lambda: |-
+            std::string msg(message.c_str(), message.size());   // StringRef: copied to be trimmed
+            size_t a = msg.find_first_not_of(" \t\r\n");
+            if (a == std::string::npos) return;   // empty message
+            std::string m = msg.substr(a, msg.find_last_not_of(" \t\r\n") - a + 1);
+            uint32_t d = (uint32_t) std::max<int32_t>(0, delay_s);
+            if (!reminders::add(m.c_str(), d, millis())) {
+              ESP_LOGW("notify", "%d reminders already pending: \"%s\" ignored", reminders::MAX, m.c_str());
+              return;
+            }
+            ESP_LOGI("notify", "reminder in %u s: %s", (unsigned) d, m.c_str());
+            // Scheduled: shown like a remote order (due now: the message itself comes within 1 s)
+            if (d > 0) id(wake_on_order).execute(5);
+    # Every pending reminder dropped (a message on the screen stays until touched)
+    - action: notify_cancel
+      then:
+        - lambda: |-
+            reminders::clear();
+            ESP_LOGI("notify", "pending reminders cancelled");
 
 # -----------------------------------------------------------------------------
 # OTA updates (without encryption)
@@ -1963,6 +1993,10 @@ interval:
       - lambda: |-
           for (int i = 0; i < ble_probe::N_PROBES; i++)
             if (ble_probe::P[i].alarm_new) id(probe_alarm).execute(i);
+          // Reminder due (reminders.h), once no other message is on the screen
+          char msg[reminders::LEN];
+          if (!ble_probe::alarm_shown() && reminders::take_due(millis(), msg, sizeof(msg)))
+            id(reminder_fire).execute(std::string(msg));
           // Message shown: the ring starts again until someone touches the screen
           if (ble_probe::alarm_shown() && !id(melody)->is_playing()) id(play_done).execute();
   # Bluetooth probe: top-bar icon, page refresh, pairing changes and
@@ -3946,7 +3980,8 @@ script:
   # someone took control, so it is shown. A sleeping screen wakes to the main
   # screen and the idle time restarts (sleep again after sleep_after_s without
   # touch). The touch screen never goes through these entities.
-  # kind: 0 oven on/off, 1 grill, 2 bottom heat, 3 setpoint, 4 timer. The
+  # kind: 0 oven on/off, 1 grill, 2 bottom heat, 3 setpoint, 4 timer,
+  # 5 reminder scheduled (reminders::last_). The
   # order window (order_toast.h) shows the state reached, read 50 ms later
   # (once the order applied: refused start, disconnected element, clamped
   # value), with a soft click, never a ring.
@@ -3960,13 +3995,14 @@ script:
           if (id(sleeping) && !id(exit_sleep).is_running()) id(exit_sleep).execute();
       - delay: 50ms
       - lambda: |-
-          char b[64];
+          char b[96];
           switch (kind) {
             case 0: snprintf(b, sizeof(b), "%s", tr(id(heating) ? S_ORDER_START : S_ORDER_STOP)); break;
             case 1: snprintf(b, sizeof(b), "%s", tr(id(grill) ? S_ORDER_GRILL_ON : S_ORDER_GRILL_OFF)); break;
             case 2: snprintf(b, sizeof(b), "%s", tr(id(bottom) ? S_ORDER_BOTTOM_ON : S_ORDER_BOTTOM_OFF)); break;
             case 3: snprintf(b, sizeof(b), tr(S_FMT_ORDER_SETPOINT), (int) id(setpoint)); break;
-            default: snprintf(b, sizeof(b), tr(S_FMT_ORDER_TIMER), (int) id(timer_min)); break;
+            case 4: snprintf(b, sizeof(b), tr(S_FMT_ORDER_TIMER), (int) id(timer_min)); break;
+            default: snprintf(b, sizeof(b), tr(S_FMT_REMINDER_IN), reminders::last_min_, reminders::last_); break;
           }
           order_toast::show(b, tr(S_ORDER_TITLE), id(txt_14)->get_lv_font(), id(txt_b22)->get_lv_font(),
                             id(txt_14)->get_lv_font(), &lv_font_montserrat_28, lv_color_hex(id(accent)));
@@ -5049,6 +5085,24 @@ script:
           else if (t % 60 == 0) snprintf(b, sizeof(b), "%d min", t / 60);
           else                  snprintf(b, sizeof(b), "%d min %d s", t / 60, t % 60);
           label_set(id(lbl_probe_timeout), b);
+
+  # Reminder due (notify action): its text over any page until touched,
+  # "Reminder · <time>" below, screen woken up, end-of-cooking ring
+  - id: reminder_fire
+    parameters:
+      text: string
+    then:
+      - lambda: |-
+          char hm[16] = "", sub[48];
+          auto now = id(sntp_time).now();
+          if (now.is_valid()) fmt_clock(hm, sizeof(hm), now.hour, now.minute);
+          snprintf(sub, sizeof(sub), tr(S_FMT_REMINDER_SUB), hm);
+          ble_probe::alarm_ok_ = []() { id(melody).stop(); };
+          ble_probe::alarm_show(text.c_str(), sub, tr(S_ALARM_TOUCH), id(txt_16)->get_lv_font(),
+                                id(txt_14)->get_lv_font(), &lv_font_montserrat_28);
+          lv_display_trigger_activity(lv_display_get_default());
+          if (id(sleeping) && !id(exit_sleep).is_running()) id(exit_sleep).execute();
+      - script.execute: play_done
 
   # Tip alarm reached: message over any page until touched, screen woken up,
   # end-of-cooking ring

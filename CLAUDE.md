@@ -203,14 +203,18 @@ tools/                  bump_version.py, github_pr.py, gen_icons / gen_logo / ge
 tests/                  validate.py (+ perf_baseline.json), screenshots.py (captures, toutes langues),
                         mcp_smoke.py (serveur MCP en lecture seule)
 mcp/                    serveur MCP (pilotage par IA), .mcp.json à la racine
-docs/                   images du README, guide PDF
+docs/                   images du README ; user-guide/ = guide PDF 9 langues (textes `guide_text.py`,
+                        `gen_user_guide.py` reportlab + pikepdf, captures `screenshots/`, voir son README)
 ```
 
 - ESPHome copie les `includes:` **à plat** dans `src/` : les en-têtes s'incluent entre eux par leur seul
   nom (`#include "i18n.h"`), quel que soit leur dossier. Nouvel en-tête : le ranger dans le bon dossier
   et l'ajouter à `includes:` (l'ordre compte : `i18n.h` d'abord).
 - Commandes depuis la racine : `python tools/bump_version.py`, Python du Builder `-I tests/validate.py`,
-  `tests/screenshots.py OUT [fr en ...]` (build instrumenté), `tests/mcp_smoke.py`.
+  `tests/screenshots.py OUT [fr en ...] [--pages probe,alarm]` (build instrumenté), `tests/mcp_smoke.py`.
+  Guide : après de nouvelles captures dans `docs/user-guide/screenshots`, `gen_user_guide.py` (métadonnées
+  ENENSYS imposées par l'organisation, réécriture qpdf). Fichiers du dépôt en **LF** : écrire les patchs avec
+  `read_bytes`/`write_bytes` (`write_text` sous Windows passe en CRLF).
 
 ## Règles de code (consigne de l'utilisateur, 2026-12-12)
 
@@ -371,6 +375,11 @@ docs/                   images du README, guide PDF
   Assist, MCP : four, consigne, minuteur, sole, grill) réveille l'écran et ouvre une fenêtre « Commande à
   distance » (état obtenu 50 ms après l'ordre + 2 ordres précédents, 8 s, toucher = fermer) avec le clic
   doux `play_click`, jamais de sonnerie. Le tactile ne passe pas par ces entités HA.
+- **Rappels** (`reminders.h`, 1.2.44) : action API `notify` (message, `delay_s`, 0 = tout de suite, 24 h max) et
+  `notify_cancel` ; outils MCP `notify` / `cancel_notifications`, service HA `esphome.four_g_notify`. 4 en attente
+  max, en RAM (perdus au redémarrage). Programmé → fenêtre « Commande à distance » (`wake_on_order` 5) ; à
+  l'heure → carte d'alarme (`ble_probe::alarm_show`, titre sur 2 lignes) + `play_done` répété jusqu'au toucher
+  (script `reminder_fire`, intervalle 1 s). Ne touche jamais au four. Test sans sonnerie : programmer puis annuler.
 - Icône autotune : jaune + pastille = rapport non lu ; coche grise = rapport lu.
 - Valeurs par défaut sans sauvegarde : 20 °C, pulsée 2200 W, sole 1200 W, grill 0 W.
 

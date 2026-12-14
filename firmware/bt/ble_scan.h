@@ -2003,7 +2003,7 @@ static inline bool on_manufacturer_data_slot(int s, uint16_t company, const uint
   P[s].on_sensor(rd, hex);
   return true;
 }
-// ---- Tip alarm message: on the top layer (over any page) until touched -----
+// ---- Alarm message (tip alarm, reminder): top layer, over any page, until touched
 static lv_obj_t *alarm_box_ = nullptr;
 static std::function<void()> alarm_ok_;   // OK pressed (four.yaml: ring stopped)
 static inline void alarm_close() {
@@ -2047,12 +2047,15 @@ static inline void alarm_show(const char *title, const char *sub, const char *ok
   label_set(t, title);
   lv_obj_set_style_text_font(t, f_title, 0);
   lv_obj_set_style_text_color(t, lv_color_hex(0xFFFFFF), 0);
+  lv_obj_set_width(t, 388);   // up to two lines (reminder text, reminders.h)
+  lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 56);
   lv_obj_t *st = lv_label_create(card);
   label_set(st, sub);
   lv_obj_set_style_text_font(st, f_sub, 0);
   lv_obj_set_style_text_color(st, lv_color_hex(0xC9CDD6), 0);
-  lv_obj_align(st, LV_ALIGN_TOP_MID, 0, 92);
+  lv_obj_update_layout(t);    // title height known: the subtitle goes under it
+  lv_obj_align_to(st, t, LV_ALIGN_OUT_BOTTOM_MID, 0, 16);
   lv_obj_t *b = lv_button_create(card);
   lv_obj_set_size(b, 300, 44);
   lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, -14);

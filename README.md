@@ -27,6 +27,8 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 
 ## Contents
 
+📖 **[User guide](docs/user-guide/Gaggenau_Oven_User_Guide.pdf)**: every screen explained, in the nine languages, one printable A4 PDF.
+
 - [Features](#features)
 - [Screens](#screens)
 - [Wiring and hardware status](#wiring-and-hardware-status)
@@ -45,7 +47,7 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 | 📶 **Network** | Wi-Fi kept on the device, captive portal, OTA, Home Assistant |
 | 🧪 **No wiring needed** | a thermal model emulates the oven to try everything first |
 | 🔐 **Safety** | real relays and probes stay separate; confirmations protect remote heating and relay changes |
-| 🤖 **AI** | [MCP server](mcp/README.md): Claude, Gemini, Copilot… read and control the oven with confirmations |
+| 🤖 **AI** | [MCP server](mcp/README.md): Claude, Gemini, Copilot… read and control the oven with confirmations, and leave reminders on the screen ("turn the chicken over in 20 min") |
 
 ## Screens
 
@@ -69,6 +71,11 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
     <td align="center"><img src="docs/images/fr_menu.png" alt="Settings menu in French."><br><sub>Français</sub></td>
     <td align="center"><img src="docs/images/als_main.png" alt="Main screen in Alsatian while preheating, ÀNHALTE stop button."><br><sub>Elsässisch</sub></td>
     <td align="center"><img src="docs/images/es_sleep.png" alt="Sleep clock in Spanish: Sábado 12 de diciembre."><br><sub>Español</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/user-guide/screenshots/fr_order.png" alt="Remote control window in French over the main screen: timer 20 min, setpoint 180 degrees."><br><sub>Remote order (Français)</sub></td>
+    <td align="center"><img src="docs/user-guide/screenshots/uk_order.png" alt="Remote control window in Ukrainian."><br><sub>Українська</sub></td>
+    <td align="center"><img src="docs/user-guide/screenshots/de_order.png" alt="Remote control window in German: FERNSTEUERUNG."><br><sub>Deutsch</sub></td>
   </tr>
 </table>
 
@@ -140,7 +147,7 @@ The oven is a Home Assistant device, so assistants reach it through Home Assista
 2. Add [the stop script](docs/home-assistant/stop_oven.yaml) and [its voice sentences](docs/home-assistant/voice_stop_oven.yaml) (Settings → Automations & scenes, *Edit in YAML*); Assist set to your language.
 3. Say "arrête le four" (or "stop the oven"): Assist answers "Four arrêté."
 
-The [MCP server](mcp/README.md) is for developer tools (Claude Code, Cursor…), not needed here.
+The [MCP server](mcp/README.md) connects AI apps on a computer of the home network (Claude Desktop, Claude Code, Cursor…): status, control with confirmations, and reminders shown on the oven (`notify`, also the `esphome.four_g_notify` action in Home Assistant).
 
 ## Development
 

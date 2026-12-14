@@ -3,7 +3,7 @@
 Needs an instrumented build (diag_ui action: page change, screen capture,
 quiet mode). The language in use is restored at the end.
 
-    python tests/screenshots.py OUT_DIR [lang ...] [--host four-g.local]
+    python tests/screenshots.py OUT_DIR [lang ...] [--pages main,probe] [--host four-g.local]
 
 lang: fr en de als es pt it hr uk (default: all). Files: OUT_DIR/<lang>_<page>.png
 (480 x 320, RGB). Run with the ESPHome Builder Python (aioesphomeapi).
@@ -44,7 +44,7 @@ def png(raw: bytes) -> bytes:
             + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
 
 
-async def main(out: str, langs: list[str], host: str) -> None:
+async def main(out: str, langs: list[str], pages: list[str], host: str) -> None:
     os.makedirs(out, exist_ok=True)
     c = aioesphomeapi.APIClient(host, 6053, None)
     await c.connect(login=True)
@@ -70,6 +70,8 @@ async def main(out: str, langs: list[str], host: str) -> None:
             c.select_command(sel.key, LANGS[lang])
             await asyncio.sleep(3)
             for name, page in PAGES:
+                if pages and name not in pages:
+                    continue
                 if name == "order":   # remote order window over the main screen
                     await ui("go", "main/none")
                     await asyncio.sleep(1.5)
@@ -77,13 +79,19 @@ async def main(out: str, langs: list[str], host: str) -> None:
                 elif page is None:
                     await ui("go", "probe/none")
                     await asyncio.sleep(1.5)
+                    await ui("scroll", "0")
                     await ui("alarm", "1")
                 else:
                     await ui("go", page + "/none")
+                    if page == "probe":   # top of the page, whatever was scrolled before
+                        await asyncio.sleep(0.5)
+                        await ui("scroll", "0")
                 await asyncio.sleep(2.5)
                 raw = b"".join([base64.b64decode((await ui("shot", str(y)))["data"]) for y in range(0, H, 2)])
                 with open(os.path.join(out, f"{lang}_{name}.png"), "wb") as f:
                     f.write(png(raw))
+                if page is None and name != "order":
+                    await ui("alarm", "0")   # panel closed: not left over the next captures
             print(lang, "done", flush=True)
     finally:
         await ui("go", "main/none")
@@ -98,9 +106,14 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out")
     ap.add_argument("langs", nargs="*", help="language codes (default: all)")
+    ap.add_argument("--pages", default="", help="comma-separated page names (default: all)")
     ap.add_argument("--host", default="four-g.local")
     a = ap.parse_args()
     unknown = [x for x in a.langs if x not in LANGS]
     if unknown:
         ap.error("unknown language(s): %s (known: %s)" % (", ".join(unknown), " ".join(LANGS)))
-    asyncio.run(main(a.out, a.langs or list(LANGS), a.host))
+    pages = [x for x in a.pages.split(",") if x]
+    bad = [x for x in pages if x not in [n for n, _ in PAGES]]
+    if bad:
+        ap.error("unknown page(s): %s" % ", ".join(bad))
+    asyncio.run(main(a.out, a.langs or list(LANGS), pages, a.host))

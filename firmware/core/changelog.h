@@ -8,6 +8,9 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Reminders: an assistant (MCP notify tool) or Home Assistant (notify action) "
+    "can show a message now or later, e.g. \"Turn the chicken over\" in 20 min: "
+    "confirmed on the screen, then shown with the ring until a touch.",
     "- Active-high relay GPIOs are driven low during early firmware startup; "
     "the real PT100 is marked uninstalled until it is connected.",
     "- Code review: Bluetooth battery life no longer reset every second on a "

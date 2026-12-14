@@ -69,7 +69,7 @@ T["en"] = {
     "remote": ("Remote control",
                "An order from Home Assistant, a voice assistant or an AI assistant wakes the screen and opens the "
                "window “{ORDER_TITLE}”: the state reached and the previous orders, with a soft click. It closes "
-               "by itself after 8 s, or on a touch."),
+               "by itself after 8 s, or on a touch. An assistant can also leave a reminder (“Turn the chicken over” in 20 min): it is confirmed in this window, then shown with the ring until the screen is touched."),
     "info": ("Info and PID autotune",
              "Info: charts of the last 10 minutes, energy, regulation settings, latest errors and what is new in "
              "this version. {REBOOT} (press twice) restarts the screen; a cooking in progress resumes. "
@@ -131,7 +131,7 @@ T["fr"] = {
     "remote": ("Commande à distance",
                "Un ordre venu de Home Assistant, d'un assistant vocal ou d'une IA réveille l'écran et ouvre la "
                "fenêtre « {ORDER_TITLE} » : l'état obtenu et les ordres précédents, avec un petit clic. Elle se "
-               "ferme seule après 8 s, ou au toucher."),
+               "ferme seule après 8 s, ou au toucher. Un assistant peut aussi laisser un rappel (« Retourner le poulet » dans 20 min) : il est confirmé dans cette fenêtre, puis affiché avec la sonnerie jusqu'à un toucher de l'écran."),
     "info": ("Infos et auto-réglage PID",
              "Infos : courbes des 10 dernières minutes, énergie, réglages de la régulation, dernières erreurs et "
              "nouveautés de la version. {REBOOT} (deux appuis) redémarre l'écran ; une cuisson en cours "
@@ -194,7 +194,7 @@ T["de"] = {
     "remote": ("Fernsteuerung",
                "Ein Befehl aus Home Assistant, von einem Sprachassistenten oder einer KI weckt den Bildschirm und "
                "öffnet das Fenster „{ORDER_TITLE}“: der erreichte Zustand und die vorherigen Befehle, mit einem "
-               "leisen Klick. Es schließt sich nach 8 s selbst oder bei Berührung."),
+               "leisen Klick. Es schließt sich nach 8 s selbst oder bei Berührung. Ein Assistent kann auch eine Erinnerung hinterlegen („Hähnchen wenden“ in 20 Min.): Sie wird in diesem Fenster bestätigt und dann mit Klingelton angezeigt, bis der Bildschirm berührt wird."),
     "info": ("Info und PID-Selbstoptimierung",
              "Info: Kurven der letzten 10 Minuten, Energie, Regelungseinstellungen, letzte Fehler und Neuheiten "
              "der Version. {REBOOT} (zweimal drücken) startet den Bildschirm neu; ein laufender Garvorgang wird "
@@ -255,7 +255,7 @@ T["als"] = {
     "remote": ("Fernsteierung",
                "E Befehl üs Home Assistant, vun eme Sprochassistent oder ere KI weckt de Bildschirm un màcht "
                "s'Fenschter „{ORDER_TITLE}“ uf: de Züestànd un d'vorige Befehle, mit eme liesliche Klick. Es "
-               "gäht nooch 8 s vun ellein züe, oder bim Àlànge."),
+               "gäht nooch 8 s vun ellein züe, oder bim Àlànge. E Assistent kànn au e Erinnerung hinterlonn („s'Hähnel wende“ in 20 Min.): Si wurd in dem Fenschter bstätigt, dann mit em Klingle àngezeigt, bis mer de Bildschirm àlàngt."),
     "info": ("Info un PID-Selbschtistellung",
              "Info: Kurve vun de letschte 10 Minüte, Energie, Regelung, letschti Fehler un s'Nej in dere "
              "Version. {REBOOT} (zweimol drucke) startet de Bildschirm nej; e làufend Koche gäht witter. "
@@ -316,7 +316,7 @@ T["es"] = {
     "remote": ("Control remoto",
                "Una orden de Home Assistant, de un asistente de voz o de una IA despierta la pantalla y abre la "
                "ventana «{ORDER_TITLE}»: el estado alcanzado y las órdenes anteriores, con un clic suave. Se "
-               "cierra sola tras 8 s, o al tocarla."),
+               "cierra sola tras 8 s, o al tocarla. Un asistente también puede dejar un recordatorio («Dar la vuelta al pollo» en 20 min): se confirma en esta ventana y luego aparece con el timbre hasta que se toca la pantalla."),
     "info": ("Info y autoajuste PID",
              "Info: curvas de los últimos 10 minutos, energía, ajustes de la regulación, últimos errores y "
              "novedades de la versión. {REBOOT} (dos pulsaciones) reinicia la pantalla; una cocción en curso se "
@@ -378,7 +378,7 @@ T["pt"] = {
     "remote": ("Controlo remoto",
                "Uma ordem do Home Assistant, de um assistente de voz ou de uma IA acorda o ecrã e abre a janela "
                "«{ORDER_TITLE}»: o estado obtido e as ordens anteriores, com um clique suave. Fecha-se sozinha "
-               "após 8 s, ou ao toque."),
+               "após 8 s, ou ao toque. Um assistente também pode deixar um lembrete («Virar o frango» daqui a 20 min): é confirmado nesta janela e depois mostrado com o toque sonoro até se tocar no ecrã."),
     "info": ("Info e autoajuste PID",
              "Info: curvas dos últimos 10 minutos, energia, definições da regulação, últimos erros e novidades "
              "da versão. {REBOOT} (dois toques) reinicia o ecrã; uma cozedura em curso é retomada. "
@@ -442,7 +442,7 @@ T["it"] = {
     "remote": ("Comando remoto",
                "Un ordine da Home Assistant, da un assistente vocale o da un'IA riattiva lo schermo e apre la "
                "finestra «{ORDER_TITLE}»: lo stato raggiunto e gli ordini precedenti, con un clic leggero. Si "
-               "chiude da sola dopo 8 s, o al tocco."),
+               "chiude da sola dopo 8 s, o al tocco. Un assistente può anche lasciare un promemoria («Girare il pollo» tra 20 min): viene confermato in questa finestra, poi mostrato con la suoneria finché non si tocca lo schermo."),
     "info": ("Info e autotaratura PID",
              "Info: curve degli ultimi 10 minuti, energia, impostazioni della regolazione, ultimi errori e novità "
              "della versione. {REBOOT} (due pressioni) riavvia lo schermo; una cottura in corso riprende. "
@@ -504,7 +504,7 @@ T["hr"] = {
     "remote": ("Daljinsko upravljanje",
                "Naredba iz Home Assistanta, glasovnog asistenta ili umjetne inteligencije budi zaslon i otvara "
                "prozor „{ORDER_TITLE}”: postignuto stanje i prethodne naredbe, uz tihi klik. Zatvara se sam "
-               "nakon 8 s ili na dodir."),
+               "nakon 8 s ili na dodir. Asistent može ostaviti i podsjetnik („Okrenuti piletinu” za 20 min): potvrđuje se u ovom prozoru, a zatim prikazuje uz zvono dok se ne dodirne zaslon."),
     "info": ("Info i automatsko podešavanje PID-a",
              "Info: krivulje zadnjih 10 minuta, energija, postavke regulacije, zadnje pogreške i novosti verzije. "
              "{REBOOT} (dva pritiska) ponovno pokreće zaslon; pečenje u tijeku se nastavlja. „{AT_TITLE}” mjeri "
@@ -564,7 +564,7 @@ T["uk"] = {
     "remote": ("Дистанційне керування",
                "Команда з Home Assistant, від голосового асистента або ШІ пробуджує екран і відкриває вікно "
                "«{ORDER_TITLE}»: досягнутий стан і попередні команди, з тихим клацанням. Воно закривається "
-               "саме через 8 с або від дотику."),
+               "саме через 8 с або від дотику. Асистент також може залишити нагадування («Перевернути курку» через 20 хв): воно підтверджується в цьому вікні, а потім показується з дзвінком, доки не торкнутися екрана."),
     "info": ("Інфо й автоналаштування ПІД",
              "Інфо: графіки за останні 10 хвилин, енергія, параметри регулювання, останні помилки й новинки "
              "версії. {REBOOT} (двічі натиснути) перезапускає екран; готування, що триває, продовжується. "
