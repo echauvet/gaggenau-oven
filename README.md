@@ -19,6 +19,11 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 > This project switches **mains-powered heating elements**. Installation must be
 > performed or checked by a qualified person. The oven's original thermostat
 > remains in series with the controller and is the final master switch.
+> In the current configuration, real relays may intentionally run from the
+> emulated temperature model. This relies on the oven's original thermostat;
+> it is not closed-loop temperature control from the PT100.
+> The ESPHome API and OTA are currently unencrypted and have no password
+> configured. Keep the device on a trusted network.
 
 ## Contents
 
@@ -85,7 +90,9 @@ Current hardware status:
 - relay output IO21 is prepared but not wired;
 - the 3-wire PT100/MAX31865 is prepared but not connected;
 - the thermal model and virtual probe allow development and validation without wiring the oven;
-- real relay and real-probe modes are enabled independently in the Info page.
+- real relay and real-probe modes are enabled independently in the Info page;
+- early firmware initialization drives active-high relay GPIOs low, but only
+  hardware pull-downs can guarantee their state during reset and bootloader startup.
 
 The grill element is not independently powered in the current configuration.
 The bottom or grill relay is mutually exclusive and remains a hardware choice.

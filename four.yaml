@@ -213,7 +213,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.41"
+    version: "1.2.42"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -1291,10 +1291,11 @@ globals:
     type: bool
     restore_value: true
     initial_value: "false"
-  # Real probe wired and declared in this file (MAX31865 + PT100, probe_pt100)
+  # Real probe support declared in this file (MAX31865 + PT100, probe_pt100).
+  # Set true only after the hardware is connected and commissioned.
   - id: probe_installed
     type: bool
-    initial_value: "true"
+    initial_value: "false"
   # Oven's original thermostat (still in series with the heating elements): if
   # set below the setpoint, it cuts heating even with the relays closed.
   # Detected via energy balance (1 s interval); thermo_fault = alert
