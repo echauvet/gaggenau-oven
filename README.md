@@ -9,14 +9,26 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.11.3-blue.svg)](https://esphome.io)
 [![LVGL](https://img.shields.io/badge/LVGL-9.6-orange.svg)](https://lvgl.io)
 [![Languages](https://img.shields.io/badge/languages-9-lightgrey.svg)](#screens)
+[![Version](https://img.shields.io/badge/firmware-1.2.41-purple.svg)](#development)
 
 <img src="docs/images/main.png" width="640" alt="Main screen while preheating: oven at 67.6 degrees out of a 180 degree target on a large orange gauge, ready in 4 minutes 30, Bluetooth probe tip at 22.1 degrees, and an orange STOP button.">
 
 </div>
 
 > [!WARNING]
-> Switches **mains-powered heating elements**: wiring by a qualified person only.
-> The oven's original thermostat stays in series and in charge.
+> This project switches **mains-powered heating elements**. Installation must be
+> performed or checked by a qualified person. The oven's original thermostat
+> remains in series with the controller and is the final master switch.
+
+## Contents
+
+- [Features](#features)
+- [Screens](#screens)
+- [Wiring and hardware status](#wiring-and-hardware-status)
+- [Getting started](#getting-started)
+- [Voice and AI assistants](#voice-and-ai-assistants)
+- [Development](#development)
+- [License](#license)
 
 ## Features
 
@@ -24,10 +36,11 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 |---|---|
 | 🔥 **Cooking** | setpoint, preheat, timer, convection / bottom / grill, PID with autotune, resume after a power cut |
 | 🌡️ **Bluetooth** | up to 3 probes or sensors (K1, iBBQ, MEATER, BTHome, Xiaomi…), unknown ones learned, battery life, tip alarm |
-| 🖥️ **Screen** | 9 languages, themes, charts, sleep clock, date and time without network |
+| 🖥️ **Screen** | 9 languages, themes, charts, sleep clock, date and time without network, smooth page transitions |
 | 📶 **Network** | Wi-Fi kept on the device, captive portal, OTA, Home Assistant |
 | 🧪 **No wiring needed** | a thermal model emulates the oven to try everything first |
-| 🤖 **AI** | [MCP server](mcp/README.md): Claude, Gemini, Copilot… read and drive the oven |
+| 🔐 **Safety** | real relays and probes stay separate; confirmations protect remote heating and relay changes |
+| 🤖 **AI** | [MCP server](mcp/README.md): Claude, Gemini, Copilot… read and control the oven with confirmations |
 
 ## Screens
 
@@ -54,7 +67,7 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
   </tr>
 </table>
 
-## Wiring
+## Wiring and hardware status
 
 <img src="docs/images/wiring.png" alt="Wiring diagram: WT32-SC01 Plus EXT connector to a 2-relay module (IO11 convection, IO21 bottom or grill) and a MAX31865 with a 3-wire PT100 (IO10, 12, 13, 14); mains through the original thermostat, then the relays, to the elements.">
 
@@ -62,19 +75,42 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 |---|---|---|
 | 1 / 2 | +5 V / GND | relays, MAX31865 |
 | 4 | IO11 | relay 1: convection |
-| 8 | IO21 | relay 2: bottom or grill |
+| 8 | IO21 | relay 2: bottom or grill (optional; not wired yet) |
 | 3 · 5 · 6 · 7 | IO10 · 12 · 13 · 14 | MAX31865 CS · CLK · SDI · SDO (optional) |
 
-Nothing wired yet? Temperature, relays and thermostat are emulated; real parts are switched on from the Info page.
+Current hardware status:
+
+- the WT32-SC01 Plus and its 480 × 320 touch screen are the controller;
+- convection relay output IO11 is wired;
+- relay output IO21 is prepared but not wired;
+- the 3-wire PT100/MAX31865 is prepared but not connected;
+- the thermal model and virtual probe allow development and validation without wiring the oven;
+- real relay and real-probe modes are enabled independently in the Info page.
+
+The grill element is not independently powered in the current configuration.
+The bottom or grill relay is mutually exclusive and remains a hardware choice.
 
 ## Getting started
 
+Prerequisites:
+
+- ESPHome and an ESP32-S3 toolchain;
+- a WT32-SC01 Plus board;
+- Wi-Fi access for OTA updates and Home Assistant;
+- a local copy of `secrets.yaml` is never committed.
+
 ```bash
-git clone https://github.com/echauvet/gaggenau-oven.git && cd gaggenau-oven
-esphome run four.yaml
+git clone https://github.com/echauvet/gaggenau-oven.git
+cd gaggenau-oven
+esphome run four.yaml --device four-g.local
 ```
 
-1. Pick the language. 2. Join the **GAGGENAU OVEN xxxx** Wi-Fi with a phone and choose your network. 3. Add the oven in Home Assistant.
+1. Flash by USB when the oven has no reachable OTA device yet.
+2. On first boot, pick the language or join **GAGGENAU OVEN xxxx** from a phone.
+3. Choose a Wi-Fi network; the device stores up to five networks and can also keep the network from the captive portal.
+4. Set the date and time if network time is not available within the configured boot delay.
+5. Add the device to Home Assistant through its ESPHome API.
+6. Verify the virtual temperature model first. Enable real relays or the real probe only after the wiring has been checked.
 
 ## Voice and AI assistants
 
@@ -104,18 +140,29 @@ The [MCP server](mcp/README.md) is for developer tools (Claude Code, Cursor…),
 ```
 four.yaml        configuration (build settings at the top)
 firmware/        C++ headers: core · oven · bt · ui · audio
-esphome_ext/     patched ESPHome components    components/  SIMD drawing
-tools/           generators, version bump      tests/       on-device checks
+esphome_ext/     patched ESPHome components
+components/      SIMD drawing
+tools/           generators, version bump
+tests/           on-device checks
 mcp/             AI control server
 ```
 
 | Command | Does |
 |---|---|
 | `python tools/bump_version.py` | next version, before each build |
-| `python tests/validate.py` | checks the flashed oven: firmware, health, pages, log |
-| `python tests/screenshots.py out/ fr de` | screenshots per language (instrumented build) |
+| ESPHome Builder: `python -m esphome run four.yaml --device four-g.local --no-logs` | compile and flash OTA |
+| Builder Python: `python -I tests/validate.py` | checks the flashed oven: firmware, health, pages, actions and log |
+| Builder Python: `python -I tests/validate.py --quick` | firmware, health and essential entities only |
+| `python tests/screenshots.py out/ fr de` | screenshots per language from an instrumented build |
 
-Work on `dev`, pull requests to `main`. Lean code: labels rewritten only on change, long texts split per paragraph, fonts limited to used characters, history in PSRAM.
+Production builds comment out the `instrumentation` package at the top of
+[`four.yaml`](four.yaml). Instrumented builds enable on-device diagnostics and
+the page/action checks used by `validate.py`; rebuild and reflash after the
+instrumentation package is changed.
+
+Work on `dev` and open pull requests to `main`. Code conventions: labels are
+rewritten only when text changes, long texts are split per paragraph, fonts
+contain only used characters, and large history data is kept in PSRAM.
 
 ## License
 
