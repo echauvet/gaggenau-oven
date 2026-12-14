@@ -64,8 +64,7 @@ static void init_sin_table() {
 }
 
 static float fast_sin(float phase) {
-  phase = std::fmod(phase, TAU);
-  if (phase < 0.0f) phase += TAU;
+  // phase already in [0, TAU) (advance_phase); the index mask wraps anyway
   float pos = phase * (SIN_TABLE_SIZE / TAU);
   int index = (int) pos;
   float fraction = pos - index;

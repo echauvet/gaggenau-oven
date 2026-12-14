@@ -75,6 +75,7 @@ api:
                     {id(page_sound)->obj, "sound"},       {id(page_theme)->obj, "theme"},
                     {id(page_powers)->obj, "powers"},     {id(page_probe)->obj, "probe"},
                     {id(page_info)->obj, "info"},         {id(page_settime)->obj, "settime"},
+                    {id(page_lang)->obj, "lang"},         {id(page_wifi_pass)->obj, "wifipass"},
                     {id(page_settings_menu)->obj, "menu"}, {id(page_wifi)->obj, "wifi"}};
                 for (auto &p : pages)
                   if (p.first == s) pg = p.second;
@@ -113,7 +114,7 @@ api:
     #      real sleep (smoothness test); "page main" brings the main back
     #  cmd "splash": replays the boot animation with its sound (smoothness test)
     #  cmd "go", arg = "page/anim": page with a given transition (pages of
-    #      "page" without autotune / alert, plus sleep and wifipass), anim =
+    #      "page", plus sleep, wifipass and lang), anim =
     #      left | right | top | bottom | over_top | over_bottom | out_top |
     #      out_bottom | fade | none   (transition stress test)
     #  cmd "mark": smoothness measured from now on (diag_stats m_fps,
@@ -124,7 +125,7 @@ api:
     #  cmd "label", arg = nature of the test in progress, shown in the pill
     #  cmd "done", arg = pass | warn | fail: end of the run, the pill takes
     #      the verdict's color and stays until tapped
-    #  cmd "shot", arg = first row: screenshot in strips of 2 rows (shot.py)
+    #  cmd "shot", arg = first row: screenshot in strips of 2 rows (tests/screenshots.py)
     #  cmd "kb": keys and mode of the Wi-Fi password keyboard
     #  cmd "adv", arg = MAC (start) or empty (read): advertisements of a device
     #  cmd "gatt", arg = slot 1-3: services and characteristics of the
@@ -140,7 +141,8 @@ api:
     #      per slot, state, protocol, maker, voltage smoothing, life history
     #  cmd "wifi_saved": remembered Wi-Fi networks (SSIDs only)
     #  cmd "splash_step", arg = 1 (Wi-Fi) | 2 (clock) | 0: splash step icon held
-    #  cmd "alarm", arg = slot 1-3: tip alarm panel of the probe page
+    #  cmd "alarm", arg = slot 1-3: tip alarm panel of the probe page (0 = closed)
+    #  cmd "order": remote order window with the current setpoint and timer (no order sent)
     # Answer: {"ok": bool, "scrollables": n, "page": arg, "cancelled": bool}
     # (nothing is done once the test has been cancelled from the pill)
     # Any command but "arm" ends a real sleep in progress like a touch would
@@ -501,9 +503,18 @@ api:
                 splash::test_step_ = atoi(arg.c_str());
                 ok = true;
               } else if (cmd == "alarm") {
-                // Tip alarm panel of the probe page (screenshots), slot = arg (1-3)
-                if (!arg.empty()) ble_probe::sel = std::max(0, std::min(ble_probe::N_PROBES - 1, atoi(arg.c_str()) - 1));
-                id(alarm_open).execute();
+                // Tip alarm panel of the probe page (screenshots), slot = arg (1-3); "0" closes it
+                if (arg == "0") {
+                  lv_obj_set_hidden(id(pr_alarm_panel), true);
+                } else {
+                  if (!arg.empty()) ble_probe::sel = std::max(0, std::min(ble_probe::N_PROBES - 1, atoi(arg.c_str()) - 1));
+                  id(alarm_open).execute();
+                }
+                ok = true;
+              } else if (cmd == "order") {
+                // Remote order window (screenshots): current setpoint, then timer; nothing changes
+                id(wake_on_order).execute(3);
+                id(wake_on_order).execute(4);
                 ok = true;
               } else if (cmd == "quiet") {
                 ok = true;   // set above, before keepalive()

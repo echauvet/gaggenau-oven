@@ -8,6 +8,16 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Reminders: an assistant (MCP notify tool) or Home Assistant (notify action) "
+    "can show a message now or later, e.g. \"Turn the chicken over\" in 20 min: "
+    "confirmed on the screen, then shown with the ring until a touch.",
+    "- Active-high relay GPIOs are driven low during early firmware startup; "
+    "the real PT100 is marked uninstalled until it is connected.",
+    "- Code review: Bluetooth battery life no longer reset every second on a "
+    "full or empty battery; charts and error log kept when the oven stops "
+    "before the time sync; same 5 s grace for both real-probe safety checks; "
+    "factory PID gains from the settings; Sound tile status shown; lighter "
+    "blinks and redraws; fewer flash writes while cooking.",
     "- Remote control shown: an order from Home Assistant, a voice assistant or "
     "the MCP server (oven, setpoint, timer, elements) wakes the screen and opens "
     "a \"Remote control\" window with the state reached and the previous orders, "

@@ -5,7 +5,7 @@
 #   icons/clock_stencil.png  ring only (outer radius 22, width 3); the hands
 #                            and the center dot are LVGL objects (splash.h)
 # Geometry shared with splash.h (ICON_W, ICON_H, RADIUS[], arc width): to be
-# changed together. Run: python gen_splash_icons.py
+# changed together. Run: python tools/gen_splash_icons.py
 import math
 import os
 

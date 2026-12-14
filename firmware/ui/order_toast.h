@@ -8,7 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include "lvgl.h"
-#include "anim_step.h"   // label_set()
+#include "anim_step.h"   // label_set(), utf8_copy()
 
 namespace order_toast {
 
@@ -89,10 +89,10 @@ static inline void show(const char *order, const char *title, const lv_font_t *f
                         lv_color_t accent) {
   if (card_ == nullptr) build_(title, f_title, f_line, f_old, f_icon, accent);
   for (int i = LINES - 1; i > 0; i--) memcpy(text_[i], text_[i - 1], LEN);
-  snprintf(text_[0], LEN, "%s", order);
+  utf8_copy(text_[0], LEN, order);   // may hold a reminder text sent through the API
   for (int i = 0; i < LINES; i++) {
     label_set(lines_[i], text_[i]);
-    lv_obj_set_hidden(lines_[i], text_[i][0] == '\0');
+    lv_obj_set_hidden(lines_[i], text_[i][0] == '\0');   // no-op when unchanged
   }
   if (timer_ == nullptr) {
     timer_ = lv_timer_create([](lv_timer_t *) {

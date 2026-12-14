@@ -202,11 +202,9 @@ static inline void sample() {
   bool valid = t_prev_ != 0 && dt > 0;
   n_rows_ = 0;
   for (int i = 0; i < n && valid; i++) {
-    configRUN_TIME_COUNTER_TYPE before = st_[i].ulRunTimeCounter;   // new task: counted from 0
-    bool found = false;
+    configRUN_TIME_COUNTER_TYPE before = 0;   // new task: counted from 0
     for (int k = 0; k < n_prev_; k++)
-      if (prev_[k].h == st_[i].xHandle) { before = prev_[k].rt; found = true; break; }
-    if (!found) before = 0;
+      if (prev_[k].h == st_[i].xHandle) { before = prev_[k].rt; break; }
     Row &r = rows_[n_rows_++];
     snprintf(r.name, sizeof(r.name), "%s", st_[i].pcTaskName);
     BaseType_t c = xTaskGetCoreID(st_[i].xHandle);
@@ -304,7 +302,7 @@ static Entry e_[MAX];
 static int n_ = 0;
 static TaskHandle_t main_ = nullptr;   // LVGL's task (loopTask)
 struct Last { const char *tag; float pct; float per_s; };
-static Last last_[MAX];
+EXT_RAM_BSS_ATTR static Last last_[MAX];   // report, every 2 s: PSRAM
 static int n_last_ = 0;
 static int64_t t_win_ = 0;
 
@@ -352,7 +350,7 @@ static int n_ = 0;
 static int64_t t0_ = 0;
 static lv_obj_t *cur_ = nullptr;
 struct Last { lv_obj_t *o; float pct; float per_s; };
-static Last last_[MAX];
+EXT_RAM_BSS_ATTR static Last last_[MAX];   // report, every 2 s: PSRAM
 static int n_last_ = 0;
 static int64_t t_win_ = 0;
 

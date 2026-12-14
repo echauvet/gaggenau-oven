@@ -1,5 +1,5 @@
 """Draws docs/images/wiring.png: the proposed wiring of the oven controller
-(pins of four.yaml). Usage: python gen_wiring.py
+(pins of four.yaml). Usage: python tools/gen_wiring.py
 
 Low voltage: WT32-SC01 Plus EXT connector -> 2-channel relay module and
 MAX31865 (PT100, 3 wires). Mains: the oven's original thermostat stays in

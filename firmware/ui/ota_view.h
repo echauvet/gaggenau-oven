@@ -39,6 +39,7 @@
 #include "esphome/components/esphome/ota/ota_esphome.h"
 #include "lvgl.h"
 #include "i18n.h"
+#include "anim_step.h"   // label_set()
 
 // Diagnostic instrumentation built into THIS firmware (FW_INSTRUMENTED,
 // instrumentation.h: one switch in four.yaml), announced on the confirmation
@@ -124,12 +125,12 @@ static inline void show_versions() {
   // Nothing until the new version is read back (35 % received): no
   // "Version x to ?" in the meantime
   if (!new_known_) {
-    lv_label_set_text(ver_, "");
+    label_set(ver_, "");
     return;
   }
   char b[80];
   snprintf(b, sizeof(b), tr(S_FMT_OTA_VERSIONS), cur_.ver, new_.ver);
-  lv_label_set_text(ver_, b);
+  label_set(ver_, b);
 }
 
 // Searches the first `limit` bytes of the partition being written for the tag
@@ -182,9 +183,9 @@ static inline void confirm() {
   if (c_panel_ == nullptr) return;
   char b[96];
   snprintf(b, sizeof(b), tr(S_FMT_OTA_CURRENT), cur_.ver, cur_.when);
-  lv_label_set_text(c_cur_, b);
+  label_set(c_cur_, b);
   snprintf(b, sizeof(b), tr(S_FMT_OTA_NEW), new_known_ ? new_.ver : "?", new_known_ ? new_.when : "");
-  lv_label_set_text(c_new_, b);
+  label_set(c_new_, b);
   if (new_known_ && new_.instr) lv_obj_set_hidden(c_instr_, false);
   else                          lv_obj_set_hidden(c_instr_, true);
   lv_obj_set_hidden(c_panel_, false);
@@ -200,7 +201,7 @@ static inline void confirm() {
       shown = left;
       char c[4];
       snprintf(c, sizeof(c), "%d", left);
-      lv_label_set_text(c_count_, c);
+      label_set(c_count_, c);
     }
     if (poll_) poll_();
     lv_timer_handler();
@@ -244,7 +245,7 @@ static inline void report(float pct) {
     shown_pct_ = p;
     char buf[8];
     snprintf(buf, sizeof(buf), "%02d%%", p);
-    lv_label_set_text(label_, buf);
+    label_set(label_, buf);
   }
   lv_refr_now(nullptr);
   // New version: searched once 35 % is written (~790 kB of a 2.2 MB image),
@@ -258,7 +259,5 @@ static inline void report(float pct) {
   }
 }
 
-// on_end / on_error: nothing left running
-static inline void stop() {}
 
 }  // namespace ota_view

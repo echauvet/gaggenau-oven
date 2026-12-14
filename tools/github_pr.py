@@ -22,9 +22,10 @@ def token() -> str:
     return dict(l.split("=", 1) for l in out.splitlines() if "=" in l)["password"]
 
 
-def api(method: str, path: str, data: dict) -> dict:
+def api(method: str, path: str, data: dict | None) -> dict:
     req = urllib.request.Request(
-        f"https://api.github.com/repos/{REPO}/{path}", data=json.dumps(data).encode(), method=method,
+        f"https://api.github.com/repos/{REPO}/{path}", method=method,
+        data=None if data is None else json.dumps(data).encode(),
         headers={"Authorization": "Bearer " + token(), "Accept": "application/vnd.github+json",
                  "User-Agent": "gaggenau-oven-tools"})
     try:
@@ -49,7 +50,17 @@ def main() -> None:
         print(api("POST", "pulls", {"title": sys.argv[2], "head": "dev", "base": "main",
                                     "body": body})["html_url"])
     elif len(sys.argv) == 3 and sys.argv[1] == "merge":
-        r = api("PUT", f"pulls/{int(sys.argv[2])}/merge", {"merge_method": "merge"})
+        n = int(sys.argv[2])
+        pr = api("GET", f"pulls/{n}", None)
+        if pr["head"]["ref"] != "dev" or pr["base"]["ref"] != "main":
+            sys.exit(f"PR #{n} is not dev -> main")
+        subprocess.run(["git", "fetch", "-q", "origin"], check=True)
+        dev_sha = subprocess.run(["git", "rev-parse", "origin/dev"], capture_output=True,
+                                 text=True, check=True).stdout.strip()
+        if pr["head"]["sha"] != dev_sha or not production_dev():
+            sys.exit("origin/dev changed or is not a production build: not merged")
+        # sha: GitHub refuses the merge if dev moved after this check
+        r = api("PUT", f"pulls/{n}/merge", {"merge_method": "merge", "sha": dev_sha})
         print(r.get("message"), r.get("sha"))
     else:
         sys.exit(__doc__)

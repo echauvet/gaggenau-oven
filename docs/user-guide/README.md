@@ -1,0 +1,22 @@
+# User guide
+
+**[Gaggenau_Oven_User_Guide.pdf](Gaggenau_Oven_User_Guide.pdf)** — printable A4 guide, nine languages
+in one file (contents, PDF bookmarks, each language starting on a right-hand page for double-sided printing).
+
+| File | Role |
+|---|---|
+| `guide_text.py` | Texts of every language. `{KEY}` = screen label `S_KEY` read from `firmware/core/i18n.h` |
+| `gen_user_guide.py` | Builds the PDF (reportlab, then a full qpdf rewrite with pikepdf) |
+| `screenshots/` | Screen captures `<lang>_<page>.png`, from `tests/screenshots.py` |
+
+Rebuild (needs `pip install reportlab pikepdf tzdata`):
+
+```bash
+python docs/user-guide/gen_user_guide.py docs/user-guide/screenshots
+```
+
+New captures (instrumented build flashed on the oven):
+
+```bash
+python -I tests/screenshots.py docs/user-guide/screenshots
+```

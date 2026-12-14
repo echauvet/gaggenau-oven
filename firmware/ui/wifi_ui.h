@@ -354,8 +354,8 @@ static inline void rows_update(uint32_t accent) {
       snprintf(info, sizeof(info), "%s%s%s", saved ? tr(S_WIFI_SAVED) : "", saved && !it.auth ? "  " : "",
                it.auth ? "" : tr(S_WIFI_OPEN));
     bars_set_(r, it.visible ? bars_(it.rssi) : 0);
-    if (strcmp(lv_label_get_text(r.name), it.ssid.c_str()) != 0) label_set(r.name, it.ssid.c_str());
-    if (strcmp(lv_label_get_text(r.info), info) != 0) label_set(r.info, info);
+    label_set(r.name, it.ssid.c_str());
+    label_set(r.info, info);
     bool in_use = it.ssid == cur;
     lv_color_t nc = lv_color_hex(in_use ? accent : (it.visible ? 0xE8EAF0 : 0x7D8391));
     if (!lv_color_eq(lv_obj_get_style_text_color(r.name, LV_PART_MAIN), nc))   // no restyle every second

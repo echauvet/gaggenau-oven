@@ -46,14 +46,29 @@ static inline esphome::ESPPreferenceObject &pref_() {
   return p;
 }
 
+// Current error log into a record (oldest first)
+static inline void copy_errors_(Saved &s) {
+  taskENTER_CRITICAL(&errors_mux);
+  s.err_n = (int16_t) errors_n;
+  for (int k = 0; k < errors_n; k++)
+    memcpy(s.err[k], errors_buf[(errors_head - errors_n + k + ERRORS_MAX) % ERRORS_MAX], ERRORS_LEN);
+  taskEXIT_CRITICAL(&errors_mux);
+}
+
 // on_shutdown: everything saved and written at once (sync)
 static inline void apply_charts(uint32_t now_epoch, uint32_t uptime_s);
 static inline void save(uint32_t epoch) {
-  // restored charts not put back yet (time synced just now): first put them
-  // back, as buf_ is reused below
   if (charts_pending_) {
-    if (epoch == 0) return;
-    apply_charts(epoch, esphome::millis() / 1000);
+    if (epoch == 0) {
+      // time still unknown: the restored record is written back as is (its
+      // charts keep their own save time), with the current error log
+      buf_.magic = MAGIC;
+      copy_errors_(buf_);
+      pref_().save(&buf_);
+      esphome::global_preferences->sync();
+      return;
+    }
+    apply_charts(epoch, esphome::millis() / 1000);   // put back first: buf_ is reused below
   }
   Saved &s = buf_;
   memset(&s, 0, sizeof(s));
@@ -68,11 +83,7 @@ static inline void save(uint32_t epoch) {
   }
   s.pw_n = (int16_t) g_pw_n;
   for (int k = 0; k < g_pw_n; k++) s.pw[k] = g_pw[(g_pw_head - g_pw_n + k + G_SEC) % G_SEC];
-  taskENTER_CRITICAL(&errors_mux);
-  s.err_n = (int16_t) errors_n;
-  for (int k = 0; k < errors_n; k++)
-    memcpy(s.err[k], errors_buf[(errors_head - errors_n + k + ERRORS_MAX) % ERRORS_MAX], ERRORS_LEN);
-  taskEXIT_CRITICAL(&errors_mux);
+  copy_errors_(s);
   pref_().save(&s);
   esphome::global_preferences->sync();
 }

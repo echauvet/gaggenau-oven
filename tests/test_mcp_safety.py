@@ -105,6 +105,50 @@ class McpSafetyTests(unittest.TestCase):
         self.assertFalse(result["done"])
         self.assertEqual(self.fake_oven.values["Bottom heat power"], 1200)
 
+    def test_stale_connection_stop_does_not_clear_current_connection(self):
+        old_client = object()
+        current_client = object()
+        oven_instance = oven_mcp.Oven()
+        oven_instance.client = current_client
+        asyncio.run(oven_instance._on_stop(old_client, True))
+        self.assertIs(oven_instance.client, current_client)
+
+    def test_current_connection_stop_clears_connection(self):
+        current_client = object()
+        oven_instance = oven_mcp.Oven()
+        oven_instance.client = current_client
+        asyncio.run(oven_instance._on_stop(current_client, True))
+        self.assertIsNone(oven_instance.client)
+
+
+class NotifyTests(unittest.TestCase):
+    def setUp(self):
+        self.calls = []
+
+        async def fake_action(name, data):
+            self.calls.append((name, data))
+
+        self.original = oven_mcp._action
+        oven_mcp._action = fake_action
+
+    def tearDown(self):
+        oven_mcp._action = self.original
+
+    def test_reminder_is_sent_in_seconds_with_spaces_collapsed(self):
+        result = asyncio.run(oven_mcp.notify("  Turn the\nchicken  over ", in_minutes=20))
+        self.assertEqual(self.calls, [("notify", {"message": "Turn the chicken over", "delay_s": 1200})])
+        self.assertEqual(result["scheduled"], "Turn the chicken over")
+
+    def test_empty_or_out_of_range_reminders_are_refused(self):
+        for message, minutes in (("   ", 0), ("x", -1), ("x", 1441), ("x", float("nan"))):
+            with self.assertRaises(ValueError):
+                asyncio.run(oven_mcp.notify(message, in_minutes=minutes))
+        self.assertEqual(self.calls, [])
+
+    def test_cancel_sends_the_cancel_action(self):
+        asyncio.run(oven_mcp.cancel_notifications())
+        self.assertEqual(self.calls, [("notify_cancel", {})])
+
 
 if __name__ == "__main__":
     unittest.main()

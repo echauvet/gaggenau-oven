@@ -475,9 +475,9 @@ static inline bool decode_mfr(uint16_t company, const uint8_t *d, size_t n, uint
 //   - a constant only at room temperature (12-40 °C: paired at rest),
 //     preferably moving a little (a real sensor wanders), with small steps
 //     (a mean step over 1 °C = bytes of two neighbouring fields).
-// Checked on simulated frames (scratchpad learn_sim.py, 2026-12-03): K1,
-// BTHome, 4-channel BBQ with unplugged channels, 1-byte counter. Known
-// limits: tight big-endian fields, a perfectly linear heating at pairing.
+// Checked on simulated frames (2026-12-03): K1, BTHome, 4-channel BBQ with
+// unplugged channels, 1-byte counter. Known limits: tight big-endian fields,
+// perfectly linear heating at pairing.
 // Encodings tried: int16 LE / BE in 1/10 and 1/100 °C, uint16 LE (raw + 8)/16
 // (MEATER-like). Best field = value 1, best non-overlapping one in the same
 // source = value 2. Shown as soon as a field qualifies ("Auto (learning)"),
@@ -855,10 +855,9 @@ static inline void hex_dump(char *out, size_t sz, const char *pre, const uint8_t
 // CURVE_HOURS; the measured slope takes over as the samples cover more time
 // (weight span / LIFE_TRUST_S, full after 2 h), kept within 1/2..2x the
 // reference (noise of a short span). A charge (a sample RELAX_RISE_V above
-// the previous one, or a charge found when the % goes up) restarts the samples. A rise of RISE_V
-// (recharge) starts the samples again. Saved in flash at each sample, under
-// the probe's MAC ("oven_blelife_v5_<mac>"): it survives a reboot / update /
-// power cut, and the device moving to another slot.
+// the previous one, or a % rise seen by pct_update_()) restarts the samples.
+// Saved at each sample under the probe's MAC ("oven_blelife_v6_<mac>"):
+// survives a reboot, update, power cut or slot change.
 //
 // Time base = CONNECTED TIME of the probe (act_s(): seconds with frames
 // coming, counted per probe and saved), not the wall clock: while the oven
@@ -940,7 +939,7 @@ struct LifeSaved {
   uint32_t t[LIFE_N];           // connected time (act_s()) of the sample
 };
 EXT_RAM_BSS_ATTR static LifeSaved life_store_[N_PROBES];   // in PSRAM
-EXT_RAM_BSS_ATTR static ble_learn::Learner learn_store_[N_PROBES];   // ~11 KB each, PSRAM
+EXT_RAM_BSS_ATTR static ble_learn::Learner learn_store_[N_PROBES];   // ~14 KB each, PSRAM
 // Tip alarm of a device: two bounds, each one optional (NAN = off): "not
 // below" lo and "not above" hi. Saved by MAC ("oven_blealarm_v3_<mac>").
 // The alarm only warns (message, ring): it never acts on the oven.
@@ -1025,9 +1024,9 @@ struct Probe {
   uint8_t caps = CAP_TIP_AMB;   // meaning of the two values (Caps)
   bool learning = false;        // unknown protocol: temperatures learned (ble_learn)
   // Tip alarm (value 1): lo = "not below", hi = "not above" (NAN = off).
-  // Each bound fires once, then re-arms when the tip is back inside the range
-  // by ALARM_REARM (check_alarm_());
-  // alarm_new = to announce (four.yaml, probe_alarm), alarm_hi_side = which.
+  // Each bound fires once, then re-arms once the tip is back inside by
+  // ALARM_REARM (check_alarm_()). alarm_new: to announce (four.yaml
+  // probe_alarm); alarm_hi_side: which bound.
   float alarm_lo = NAN, alarm_hi = NAN;
   // Tip trend (°C per minute): linear regression over the last 3 minutes, one
   // sample every 10 s (NAN until 6 samples); restarts after a gap of 1 min
@@ -1467,7 +1466,7 @@ struct Probe {
       // Restart: carry on from the saved state (same probe, not charged since);
       // charged meanwhile: the life samples restart (a charge breaks the slope)
       bool known = st_ok_ && st_.mac == saved.mac && !std::isnan(st_.pct);
-      if (known && p >= st_.pct + charged) {
+      if (known && p > st_.pct && p >= st_.pct + charged) {   // strict: full / empty plateau
         life_reset();
         life_save();
       } else if (known) {
@@ -1481,7 +1480,7 @@ struct Probe {
     } else if (p < pct_out_) {
       float max_drop = PCT_DROP_MAX * (now - pct_ms_) / 60000.0f;
       pct_out_ = (pct_out_ - p > max_drop) ? pct_out_ - max_drop : p;
-    } else if (p >= pct_out_ + charged) {
+    } else if (p > pct_out_ && p >= pct_out_ + charged) {   // strict: full / empty plateau
       // charged (partial charge, or charged while the oven was off): the %
       // goes up to it; the life samples restart (a charge breaks the slope)
       pct_out_ = p;
@@ -2004,7 +2003,7 @@ static inline bool on_manufacturer_data_slot(int s, uint16_t company, const uint
   P[s].on_sensor(rd, hex);
   return true;
 }
-// ---- Tip alarm message: on the top layer (over any page) until touched -----
+// ---- Alarm message (tip alarm, reminder): top layer, over any page, until touched
 static lv_obj_t *alarm_box_ = nullptr;
 static std::function<void()> alarm_ok_;   // OK pressed (four.yaml: ring stopped)
 static inline void alarm_close() {
@@ -2048,12 +2047,15 @@ static inline void alarm_show(const char *title, const char *sub, const char *ok
   label_set(t, title);
   lv_obj_set_style_text_font(t, f_title, 0);
   lv_obj_set_style_text_color(t, lv_color_hex(0xFFFFFF), 0);
+  lv_obj_set_width(t, 388);   // up to two lines (reminder text, reminders.h)
+  lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 56);
   lv_obj_t *st = lv_label_create(card);
   label_set(st, sub);
   lv_obj_set_style_text_font(st, f_sub, 0);
   lv_obj_set_style_text_color(st, lv_color_hex(0xC9CDD6), 0);
-  lv_obj_align(st, LV_ALIGN_TOP_MID, 0, 92);
+  lv_obj_update_layout(t);    // title height known: the subtitle goes under it
+  lv_obj_align_to(st, t, LV_ALIGN_OUT_BOTTOM_MID, 0, 16);
   lv_obj_t *b = lv_button_create(card);
   lv_obj_set_size(b, 300, 44);
   lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, -14);
@@ -2082,8 +2084,6 @@ static inline int free_slot() {
     if (!P[i].paired) return i;
   return -1;
 }
-// Listening wanted: a device paired, or a slot free (discovery)
-
 static const int IGNORE_N = 8;
 static const uint32_t IGNORE_MAGIC = 0x49474E31;   // "IGN1"
 struct IgnoreSaved {
@@ -2511,10 +2511,11 @@ static inline void rows_update(uint32_t accent) {
       if (d->rssi == ble_scan::NOT_HEARD) snprintf(sig, sizeof(sig), "--");
       else snprintf(sig, sizeof(sig), "%d dBm", d->rssi);
       snprintf(info, sizeof(info), "%s%s%s   %s", tag, tag[0] ? "   " : "", sig, d->mac);
-      if (strcmp(lv_label_get_text(r.name), nm.c_str()) != 0) label_set(r.name, nm.c_str());
-      if (strcmp(lv_label_get_text(r.info), info) != 0) label_set(r.info, info);
-      uint32_t c = s == sel ? accent : (s >= 0 ? 0x5A606C : 0xE8EAF0);
-      lv_obj_set_style_text_color(r.name, lv_color_hex(c), LV_PART_MAIN);
+      label_set(r.name, nm.c_str());
+      label_set(r.info, info);
+      lv_color_t c = lv_color_hex(s == sel ? accent : (s >= 0 ? 0x5A606C : 0xE8EAF0));
+      if (!lv_color_eq(lv_obj_get_style_text_color(r.name, LV_PART_MAIN), c))   // no restyle every second
+        lv_obj_set_style_text_color(r.name, c, LV_PART_MAIN);
       snprintf(r.mac, sizeof(r.mac), "%s", d->mac);
       r.dev_name = d->name;
       lv_obj_set_hidden(r.btn, false);

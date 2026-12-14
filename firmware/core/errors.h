@@ -54,7 +54,7 @@ static inline void errors_add(const char *stamp, uint8_t level, const char *tag,
 
 // Multi-line text, most recent first (n > 0)
 static inline void errors_text(char *out, size_t n) {
-  char copy[ERRORS_MAX][ERRORS_LEN];
+  EXT_RAM_BSS_ATTR static char copy[ERRORS_MAX][ERRORS_LEN];   // in PSRAM; loop task only
   int cnt, head;
   taskENTER_CRITICAL(&errors_mux);
   cnt = errors_n;

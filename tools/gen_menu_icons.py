@@ -1,6 +1,6 @@
 """Generates icons/clock_menu.png: clock icon of the settings menu ("Date and
 time" tile), white on transparent, recolored with the accent color on screen
-(like the Montserrat symbols of the other tiles). Usage: python gen_menu_icons.py
+(like the Montserrat symbols of the other tiles). Usage: python tools/gen_menu_icons.py
 """
 import os
 from PIL import Image, ImageDraw
