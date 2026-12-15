@@ -13,7 +13,9 @@
  * Only RGB565 operations (the display's format) are accelerated:
  *   - fill with a plain color (backgrounds, cards, buttons, bars);
  *   - RGB565 -> RGB565 image copy.
- * Every other case (masks, transparency, fonts) stays in C.
+ *   - plain color through a mask, rows of 32+ pixels (anti-aliased edges;
+ *     lv_simd_mask.c, lv_simd_mask_mix_esp32s3.S).
+ * Every other case (transparency, images with alpha) stays in C.
  */
 #pragma once
 
@@ -69,6 +71,16 @@ static inline int lv_simd_copy_rgb565(void *dst, int32_t w, int32_t h, int32_t s
 #define LV_DRAW_SW_RGB565_BLEND_NORMAL_TO_RGB565(dsc) \
     ((lv_result_t) lv_simd_copy_rgb565((dsc)->dest_buf, (dsc)->dest_w, (dsc)->dest_h, \
                                        (dsc)->dest_stride, (dsc)->src_buf, (dsc)->src_stride))
+
+/* Plain color through an A8 mask (anti-aliased edges, text), see
+ * src/lv_simd_mask.c. Returns 0 (LV_RESULT_INVALID) when LVGL's own C code
+ * should do it (areas narrower than 32 pixels). */
+int lv_simd_mask_fill(void *dst, int32_t w, int32_t h, int32_t stride, const uint8_t *mask, int32_t mask_stride,
+                      const void *color);
+
+#define LV_DRAW_SW_COLOR_BLEND_TO_RGB565_WITH_MASK(dsc) \
+    ((lv_result_t) lv_simd_mask_fill((dsc)->dest_buf, (dsc)->dest_w, (dsc)->dest_h, (dsc)->dest_stride, \
+                                     (dsc)->mask_buf, (dsc)->mask_stride, &(dsc)->color))
 
 #ifdef __cplusplus
 }

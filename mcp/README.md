@@ -16,7 +16,7 @@ its ESPHome native API, the same API Home Assistant uses.
 | `start_oven` | Starts heating, **only with `confirm=true`**; optional setpoint and timer |
 | `stop_oven` | Stops heating, always allowed |
 | `set_entity` | Any entity by name; heating, restart and reset need `confirm=true`; real relay output changes during active real-mode cooking do too |
-| `notify` | Reminder on the screen, now or in up to 24 h ("Turn the chicken over" in 20 min): confirmed on the oven, then shown with the ring until a touch; never acts on the oven |
+| `notify` | Reminder on the screen, now or in up to 24 h ("Turn the chicken over" in 20 min): confirmed on the oven, then shown with the ring until a touch; optional picture at its right (`image`: emoji, image URL, data: URI or local file; animated GIF kept); never acts on the oven |
 | `cancel_notifications` | Drops every pending reminder |
 
 The oven's original thermostat stays in series and in charge whatever the AI asks.

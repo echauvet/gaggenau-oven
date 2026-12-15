@@ -105,6 +105,11 @@ static inline int g_plot(lv_point_precise_t *pts, const float *series, int w, in
   return cnt;
 }
 
+// Set when the line colors change (theme): the canvases hold the old colors
+// until they are drawn again, so the next charts_update() redraws both.
+static bool g_restyled = false;
+static inline void charts_restyle() { g_restyled = true; }
+
 // Draws a polyline into a canvas layer with the style of a (hidden) line widget
 static inline void g_draw_poly(lv_layer_t *layer, lv_obj_t *style, const lv_point_precise_t *pts, int cnt) {
   lv_draw_line_dsc_t d;
@@ -167,7 +172,7 @@ static inline void charts_update(lv_obj_t *cv_t, lv_obj_t *cv_d, lv_obj_t *l_tem
   // Temperature chart: new 5 s point or new scale
   static int t_head = -1, t_n = -1;
   static float t_min = 0, t_max = 0;
-  if (g_head != t_head || g_n != t_n || vmin != t_min || vmax != t_max) {
+  if (g_restyled || g_head != t_head || g_n != t_n || vmin != t_min || vmax != t_max) {
     t_head = g_head; t_n = g_n; t_min = vmin; t_max = vmax;
     int n_sp = g_plot(p_sp, g_sp, w, h_t, vmin, vmax);
     int n_t = g_plot(p_temp, g_temp, w, h_t, vmin, vmax);
@@ -182,7 +187,7 @@ static inline void charts_update(lv_obj_t *cv_t, lv_obj_t *cv_d, lv_obj_t *l_tem
   // Power chart: new 1 s value or new scale
   static int d_head = -1, d_pw = -1, d_n = -1;
   static float d_max = 0;
-  if (g_head != d_head || g_pw_head != d_pw || g_pw_n != d_n || pmax != d_max) {
+  if (g_restyled || g_head != d_head || g_pw_head != d_pw || g_pw_n != d_n || pmax != d_max) {
     d_head = g_head; d_pw = g_pw_head; d_n = g_pw_n; d_max = pmax;
     int n_d = g_plot(p_demand, g_demand, w, h_d, 0.0f, pmax);
     int n_p = g_plot_steps(p_pw, w, h_d, pmax);
@@ -193,6 +198,7 @@ static inline void charts_update(lv_obj_t *cv_t, lv_obj_t *cv_d, lv_obj_t *l_tem
     g_draw_poly(&layer, l_power, p_pw, n_p);        // relays: square wave
     lv_canvas_finish_layer(cv_d, &layer);
   }
+  g_restyled = false;
   char b[12];
   snprintf(b, sizeof(b), "%.0f°", vmax);
   label_set(lbl_tmax, b);

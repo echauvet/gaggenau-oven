@@ -22,6 +22,7 @@ LANGS = {"fr": "Français", "en": "English", "de": "Deutsch", "als": "Elsässisc
          "pt": "Português", "it": "Italiano", "hr": "Hrvatski", "uk": "Українська"}
 # (file name, diag_ui page); None = tip alarm panel over the probe page
 PAGES = [("main", "main"), ("menu", "menu"), ("settings", "settings"), ("lang", "lang"), ("settime", "settime"),
+         ("settime_first", "settime_first"),
          ("sleep", "sleep"), ("timer", "timer"), ("setpoint", "setpoint"), ("power", "powers"), ("sound", "sound"),
          ("theme", "theme"), ("wifi", "wifi"), ("probe", "probe"), ("alarm", None), ("info", "info"),
          ("autotune", "autotune"), ("alert", "alert"), ("order", None)]

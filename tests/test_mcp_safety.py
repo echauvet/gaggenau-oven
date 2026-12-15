@@ -1,10 +1,14 @@
 import asyncio
+import base64
 import importlib.util
+import io
+import sys
 import unittest
 from pathlib import Path
 
 
 MODULE_PATH = Path(__file__).resolve().parents[1] / "mcp" / "oven_mcp.py"
+sys.path.insert(0, str(MODULE_PATH.parent))   # its own modules (oven_image)
 SPEC = importlib.util.spec_from_file_location("oven_mcp_under_test", MODULE_PATH)
 oven_mcp = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(oven_mcp)
@@ -124,9 +128,11 @@ class McpSafetyTests(unittest.TestCase):
 class NotifyTests(unittest.TestCase):
     def setUp(self):
         self.calls = []
+        self.answer = {"ok": True, "pending": 1}
 
-        async def fake_action(name, data):
+        async def fake_action(name, data, response=False):
             self.calls.append((name, data))
+            return self.answer if response else None
 
         self.original = oven_mcp._action
         oven_mcp._action = fake_action
@@ -138,6 +144,36 @@ class NotifyTests(unittest.TestCase):
         result = asyncio.run(oven_mcp.notify("  Turn the\nchicken  over ", in_minutes=20))
         self.assertEqual(self.calls, [("notify", {"message": "Turn the chicken over", "delay_s": 1200})])
         self.assertEqual(result["scheduled"], "Turn the chicken over")
+
+    def test_reminder_with_picture_uploads_it_then_attaches_it(self):
+        from PIL import Image
+        frames = [Image.new("RGBA", (200, 100), (i * 40, 0, 0, 255)) for i in range(4)]
+        buf = io.BytesIO()
+        frames[0].save(buf, "GIF", save_all=True, append_images=frames[1:], duration=100, loop=0)
+        uri = "data:image/gif;base64," + base64.b64encode(buf.getvalue()).decode()
+        self.answer = {"ok": True, "pending": 1, "received": 0}
+        result = asyncio.run(oven_mcp.notify("Turn the chicken over", in_minutes=5, image=uri))
+        parts = [d for n, d in self.calls if n == "notify_image"]
+        self.assertEqual(self.calls[-1], ("notify_pic", {"message": "Turn the chicken over", "delay_s": 300}))
+        self.assertEqual([p["offset"] for p in parts], list(range(0, len(parts) * 3000, 3000)))
+        sent = b"".join(base64.b64decode(p["b64"]) for p in parts)
+        self.assertEqual(len(sent), parts[0]["w"] * parts[0]["h"] * 3 * parts[0]["frames"])
+        self.assertEqual((parts[0]["w"], parts[0]["h"], parts[0]["frames"]), (112, 56, 4))
+        self.assertEqual(result["image"], "112x56 px, 4 frame(s)")
+
+    def test_local_files_are_refused_over_http(self):
+        oven_mcp.ALLOW_FILES = False
+        try:
+            with self.assertRaises(ValueError):
+                asyncio.run(oven_mcp.notify("Turn the chicken over", image=__file__))
+        finally:
+            oven_mcp.ALLOW_FILES = True
+        self.assertEqual(self.calls, [])
+
+    def test_reminder_refused_by_the_oven_is_reported(self):
+        self.answer = {"ok": False, "pending": 4}
+        with self.assertRaises(RuntimeError):
+            asyncio.run(oven_mcp.notify("Turn the chicken over", in_minutes=5))
 
     def test_empty_or_out_of_range_reminders_are_refused(self):
         for message, minutes in (("   ", 0), ("x", -1), ("x", 1441), ("x", float("nan"))):

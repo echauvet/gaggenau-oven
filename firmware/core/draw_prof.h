@@ -38,6 +38,45 @@ struct Scope {
   }
 };
 
+// Blending split by case: the SIMD routines (components/lvgl_simd_esp32s3)
+// only take FILL and IMG565; every other case is LVGL's C code. Pixels are the
+// blend area (before clipping): ns per pixel compares the cases.
+enum Blend { B_FILL, B_FILL_OPA, B_FILL_MASK, B_IMG565, B_IMG565_MIX, B_IMG_ALPHA, B_OTHER, N_BLEND };
+static const char *const BLEND_NAMES[N_BLEND] = {"fill", "fill_opa", "fill_mask", "img565", "img565_mix",
+                                                 "img_alpha", "other"};
+static std::atomic<uint32_t> b_us_[N_BLEND];
+static std::atomic<uint32_t> b_n_[N_BLEND];
+static std::atomic<uint32_t> b_px_[N_BLEND];
+static int64_t b_win_ = 0;
+// Off by default (diag_ui blendprof 1): timing every blend call costs ~1 us,
+// which the boot splash (many small blends) feels
+static bool blend_detail_ = false;
+
+static inline Blend blend_kind(const lv_draw_sw_blend_dsc_t *d) {
+  if (d->blend_mode != LV_BLEND_MODE_NORMAL || d->mask_res == LV_DRAW_SW_MASK_RES_TRANSP) return B_OTHER;
+  const bool masked = d->mask_buf != nullptr && d->mask_res != LV_DRAW_SW_MASK_RES_FULL_COVER;
+  const bool full = d->opa >= LV_OPA_MAX;
+  if (d->src_buf == nullptr) return masked ? B_FILL_MASK : full ? B_FILL : B_FILL_OPA;
+  if (d->src_color_format == LV_COLOR_FORMAT_RGB565) return !masked && full ? B_IMG565 : B_IMG565_MIX;
+  return B_IMG_ALPHA;
+}
+
+// Blend cases of the window since the previous call: % of one core, calls/s,
+// ns per pixel
+static inline void blend_summary(char *b, size_t n) {
+  int64_t now = esp_timer_get_time();
+  float dt = b_win_ ? (float) (now - b_win_) : 0.0f;
+  b_win_ = now;
+  size_t len = 0;
+  b[0] = 0;
+  for (int k = 0; k < N_BLEND; k++) {
+    uint32_t us = b_us_[k].exchange(0), cnt = b_n_[k].exchange(0), px = b_px_[k].exchange(0);
+    if (dt <= 0 || us * 1000.0f / dt < 1.0f || len + 40 >= n) continue;   // < 0.1 %
+    len += snprintf(b + len, n - len, "%s%s %.1f%%@%.0f %.0fns/px", len ? " | " : "", BLEND_NAMES[k],
+                    100.0f * us / dt, cnt * 1e6f / dt, px ? us * 1000.0f / px : 0.0f);
+  }
+}
+
 // Summary of the window since the previous call, then a new window
 static inline void summary(char *b, size_t n) {
   int64_t now = esp_timer_get_time();
@@ -75,8 +114,26 @@ DRAW_PROF_WRAP(lv_draw_sw_layer, LAYER, (lv_draw_task_t * t, const lv_draw_image
                (t, d, a))
 DRAW_PROF_WRAP(lv_draw_sw_arc, ARC, (lv_draw_task_t * t, const lv_draw_arc_dsc_t *d, const lv_area_t *a), (t, d, a))
 DRAW_PROF_WRAP(lv_draw_sw_mask_rect, MASK, (lv_draw_task_t * t, const lv_draw_mask_rect_dsc_t *d), (t, d))
-DRAW_PROF_WRAP(lv_draw_sw_blend, BLEND, (lv_draw_task_t * t, const lv_draw_sw_blend_dsc_t *d), (t, d))
 #undef DRAW_PROF_WRAP
+
+// blending: total (BLEND) and by case (blend_summary)
+void __real_lv_draw_sw_blend(lv_draw_task_t *t, const lv_draw_sw_blend_dsc_t *d);
+void __wrap_lv_draw_sw_blend(lv_draw_task_t *t, const lv_draw_sw_blend_dsc_t *d) {
+  if (!draw_prof::blend_detail_) {
+    draw_prof::Scope s(draw_prof::BLEND);
+    __real_lv_draw_sw_blend(t, d);
+    return;
+  }
+  const draw_prof::Blend k = draw_prof::blend_kind(d);
+  const int64_t t0 = esp_timer_get_time();
+  {
+    draw_prof::Scope s(draw_prof::BLEND);
+    __real_lv_draw_sw_blend(t, d);
+  }
+  draw_prof::b_us_[k].fetch_add((uint32_t) (esp_timer_get_time() - t0), std::memory_order_relaxed);
+  draw_prof::b_n_[k].fetch_add(1, std::memory_order_relaxed);
+  draw_prof::b_px_[k].fetch_add((uint32_t) lv_area_get_size(d->blend_area), std::memory_order_relaxed);
+}
 
 // glyph lookups while drawing text (lv_draw_label.c)
 bool __real_lv_font_get_glyph_dsc_internal(const lv_font_t *f, lv_font_glyph_dsc_t *g, uint32_t l, uint32_t n);

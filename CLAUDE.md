@@ -379,7 +379,9 @@ docs/                   images du README ; user-guide/ = guide PDF 9 langues (te
   `notify_cancel` ; outils MCP `notify` / `cancel_notifications`, service HA `esphome.four_g_notify`. 4 en attente
   max, en RAM (perdus au redémarrage). Programmé → fenêtre « Commande à distance » (`wake_on_order` 5) ; à
   l'heure → carte d'alarme (`ble_probe::alarm_show`, titre sur 2 lignes) + `play_done` répété jusqu'au toucher
-  (script `reminder_fire`, intervalle 1 s). Ne touche jamais au four. Test sans sonnerie : programmer puis annuler.
+  (script `reminder_fire`, intervalle 1 s). Un rappel ne quitte la liste qu'au toucher (`next_due` / `done(seq)`) : remplacé par une alarme de sonde, il revient ensuite. Ne touche jamais au four.
+  **Image à droite du rappel** (1.2.49) : outil MCP `notify(..., image=)` = emoji (police couleur du PC), URL, data: URI ou fichier local (stdio seulement) → `mcp/oven_image.py` (Pillow) : ≤ 112 px, GIF ≤ 16 images, RGB565A8 ; envoi par l'action `notify_image` (morceaux base64 de 3000 octets) puis `notify_pic`. PSRAM : 192 Ko par image, 384 Ko en tout ; libérée au toucher ou à l'annulation (`alarm_closed_` → `off_screen`). Réponses `{ok, pending}` : l'outil signale un refus (4 rappels max). Sonnerie d'un rappel : à l'affichage puis toutes les `reminder_ring_gap_s` (30 s) ; alarmes de sonde : continue.
+  Textes de test envoyés à l'écran : **anglais US seulement** ; pastille de test (`diag_pill.h`) en anglais fixe. Test sans sonnerie : programmer puis annuler.
 - Icône autotune : jaune + pastille = rapport non lu ; coche grise = rapport lu.
 - Valeurs par défaut sans sauvegarde : 20 °C, pulsée 2200 W, sole 1200 W, grill 0 W.
 

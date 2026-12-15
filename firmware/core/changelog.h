@@ -8,6 +8,12 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Smoother scrolling and slides: one render tile per strip (longest frame 20 to 30 % shorter); wide anti-aliased edges blended by the ESP32-S3 vector unit, same pixels.",
+    "- Reminders can show a picture at their right: an emoji, an image or an animated GIF (MCP notify tool, image argument).",
+    "- A reminder rings once, then again every 30 s until a touch (no longer without a pause).",
+    "- The test pill of validation runs is always in US English.",
+    "- A reminder not yet touched is no longer lost when a tip alarm covers it: it shows again afterwards; the notify action now tells whether the reminder was kept (4 max).",
+    "- Info charts take the new theme colors at once (they kept the old ones until the next point).",
     "- Reminders: an assistant (MCP notify tool) or Home Assistant (notify action) "
     "can show a message now or later, e.g. \"Turn the chicken over\" in 20 min: "
     "confirmed on the screen, then shown with the ring until a touch.",

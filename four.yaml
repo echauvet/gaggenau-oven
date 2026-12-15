@@ -95,6 +95,11 @@ substitutions:
   # LVGL render buffer in internal RAM, share of the screen: 12.5% (38 kB)
   # frees SRAM; 25% (77 kB) draws in half as many strips.
   lvgl_buffer: "12.5%"
+  # Tiles per render strip with the 2 draw tasks (lvgl_dual_core): 1 = the
+  # object tree is walked once per strip and the draw tasks still share it
+  # (measured 1.2.52: longest frame -20 to -30 %, LVGL loop -20 %); 2 =
+  # LVGL's default (each strip cut in 2 halves, one per draw task).
+  lvgl_tiles: "1"
   # Page slides with snapshots (fast_slide.h): each page rendered once into an
   # image at the start of a slide, then only the images move (fluid, no
   # screen "filling up"). 0: LVGL's own slide, redrawing all widgets.
@@ -114,6 +119,9 @@ substitutions:
   # Seconds without a touch on the settings menu before going back to the
   # main page
   menu_idle_s: "10"
+  # Reminder on the screen (notify): its ring again every ... seconds until a
+  # touch (tip alarms ring without a pause)
+  reminder_ring_gap_s: "30"
   # Seconds after boot without network time before the time setting page
   settime_delay_s: "45"
 
@@ -189,8 +197,8 @@ substitutions:
 # measurements, API actions diag_stats / diag_ui used by validate.py, test
 # pill, CPU table of the Info page, OTA "instrumentation" notice.
 # Details in instrumentation.h.
-packages: {}
-  # instrumentation: !include instrumentation.yaml
+packages:
+  instrumentation: !include instrumentation.yaml
 
 # LVGL DRAWING ON BOTH CORES (esphome_ext/lvgl_dual_core): LVGL with
 # FreeRTOS and 2 software draw units = 2 "swdraw" tasks sharing each frame,
@@ -213,7 +221,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.45"
+    version: "1.2.57"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -300,6 +308,8 @@ esphome:
               ap.set_ssid(ssid);
               wifi::global_wifi_component->set_ap(ap);
             }
+        - lambda: |-
+            lv_display_set_tile_cnt(lv_display_get_default(), ${lvgl_tiles});
         - lambda: |-
             // Boot hold (splash.h): the splash stays, with the current step,
             // until network time came, Wi-Fi is off or has no network to join,
@@ -721,25 +731,58 @@ api:
     # esphome.four_g_notify): message shown after delay_s seconds (0 = now,
     # 24 h max), with the end-of-cooking ring until the screen is touched.
     # Never acts on the oven. Kept in RAM (reminders.h): lost on restart.
+    # Optional response (MCP): {"ok": accepted, "pending": reminders kept}.
     - action: notify
+      supports_response: optional
       variables:
         message: string
         delay_s: int
       then:
         - lambda: |-
-            std::string msg(message.c_str(), message.size());   // StringRef: copied to be trimmed
-            size_t a = msg.find_first_not_of(" \t\r\n");
-            if (a == std::string::npos) return;   // empty message
-            std::string m = msg.substr(a, msg.find_last_not_of(" \t\r\n") - a + 1);
-            uint32_t d = (uint32_t) std::max<int32_t>(0, delay_s);
-            if (!reminders::add(m.c_str(), d, millis())) {
-              ESP_LOGW("notify", "%d reminders already pending: \"%s\" ignored", reminders::MAX, m.c_str());
-              return;
-            }
-            ESP_LOGI("notify", "reminder in %u s: %s", (unsigned) d, m.c_str());
+            reminders::last_ok_ = reminders::schedule(std::string(message.c_str(), message.size()), delay_s, false);
             // Scheduled: shown like a remote order (due now: the message itself comes within 1 s)
-            if (d > 0) id(wake_on_order).execute(5);
-    # Every pending reminder dropped (a message on the screen stays until touched)
+            if (reminders::last_ok_ && delay_s > 0) id(wake_on_order).execute(5);
+        - api.respond:
+            data: !lambda |-
+              root["ok"] = reminders::last_ok_;
+              root["pending"] = reminders::pending();
+    # Picture at the right of a reminder (MCP notify tool, image argument),
+    # uploaded in parts before notify_pic: offset 0 starts a picture of
+    # w x h pixels (112 max) and `frames` frames (16 max, delay_ms each);
+    # b64 = base64 of the next bytes (per frame: RGB565 little-endian plane,
+    # then alpha plane). Response: {"ok", "received": bytes so far}.
+    - action: notify_image
+      supports_response: only
+      variables:
+        offset: int
+        w: int
+        h: int
+        frames: int
+        delay_ms: int
+        b64: string
+      then:
+        - api.respond:
+            data: !lambda |-
+              bool ok = offset != 0 || reminders::pic_begin(w, h, frames, delay_ms);
+              int got = ok ? reminders::pic_part((size_t) std::max<int32_t>(0, offset), b64.c_str(), b64.size()) : -1;
+              root["ok"] = got >= 0;
+              root["received"] = got;
+    # notify, with the picture just uploaded by notify_image
+    - action: notify_pic
+      supports_response: optional
+      variables:
+        message: string
+        delay_s: int
+      then:
+        - lambda: |-
+            reminders::last_ok_ = reminders::schedule(std::string(message.c_str(), message.size()), delay_s, true);
+            if (reminders::last_ok_ && delay_s > 0) id(wake_on_order).execute(5);
+        - api.respond:
+            data: !lambda |-
+              root["ok"] = reminders::last_ok_;
+              root["pending"] = reminders::pending();
+    # Every reminder dropped (a message on the screen stays until touched, and
+    # does not come back if a tip alarm replaces it)
     - action: notify_cancel
       then:
         - lambda: |-
@@ -1993,12 +2036,22 @@ interval:
       - lambda: |-
           for (int i = 0; i < ble_probe::N_PROBES; i++)
             if (ble_probe::P[i].alarm_new) id(probe_alarm).execute(i);
-          // Reminder due (reminders.h), once no other message is on the screen
+          // Reminder due (reminders.h), once no other message is on the screen;
+          // kept until touched, so it comes back if a tip alarm replaced it
           char msg[reminders::LEN];
-          if (!ble_probe::alarm_shown() && reminders::take_due(millis(), msg, sizeof(msg)))
-            id(reminder_fire).execute(std::string(msg));
-          // Message shown: the ring starts again until someone touches the screen
-          if (ble_probe::alarm_shown() && !id(melody)->is_playing()) id(play_done).execute();
+          uint32_t seq;
+          if (!ble_probe::alarm_shown() && reminders::next_due(millis(), msg, sizeof(msg), &seq))
+            id(reminder_fire).execute(std::string(msg), (int) seq);
+          // Message shown: the ring starts again until someone touches the screen;
+          // a reminder only every reminder_ring_gap_s
+          if (ble_probe::alarm_shown() && !id(melody)->is_playing()) {
+            if (reminders::showing_ == 0) {
+              id(play_done).execute();
+            } else if ((int32_t) (millis() - reminders::ring_at_) >= 0) {
+              reminders::ring_at_ = millis() + ${reminder_ring_gap_s} * 1000UL;
+              id(play_done).execute();
+            }
+          }
   # Bluetooth probe: top-bar icon, page refresh, pairing changes and
   # automatic listening once paired (ble_listen_delay_s after boot, not after
   # a BLE crash)
@@ -3220,6 +3273,7 @@ script:
           // Info page charts
           lv_obj_set_style_line_color(id(g_l_temp)->obj, A, LV_PART_MAIN);
           lv_obj_set_style_line_color(id(g_l_demand)->obj, L, LV_PART_MAIN);
+          charts_restyle();   // redraw the chart images in the new colors (update_info below)
 
           // Spectrum: knob in the custom color when active, white otherwise
           lv_slider_set_value(id(slider_hue), id(theme_hue), LV_ANIM_OFF);
@@ -3234,6 +3288,7 @@ script:
             lv_obj_set_style_shadow_color(sw[i], lv_color_hex(themes[i].a), LV_PART_MAIN);
           }
       - script.execute: update_lang_buttons
+      - script.execute: update_info   # charts redrawn now, not at the next 5 s point
 
   # ---- Language (i18n.h) ------------------------------------------------------
   # Switches every page to the language `lang` (LANG_* index), live:
@@ -5091,15 +5146,26 @@ script:
   - id: reminder_fire
     parameters:
       text: string
+      seq: int      # reminders.h id: removed from the list only when touched
     then:
       - lambda: |-
           char hm[16] = "", sub[48];
           auto now = id(sntp_time).now();
           if (now.is_valid()) fmt_clock(hm, sizeof(hm), now.hour, now.minute);
           snprintf(sub, sizeof(sub), tr(S_FMT_REMINDER_SUB), hm);
-          ble_probe::alarm_ok_ = []() { id(melody).stop(); };
+          uint32_t s = (uint32_t) seq;
+          ble_probe::alarm_ok_ = [s]() {
+            id(melody).stop();
+            reminders::done(s);
+          };
+          const reminders::Pic *pic = reminders::on_screen(s);   // picture at the right, if any
+          reminders::ring_at_ = millis() + ${reminder_ring_gap_s} * 1000UL;   // next ring (play_done below)
           ble_probe::alarm_show(text.c_str(), sub, tr(S_ALARM_TOUCH), id(txt_16)->get_lv_font(),
-                                id(txt_14)->get_lv_font(), &lv_font_montserrat_28);
+                                id(txt_14)->get_lv_font(), &lv_font_montserrat_28,
+                                pic ? pic->dsc : nullptr, pic ? pic->frames : 0, pic ? pic->delay_ms : 0);
+          // after alarm_show (which closes any previous message): replaced by a
+          // tip alarm, the reminder is no longer on the screen and comes back
+          ble_probe::alarm_closed_ = [s]() { reminders::off_screen(s); };
           lv_display_trigger_activity(lv_display_get_default());
           if (id(sleeping) && !id(exit_sleep).is_running()) id(exit_sleep).execute();
       - script.execute: play_done
