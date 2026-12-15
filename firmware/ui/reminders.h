@@ -18,6 +18,7 @@
 #include "esp_heap_caps.h"
 #include "mbedtls/base64.h"
 #include "lvgl.h"
+#include "lvgl_private.h"   // lv_image_cache_drop(), lv_image_header_cache_drop()
 #include "esphome/core/hal.h"   // millis()
 #include "esphome/core/log.h"
 #include "anim_step.h"   // utf8_copy()

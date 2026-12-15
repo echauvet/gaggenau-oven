@@ -206,8 +206,8 @@ substitutions:
 # measurements, API actions diag_stats / diag_ui used by validate.py, test
 # pill, CPU table of the Info page, OTA "instrumentation" notice.
 # Details in instrumentation.h.
-packages:
-  instrumentation: !include instrumentation.yaml
+packages: {}
+  # instrumentation: !include instrumentation.yaml
 
 # LVGL DRAWING ON BOTH CORES (esphome_ext/lvgl_dual_core): LVGL with
 # FreeRTOS and 2 software draw units = 2 "swdraw" tasks sharing each frame,
@@ -230,7 +230,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.63"
+    version: "1.2.64"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
