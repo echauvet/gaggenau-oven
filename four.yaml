@@ -221,7 +221,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.57"
+    version: "1.2.58"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -11109,10 +11109,8 @@ lvgl:
       bg_grad_dir: NONE
       text_color: 0xE8EAF0
       text_font: txt_14
-      # Scrolls vertically: the received-data section is below the screen
-      scrollable: true
-      scroll_dir: VER
-      scrollbar_mode: "OFF"
+      # Fixed: its content scrolls in pr_scroll, under the header
+      scrollable: false
       widgets:
         - button:
             x: 8
@@ -11257,293 +11255,310 @@ lvgl:
             on_click:
               - script.execute: next_to_info
 
-        # ---- State of the paired probe ----------------------------------------
+        # ---- Content under the fixed header: only this box scrolls, so a
+        # scroll step redraws 480 x 272 px with the objects in it, not the whole
+        # screen with the header (the page itself scrolled up to 1.2.57) ----------
         - obj:
-            x: 8
-            y: 52
-            width: 464
-            height: 72
-            radius: 16
-            bg_color: 0x161920
-            border_width: 1
-            border_color: 0x23272F
-            text_color: 0xE8EAF0
+            id: pr_scroll
+            x: 0
+            y: 48
+            width: 480
+            height: 272
+            bg_opa: 0%
+            border_width: 0
+            radius: 0
             pad_all: 0
-            scrollable: false
+            pad_bottom: 4
+            scrollable: true
+            scroll_dir: VER
+            scrollbar_mode: "OFF"
             widgets:
-              - label:
-                  id: lbl_pr_icon
-                  x: 14
-                  y: 9
-                  text: "\uF293"
-                  text_font: montserrat_16
-                  text_color: 0x7D8391
-              - label:
-                  id: lbl_pr_state
-                  x: 38
-                  y: 8
-                  text: "-"
-                  text_font: txt_16
-                  text_color: 0xE8EAF0
-              # Manufacturer of the device (from its address, oui.h), right
-              # after the state; placed by update_probe
-              - label:
-                  id: lbl_pr_vendor
-                  x: 200
-                  y: 11
-                  width: 170
-                  long_mode: DOT
-                  text: ""
-                  text_font: txt_12
-                  text_color: 0x7D8391
-              - label:
-                  id: lbl_pr_detail
-                  x: 14
-                  y: 32
-                  width: 336
-                  text: ""
-                  text_font: txt_12
-                  text_line_space: 3
-                  text_color: 0x9AA0AD
-              - button:
-                  id: btn_pr_forget
-                  align: TOP_RIGHT
-                  x: -12
-                  y: 18
-                  width: 100
-                  height: 34
-                  radius: 17
-                  bg_color: 0x3A1418
-                  border_width: 1
-                  border_color: 0xFF4D5E
-                  shadow_width: 0
-                  hidden: true
-                  pressed:
-                    bg_color: 0x4A1A20
-                  widgets:
-                    - label:
-                        align: CENTER
-                        text: !lambda "return std::string(tr(S_PROBE_BTN_FORGET));"
-                        text_font: txt_12
-                        text_color: 0xFFFFFF
-                  on_click:
-                    - script.execute: ble_forget
-
-        # ---- Temperatures and raw data -------------------------------------------
-        - obj:
-            x: 8
-            y: 130
-            width: 464
-            height: 136
-            radius: 16
-            bg_color: 0x161920
-            border_width: 1
-            border_color: 0x23272F
-            text_color: 0xE8EAF0
-            pad_all: 0
-            scrollable: false
-            widgets:
-              - label:
-                  id: lbl_pr_sect
-                  x: 14
-                  y: 8
-                  text: !lambda "return std::string(tr(S_PROBE_TEMPS));"
-                  text_font: txt_12
-                  text_color: 0x5A606C
-                  text_letter_space: 2
-              - label:
-                  id: lbl_pr_c1
-                  x: 14
-                  y: 26
-                  text: ""
-                  text_font: txt_12
-                  text_color: 0x7D8391
-              - label:
-                  id: lbl_pr_t1
-                  x: 14
-                  y: 38
-                  text: "--"
-                  text_font: temp_60
-                  text_color: 0xE8EAF0
-                  # Tap: tip alarm (target temperature)
-                  clickable: true
-                  ext_click_area: 12
-                  on_click:
-                    - script.execute: alarm_open
-              - label:
-                  id: lbl_pr_c2
-                  x: 186
-                  y: 26
-                  text: ""
-                  text_font: txt_12
-                  text_color: 0x7D8391
-              - label:
-                  id: lbl_pr_t2
-                  x: 186
-                  y: 38
-                  text: "--"
-                  text_font: temp_60
-                  text_color: 0xE8EAF0
-              # Probe charge: caption, icon + %, raw level (hex)
-              - label:
-                  id: lbl_pr_bat_c
-                  x: 388
-                  y: 26
-                  text: ""
-                  text_font: txt_12
-                  text_color: 0x7D8391
-              - label:
-                  id: lbl_pr_bat_ic
-                  x: 388
-                  y: 46
-                  text: "\uF244"
-                  text_font: montserrat_16
-                  text_color: 0xC9CDD6
-              - label:
-                  id: lbl_pr_bat
-                  x: 412
-                  y: 44
-                  text: "--"
-                  text_font: txt_16
-                  text_color: 0xE8EAF0
-              - label:
-                  id: lbl_pr_level
-                  x: 388
-                  y: 68
-                  text: ""
-                  text_font: txt_12
-                  text_color: 0x5A606C
-              # Estimated battery life, below the raw level
-              - label:
-                  id: lbl_pr_life
-                  x: 388
-                  y: 83
-                  text: ""
-                  text_font: txt_12
-                  text_color: 0x7D8391
-              - label:
-                  id: lbl_pr_raw
-                  x: 14
-                  y: 100
-                  width: 436
-                  text: ""
-                  text_font: txt_12
-                  text_line_space: 2
-                  text_color: 0x5A606C
-
-        # ---- Received data: last frames of the slot shown, 10 lines in view,
-        # scrolls inside (below the screen: the page scrolls to it) -----------
-        - obj:
-            x: 8
-            y: 324
-            width: 464
-            height: 200
-            radius: 16
-            bg_color: 0x161920
-            border_width: 1
-            border_color: 0x23272F
-            pad_all: 0
-            scrollable: false
-            widgets:
-              - label:
-                  x: 14
-                  y: 8
-                  text: !lambda "return std::string(tr(S_PROBE_FRAMES_TITLE));"
-                  text_font: txt_12
-                  text_color: 0x5A606C
-                  text_letter_space: 3
+              # ---- State of the paired probe ----------------------------------------
               - obj:
-                  x: 6
-                  y: 28
-                  width: 452
-                  height: 164
-                  bg_opa: 0%
-                  border_width: 0
+                  x: 8
+                  y: 4
+                  width: 464
+                  height: 72
+                  radius: 16
+                  bg_color: 0x161920
+                  border_width: 1
+                  border_color: 0x23272F
+                  text_color: 0xE8EAF0
                   pad_all: 0
-                  pad_left: 8
-                  pad_right: 8
-                  scrollable: true
-                  scroll_dir: VER
-                  scrollbar_mode: AUTO
+                  scrollable: false
                   widgets:
                     - label:
-                        id: lbl_pr_frames
+                        id: lbl_pr_icon
+                        x: 14
+                        y: 9
+                        text: "\uF293"
+                        text_font: montserrat_16
+                        text_color: 0x7D8391
+                    - label:
+                        id: lbl_pr_state
+                        x: 38
+                        y: 8
+                        text: "-"
+                        text_font: txt_16
+                        text_color: 0xE8EAF0
+                    # Manufacturer of the device (from its address, oui.h), right
+                    # after the state; placed by update_probe
+                    - label:
+                        id: lbl_pr_vendor
+                        x: 200
+                        y: 11
+                        width: 170
+                        long_mode: DOT
+                        text: ""
+                        text_font: txt_12
+                        text_color: 0x7D8391
+                    - label:
+                        id: lbl_pr_detail
+                        x: 14
+                        y: 32
+                        width: 336
+                        text: ""
+                        text_font: txt_12
+                        text_line_space: 3
+                        text_color: 0x9AA0AD
+                    - button:
+                        id: btn_pr_forget
+                        align: TOP_RIGHT
+                        x: -12
+                        y: 18
+                        width: 100
+                        height: 34
+                        radius: 17
+                        bg_color: 0x3A1418
+                        border_width: 1
+                        border_color: 0xFF4D5E
+                        shadow_width: 0
+                        hidden: true
+                        pressed:
+                          bg_color: 0x4A1A20
+                        widgets:
+                          - label:
+                              align: CENTER
+                              text: !lambda "return std::string(tr(S_PROBE_BTN_FORGET));"
+                              text_font: txt_12
+                              text_color: 0xFFFFFF
+                        on_click:
+                          - script.execute: ble_forget
+
+              # ---- Temperatures and raw data -------------------------------------------
+              - obj:
+                  x: 8
+                  y: 82
+                  width: 464
+                  height: 136
+                  radius: 16
+                  bg_color: 0x161920
+                  border_width: 1
+                  border_color: 0x23272F
+                  text_color: 0xE8EAF0
+                  pad_all: 0
+                  scrollable: false
+                  widgets:
+                    - label:
+                        id: lbl_pr_sect
+                        x: 14
+                        y: 8
+                        text: !lambda "return std::string(tr(S_PROBE_TEMPS));"
+                        text_font: txt_12
+                        text_color: 0x5A606C
+                        text_letter_space: 2
+                    - label:
+                        id: lbl_pr_c1
+                        x: 14
+                        y: 26
+                        text: ""
+                        text_font: txt_12
+                        text_color: 0x7D8391
+                    - label:
+                        id: lbl_pr_t1
+                        x: 14
+                        y: 38
+                        text: "--"
+                        text_font: temp_60
+                        text_color: 0xE8EAF0
+                        # Tap: tip alarm (target temperature)
+                        clickable: true
+                        ext_click_area: 12
+                        on_click:
+                          - script.execute: alarm_open
+                    - label:
+                        id: lbl_pr_c2
+                        x: 186
+                        y: 26
+                        text: ""
+                        text_font: txt_12
+                        text_color: 0x7D8391
+                    - label:
+                        id: lbl_pr_t2
+                        x: 186
+                        y: 38
+                        text: "--"
+                        text_font: temp_60
+                        text_color: 0xE8EAF0
+                    # Probe charge: caption, icon + %, raw level (hex)
+                    - label:
+                        id: lbl_pr_bat_c
+                        x: 388
+                        y: 26
+                        text: ""
+                        text_font: txt_12
+                        text_color: 0x7D8391
+                    - label:
+                        id: lbl_pr_bat_ic
+                        x: 388
+                        y: 46
+                        text: "\uF244"
+                        text_font: montserrat_16
+                        text_color: 0xC9CDD6
+                    - label:
+                        id: lbl_pr_bat
+                        x: 412
+                        y: 44
+                        text: "--"
+                        text_font: txt_16
+                        text_color: 0xE8EAF0
+                    - label:
+                        id: lbl_pr_level
+                        x: 388
+                        y: 68
+                        text: ""
+                        text_font: txt_12
+                        text_color: 0x5A606C
+                    # Estimated battery life, below the raw level
+                    - label:
+                        id: lbl_pr_life
+                        x: 388
+                        y: 83
+                        text: ""
+                        text_font: txt_12
+                        text_color: 0x7D8391
+                    - label:
+                        id: lbl_pr_raw
+                        x: 14
+                        y: 100
                         width: 436
                         text: ""
-                        text_font: mono_12
+                        text_font: txt_12
                         text_line_space: 2
-                        text_color: 0x7D8391
+                        text_color: 0x5A606C
 
-        # ---- Scan and pairing (rows built in C++, ble_scan.h) -------------------
-        - obj:
-            x: 8
-            y: 272
-            width: 464
-            height: 46
-            radius: 16
-            bg_color: 0x161920
-            border_width: 1
-            border_color: 0x23272F
-            text_color: 0xE8EAF0
-            pad_all: 0
-            scrollable: false
-            widgets:
-              - label:
-                  x: 14
-                  y: 8
-                  text: !lambda "return std::string(tr(S_BLE_TITLE));"
-                  text_font: txt_12
-                  text_color: 0x5A606C
-                  text_letter_space: 3
-              - button:
-                  id: btn_ble_scan
-                  align: TOP_RIGHT
-                  x: -10
-                  y: 10
-                  width: 110
-                  height: 24
-                  radius: 12
-                  bg_color: 0x22262F
-                  shadow_width: 0
-                  checked:
-                    bg_color: 0x3A2214
+              # ---- Received data: last frames of the slot shown, 10 lines in view,
+              # scrolls inside (below the view: pr_scroll scrolls to it) ------------------
+              - obj:
+                  x: 8
+                  y: 276
+                  width: 464
+                  height: 200
+                  radius: 16
+                  bg_color: 0x161920
+                  border_width: 1
+                  border_color: 0x23272F
+                  pad_all: 0
+                  scrollable: false
                   widgets:
                     - label:
-                        id: lbl_ble_btn
-                        align: CENTER
-                        text: !lambda "return std::string(tr(S_BLE_BTN_SCAN));"
+                        x: 14
+                        y: 8
+                        text: !lambda "return std::string(tr(S_PROBE_FRAMES_TITLE));"
                         text_font: txt_12
-                        text_color: 0xE8EAF0
-                  on_click:
-                    # SCAN starts the scan; SEARCHING (scan running) stops it
-                    # (list closed: the 1 s interval runs ble_scan_finish)
-                    - if:
-                        condition:
-                          lambda: return ble_scan::running && !id(ble_scan_start).is_running();
-                        then:
-                          - lambda: lv_obj_set_hidden(id(ble_list), true);
-                        else:
+                        text_color: 0x5A606C
+                        text_letter_space: 3
+                    - obj:
+                        x: 6
+                        y: 28
+                        width: 452
+                        height: 164
+                        bg_opa: 0%
+                        border_width: 0
+                        pad_all: 0
+                        pad_left: 8
+                        pad_right: 8
+                        scrollable: true
+                        scroll_dir: VER
+                        scrollbar_mode: AUTO
+                        widgets:
+                          - label:
+                              id: lbl_pr_frames
+                              width: 436
+                              text: ""
+                              text_font: mono_12
+                              text_line_space: 2
+                              text_color: 0x7D8391
+
+              # ---- Scan and pairing (rows built in C++, ble_scan.h) -------------------
+              - obj:
+                  x: 8
+                  y: 224
+                  width: 464
+                  height: 46
+                  radius: 16
+                  bg_color: 0x161920
+                  border_width: 1
+                  border_color: 0x23272F
+                  text_color: 0xE8EAF0
+                  pad_all: 0
+                  scrollable: false
+                  widgets:
+                    - label:
+                        x: 14
+                        y: 8
+                        text: !lambda "return std::string(tr(S_BLE_TITLE));"
+                        text_font: txt_12
+                        text_color: 0x5A606C
+                        text_letter_space: 3
+                    - button:
+                        id: btn_ble_scan
+                        align: TOP_RIGHT
+                        x: -10
+                        y: 10
+                        width: 110
+                        height: 24
+                        radius: 12
+                        bg_color: 0x22262F
+                        shadow_width: 0
+                        checked:
+                          bg_color: 0x3A2214
+                        widgets:
+                          - label:
+                              id: lbl_ble_btn
+                              align: CENTER
+                              text: !lambda "return std::string(tr(S_BLE_BTN_SCAN));"
+                              text_font: txt_12
+                              text_color: 0xE8EAF0
+                        on_click:
+                          # SCAN starts the scan; SEARCHING (scan running) stops it
+                          # (list closed: the 1 s interval runs ble_scan_finish)
                           - if:
                               condition:
-                                lambda: return !id(ble_scan_start).is_running();
+                                lambda: return ble_scan::running && !id(ble_scan_start).is_running();
                               then:
-                                - script.execute: ble_scan_start
-              - label:
-                  id: lbl_ble_status
-                  x: 14
-                  y: 25
-                  width: 320
-                  height: 16
-                  long_mode: CLIP
-                  text: !lambda "return std::string(tr(S_BLE_IDLE));"
-                  text_font: txt_12
-                  text_color: 0x9AA0AD
+                                - lambda: lv_obj_set_hidden(id(ble_list), true);
+                              else:
+                                - if:
+                                    condition:
+                                      lambda: return !id(ble_scan_start).is_running();
+                                    then:
+                                      - script.execute: ble_scan_start
+                    - label:
+                        id: lbl_ble_status
+                        x: 14
+                        y: 25
+                        width: 320
+                        height: 16
+                        long_mode: CLIP
+                        text: !lambda "return std::string(tr(S_BLE_IDLE));"
+                        text_font: txt_12
+                        text_color: 0x9AA0AD
 
         # ---- Scan results panel (SCANNER): large rows, tap = pair ----------------
         # Rows built in C++ (ble_probe::rows_build); hidden until a scan
         - obj:
             id: ble_list
-            floating: true   # stays in view when the page is scrolled
             x: 8
             y: 52
             width: 464
@@ -11598,7 +11613,6 @@ lvgl:
         # ---- Tip alarm panel (tap on the tip temperature) ------------------------
         - obj:
             id: pr_alarm_panel
-            floating: true   # stays in view when the page is scrolled
             x: 8
             y: 52
             width: 464

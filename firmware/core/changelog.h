@@ -8,6 +8,7 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Bluetooth page: the header stays in place and only the content scrolls (the whole screen was redrawn at each scroll step).",
     "- Smoother scrolling and slides: one render tile per strip (longest frame 20 to 30 % shorter); wide anti-aliased edges blended by the ESP32-S3 vector unit, same pixels.",
     "- Reminders can show a picture at their right: an emoji, an image or an animated GIF (MCP notify tool, image argument).",
     "- A reminder rings once, then again every 30 s until a touch (no longer without a pause).",
