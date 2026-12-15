@@ -8,6 +8,10 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Fix: the screen could stay black when a page change came during the end of the boot animation (its fade took the dark level as the one to return to).",
+    "- Memory guards: optional pictures and the slide image keep 512 kB of PSRAM free; low internal RAM or PSRAM is logged in the error list; last resort, a clean restart when internal RAM stays critical 5 min with the oven not heating.",
+    "- Chip temperature watched (the oven surroundings reach 60 C): an error is logged above 85 C.",
+    "- Info charts drawn with far fewer segments (same picture): no more 0.1 s pause of the screen at each new point.",
     "- Bluetooth page: the header stays in place and only the content scrolls (the whole screen was redrawn at each scroll step).",
     "- Smoother scrolling and slides: one render tile per strip (longest frame 20 to 30 % shorter); wide anti-aliased edges blended by the ESP32-S3 vector unit, same pixels.",
     "- Reminders can show a picture at their right: an emoji, an image or an animated GIF (MCP notify tool, image argument).",

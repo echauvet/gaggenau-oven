@@ -142,6 +142,30 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
 - Bouton HA diagnostic **« Simulate power loss »** (RTC_NOINIT, `resume.h`) pour tester la reprise.
 - Heredocs Bash : ils abîment antislashs et guillemets → écrire les scripts de patch Python avec Write.
 
+## Stabilité, mémoire, chaleur (1.2.53–1.2.63, 2026-12-15)
+
+- **Priorité de l'utilisateur : stabilité sur des années > fluidité/réactivité > performance brute.** Le four
+  peut monter à **60 °C ambiants**.
+- **`firmware/core/mem_guard.h`** (aussi en production) : allocations facultatives (images des rappels, image
+  des glissements) via `psram_room()` = 512 Ko de PSRAM gardés libres, refus journalisé ; `check()` toutes
+  les 5 s : RAM interne basse < 12 Ko libres ou bloc < 6 Ko, PSRAM < 384 Ko → erreur dans le journal d'Infos ;
+  critique (< 8 Ko ou bloc < 3 Ko) pendant `mem_restart_after_s` (300 s) four à l'arrêt → redémarrage propre.
+  Repères mesurés : ~57 Ko libres en marche, **16–22 Ko au démarrage** (Wi-Fi + BLE + son du splash : pile
+  et DMA I2S du haut-parleur ~14 Ko, internes par nature). Toute nouvelle allocation dynamique passe par mem_guard.
+- Température de la puce : `chip_temp` (`internal_temperature`, interne, pas d'entité HA), erreur au-delà
+  de `chip_hot_c` (85 °C). ~40 °C mesurés à 20 °C ambiants.
+- `bl_fade::take_lit_level()` : la fin du splash ne revient jamais au noir d'un autre fondu (écran resté noir
+  en 1.2.61) ; `take_level()` garde DARK pour le cas « déjà sombre » de `fast_slide.h` (démarrage).
+- Fluidité : `lvgl_tiles: "1"` (1 tuile par bande, −20 à −30 % sur l'image la plus longue) ; SIMD : seule la
+  variante PIE pour les masques de 32 px et plus (`lv_simd_mask.c`, bit-exacte ; 6 variantes mesurées, pas de gain
+  réel sur les glyphes) ; page Sonde : en-tête fixe, contenu dans `pr_scroll` ; courbes d'Infos simplifiées
+  (`g_simplify`, segments alignés fusionnés : la courbe de température bloquait la boucle ~100 ms).
+- Instrumentation : `diag_stats` `blocks` (blocages > 50 ms par composant ; un intervalle = son adresse →
+  `nm four-g.elf`, `interval__interval_intervaltrigger_id_N__pstorage`), `sram_min`/`psram_min`, `chip_c`,
+  `charts` ; `diag_ui` `memwatch start|stop` (minimum local), `tiles N`, `frame N`, `blendprof`.
+  `validate.py` : pastille masquée pendant toutes les mesures (consigne), splash mesuré sur sa partie animée
+  (0,3–2,8 s), minimums de RAM vérifiés.
+
 ## Production (1.1.132, 2026-12-03)
 
 - **Build de production** = ligne `instrumentation:` commentée sous `packages:` (`{}` à la place) en tête de

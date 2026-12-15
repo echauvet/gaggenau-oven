@@ -64,6 +64,10 @@ BASELINE = os.path.join(HERE, "perf_baseline.json")
 MIN_FREE_SRAM_KB = 50
 MIN_SRAM_BLOCK_KB = 20
 MIN_FREE_PSRAM_KB = 1000
+# Lowest free sizes since boot (heap watermarks): WARN under the first value,
+# FAIL under the second = mem_guard.h's "low" limits (firmware/core)
+MIN_SRAM_EVER_KB = (14, 12)   # 16 kB measured while a sound plays over the boot animation
+MIN_PSRAM_EVER_KB = (900, 384)
 MIN_WIFI_DBM = -80
 REGRESSION_POINTS = 5.0
 
@@ -230,6 +234,19 @@ def num(dev, oid):
         return None
 
 
+def memory_watermarks(s):
+    """Lowest free internal RAM / PSRAM since boot, and mem_guard's state"""
+    for key, (warn, fail), label in (("sram_min", MIN_SRAM_EVER_KB, "lowest free internal RAM since boot (kB)"),
+                                     ("psram_min", MIN_PSRAM_EVER_KB, "lowest free PSRAM since boot (kB)")):
+        v = s.get(key)
+        if v is None:
+            report("WARN", label, "missing (older firmware)")
+            continue
+        report("PASS" if v >= warn else "WARN" if v >= fail else "FAIL", label, f"{v:.1f} (warn < {warn}, fail < {fail})")
+    if s.get("mem_low"):
+        report("FAIL", "memory guard", "the firmware reports low memory (mem_guard.h)")
+
+
 async def check_health(dev):
     print("2. Health", flush=True)
     await show_label(dev, "HEALTH AND ENTITIES")
@@ -244,6 +261,7 @@ async def check_health(dev):
             v = s.get(key)
             shown = f"{v:.1f}" if v is not None else "missing"
             report("PASS" if v is not None and v >= lim else "FAIL", label, f"{shown} (min {lim})")
+        memory_watermarks(s)
     else:
         report("WARN", "RAM", "instrumentation package off: not measured")
     w = num(dev, "wi-fi_signal")
@@ -551,6 +569,7 @@ async def crazy(dev):
     loss = sram0 - st["sram"]
     report("PASS" if loss <= MAX_SRAM_LOSS_KB else "WARN", "internal RAM after the stress test",
            f"{st['sram']:.1f} kB ({-loss:+.1f} kB)")
+    memory_watermarks(st)   # after the stress test: the lowest points of the run
     blocks = [int(m.group(1)) for l in dev.logs[n_logs0:]
               for m in [re.search(r"lvgl took a long time for an operation \((\d+) ms\)", l)] if m]
     report("PASS" if not blocks or max(blocks) < 300 else "WARN", "longest LVGL block during the stress test",

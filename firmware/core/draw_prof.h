@@ -16,6 +16,7 @@
 #if FW_INSTRUMENTED
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 #include "esp_timer.h"
 #include "lvgl.h"
 #include "lvgl_private.h"   // draw task / blend / text attribute types
@@ -149,5 +150,60 @@ uint32_t __wrap_lv_text_get_next_line(const char *txt, uint32_t len, const lv_fo
   draw_prof::Scope s(draw_prof::LINEBRK);
   return __real_lv_text_get_next_line(txt, len, font, used_width, attributes);
 }
+}
+
+// ---- Loop blocking (> 50 ms) by component ------------------------------------
+// ESPHome's "X took a long time" warning raises its threshold after each one,
+// so later, shorter blocks go unseen. Every block over the base threshold
+// goes through LoopBlockingGuard::warn_blocking (wrapped, instrumentation.yaml):
+// the last 8 intervals and 8 others are kept with the component, its address and, for a polling
+// component (interval), its period. The address names the interval: nm of
+// four-g.elf, interval__interval_intervaltrigger_id_N__pstorage.
+// diag_stats "blocks": "uptime s: name ms (period, @address) | ..."
+namespace block_log {
+struct Ev {
+  uint32_t at_ms, ms, period;
+  const void *comp;
+  const char *name;
+};
+// Two rings: intervals (rare, the ones looked for) and everything else (API
+// calls and LVGL frames, many while tests run)
+struct Ring {
+  static constexpr int N = 8;
+  Ev ev[N];
+  uint32_t n = 0;   // events ever recorded (index = n % N)
+  void add(const Ev &e) { ev[n++ % N] = e; }
+  size_t print(char *b, size_t len, size_t n_max) const {
+    for (uint32_t i = n > N ? n - N : 0; i < n && len + 64 < n_max; i++) {
+      const Ev &e = ev[i % N];
+      len += snprintf(b + len, n_max - len, "%s%u: %s %u ms", len ? " | " : "", (unsigned) (e.at_ms / 1000), e.name,
+                      (unsigned) e.ms);
+      if (e.period) len += snprintf(b + len, n_max - len, " (%u ms, @%p)", (unsigned) e.period, e.comp);
+    }
+    return len;
+  }
+};
+static Ring intervals_, others_;
+static inline void summary(char *b, size_t n) {
+  b[0] = 0;
+  others_.print(b, intervals_.print(b, 0, n), n);
+}
+}  // namespace block_log
+
+extern "C" void __real__ZN7esphome17LoopBlockingGuard13warn_blockingEm(uint32_t blocking_time);
+extern "C" void __wrap__ZN7esphome17LoopBlockingGuard13warn_blockingEm(uint32_t blocking_time) {
+  esphome::Component *c = esphome::App.get_current_component();
+  const esphome::LogString *src = esphome::App.get_current_source();
+  block_log::Ev e;
+  e.at_ms = esphome::millis();
+  e.ms = blocking_time;
+  e.comp = c;
+  e.name = c != nullptr ? LOG_STR_ARG(c->get_component_log_str()) : src != nullptr ? LOG_STR_ARG(src) : "task";
+  // no RTTI: an "interval" component is an IntervalTrigger, a PollingComponent
+  e.period = c != nullptr && strcmp(e.name, "interval") == 0
+                 ? static_cast<esphome::PollingComponent *>(c)->get_update_interval()
+                 : 0;
+  (e.period ? block_log::intervals_ : block_log::others_).add(e);
+  __real__ZN7esphome17LoopBlockingGuard13warn_blockingEm(blocking_time);
 }
 #endif

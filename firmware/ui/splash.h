@@ -482,7 +482,7 @@ static void one_shot_(lv_timer_cb_t cb, uint32_t ms) {
 #define SPLASH_FADE_MS 1000
 #endif
 static void bl_down_(lv_timer_t *) {
-  bl_level_ = bl_fade::take_level();
+  bl_level_ = bl_fade::take_lit_level();
   bl_fade::set_(bl_fade::DARK, SPLASH_FADE_MS / 2);
   one_shot_([](lv_timer_t *) {
     end_cb_(nullptr);

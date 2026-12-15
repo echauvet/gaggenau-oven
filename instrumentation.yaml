@@ -38,6 +38,8 @@ esphome:
     - -Wl,--wrap=lv_draw_sw_blend
     - -Wl,--wrap=lv_font_get_glyph_dsc_internal
     - -Wl,--wrap=lv_text_get_next_line
+    # Loop blocks over 50 ms by component (draw_prof.h, block_log)
+    - -Wl,--wrap=_ZN7esphome17LoopBlockingGuard13warn_blockingEm
 
 api:
   actions:
@@ -92,6 +94,11 @@ api:
               root["draw"] = b;   // swdraw tasks, by kind of work
               draw_prof::blend_summary(b, sizeof(b));
               root["blend"] = b;  // blending by case (SIMD or C), ns per pixel
+              {
+                EXT_RAM_BSS_ATTR static char blk[768];   // PSRAM, not the loop stack
+                block_log::summary(blk, sizeof(blk));
+                root["blocks"] = blk;  // last loop blocks over 50 ms, by component
+              }
               root["fps"] = task_stats::smooth_.fps;
               root["frame_max_ms"] = task_stats::smooth_.frame_max_ms;
               root["gap_max_ms"] = task_stats::smooth_.gap_max_ms;
@@ -104,6 +111,16 @@ api:
               root["sram"] = heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024.0f;
               root["sram_block"] = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024.0f;
               root["psram"] = heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024.0f;
+              // lowest free sizes since boot (mem_guard.h watches the same heaps)
+              root["sram_min"] = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024.0f;
+              root["psram_min"] = heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM) / 1024.0f;
+              root["mem_low"] = mem_guard::low();
+              root["chip_c"] = id(chip_temp).state;
+              {
+                char ch[64];
+                charts_timing(ch, sizeof(ch));
+                root["charts"] = ch;   // chart redraw times (charts.h), max since the last call
+              }
               root["uptime"] = (uint32_t) (millis() / 1000);
 
     # Screen control for measurement / validation runs (validate.py):
@@ -148,6 +165,7 @@ api:
     #  cmd "blendprof", arg = 1 | 0: blending split by case in diag_stats (costs time)
     #  cmd "tiles", arg = 1..8: tiles per render strip (A/B tests of the drawing load)
     #  cmd "frame", arg = 10..100: LVGL frame period in ms (refresh and animations)
+    #  cmd "memwatch", arg = start | stop: lowest free RAM since "start" (diag_stats sram_min)
     #  cmd "message_tap": message on the screen (tip alarm, reminder) acknowledged as by a touch
     #  cmd "order": remote order window with the current setpoint and timer (no order sent)
     # Answer: {"ok": bool, "scrollables": n, "page": arg, "cancelled": bool}
@@ -532,6 +550,11 @@ api:
                 // Blending split by case (diag_stats "blend"), off by default
                 draw_prof::blend_detail_ = arg == "1";
                 ok = true;
+              } else if (cmd == "memwatch") {
+                // Lowest free RAM between "start" and "stop": while started,
+                // diag_stats sram_min / psram_min are the lows since the start
+                ok = (arg == "start" ? heap_caps_monitor_local_minimum_free_size_start()
+                                     : heap_caps_monitor_local_minimum_free_size_stop()) == ESP_OK;
               } else if (cmd == "frame") {
                 // LVGL frame period in ms (refresh and animation timers, like
                 // lvgl_frame_ms at boot), arg = 10..100: frame rate A/B tests

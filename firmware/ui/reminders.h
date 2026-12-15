@@ -21,6 +21,7 @@
 #include "esphome/core/hal.h"   // millis()
 #include "esphome/core/log.h"
 #include "anim_step.h"   // utf8_copy()
+#include "mem_guard.h"   // PSRAM reserve
 
 namespace reminders {
 
@@ -95,6 +96,7 @@ static inline bool pic_begin(int w, int h, int frames, int delay_ms) {
   const size_t frame = (size_t) w * h * 3, bytes = frame * frames;
   if (bytes > PIC_MAX_BYTES || pic_bytes_used_() + bytes > PIC_BUDGET) return false;
   const size_t head = sizeof(lv_image_dsc_t) * frames;
+  if (!mem_guard::psram_room(head + bytes, "reminder picture")) return false;
   auto *block = (uint8_t *) heap_caps_malloc(head + bytes, MALLOC_CAP_SPIRAM);
   if (block == nullptr) return false;
   stage_ = {block, bytes, (uint8_t) frames, (uint16_t) (delay_ms < 20 ? 20 : delay_ms > 5000 ? 5000 : delay_ms),

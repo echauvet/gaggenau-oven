@@ -146,6 +146,15 @@ substitutions:
   # Resume snapshot written every this (s) while cooking (5x less while hot)
   snapshot_period_s: "60"
 
+  # ---- Memory guards (firmware/core/mem_guard.h) -------------------------------
+  # Internal RAM critical (< 8 kB free or largest block < 3 kB) without a
+  # break for this long, oven not heating: the firmware restarts (last resort
+  # against slow fragmentation over years of running; logged first).
+  mem_restart_after_s: "300"
+  # Chip temperature (internal sensor) logged as an error above this, in °C
+  # (ESP32-S3 module rated for 85 °C ambient; the chip runs hotter than the air)
+  chip_hot_c: "85"
+
   # ---- Screen ---------------------------------------------------------------
   # Sleep screen after this many seconds without a touch (oven off and cool)
   sleep_after_s: "60"
@@ -221,12 +230,13 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.58"
+    version: "1.2.63"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
     - firmware/core/changelog.h   # main changes of this release (Info page, English)
     - firmware/core/instrumentation.h   # FW_INSTRUMENTED (0 without the instrumentation package)
+    - firmware/core/mem_guard.h   # RAM / PSRAM guards: reserve, low-memory log, last-resort restart
     - firmware/core/draw_prof.h   # drawing time by kind (instrumentation only)
     - firmware/ui/diag_pill.h   # "test running" pill (instrumentation, validate.py)
     - firmware/ui/fast_slide.h   # page slides with snapshots, screen_shown()
@@ -2165,6 +2175,17 @@ interval:
           if (now.is_valid()) id(last_epoch) = (uint32_t) now.timestamp;
           ble_probe::save_states();   // probes' charge state (ble_scan.h)
 
+  # Memory guards (mem_guard.h): both heaps checked every 5 s; internal RAM
+  # critical for mem_restart_after_s with the oven not heating: clean restart
+  - interval: 5s
+    then:
+      - lambda: |-
+          mem_guard::check(millis());
+          if (mem_guard::critical_s() >= ${mem_restart_after_s} && !id(heating)) {
+            ESP_LOGE("mem", "internal RAM critical for %u s: restarting", (unsigned) mem_guard::critical_s());
+            App.safe_reboot();
+          }
+
   # Sleep: oven stopped, cooled below hot_c, and no touch for sleep_after_s
   # (a cooling oven stays displayed). Never on the pages below, nor during
   # the boot splash, a probe alarm or a new-device message.
@@ -2526,6 +2547,23 @@ sensor:
   # (RAM diagnostic sensors: instrumentation.yaml)
   - platform: uptime
     name: "Uptime"
+  # Chip temperature (ESP32-S3 internal sensor; the oven's surroundings can
+  # reach 60 °C): not sent to Home Assistant; over chip_hot_c an error goes to
+  # the error log (Info page), once per episode (5 °C hysteresis)
+  - platform: internal_temperature
+    id: chip_temp
+    internal: true
+    update_interval: 30s
+    on_value:
+      - lambda: |-
+          static bool hot = false;
+          if (!hot && x >= ${chip_hot_c}) {
+            hot = true;
+            ESP_LOGE("thermal", "chip temperature %.0f C (limit ${chip_hot_c} C)", x);
+          } else if (hot && x < ${chip_hot_c} - 5) {
+            hot = false;
+            ESP_LOGI("thermal", "chip temperature back to %.0f C", x);
+          }
 
   - platform: template
     id: oven_temp

@@ -12,6 +12,8 @@
 #include "esp_attr.h"
 #include "lvgl.h"
 #include "anim_step.h"   // label_set()
+#include "esp_timer.h"
+#include "instrumentation.h"
 
 #define G_N 120
 
@@ -111,6 +113,26 @@ static bool g_restyled = false;
 static inline void charts_restyle() { g_restyled = true; }
 
 // Draws a polyline into a canvas layer with the style of a (hidden) line widget
+// Drops the points that lie on the segment joining their neighbors (within a
+// third of a pixel): same picture, far fewer line segments. Each segment is
+// one LVGL draw task (~0.4 ms here): the 120-point temperature and setpoint
+// lines took ~100 ms of the loop at each new point (measured 1.2.61); a
+// steady setpoint is one segment instead of 119.
+static inline int g_simplify(lv_point_precise_t *pts, int cnt) {
+  if (cnt <= 2) return cnt;
+  int out = 1;   // pts[0] kept; pts[out - 1] = last point kept
+  for (int i = 1; i + 1 < cnt; i++) {
+    const lv_point_precise_t &a = pts[out - 1], &b = pts[i], &c = pts[i + 1];
+    const float dx = (float) (c.x - a.x);
+    const float y_on = dx != 0.0f ? a.y + (c.y - a.y) * (float) (b.x - a.x) / dx : (float) b.y;
+    const bool between = dx != 0.0f || (b.y - a.y) * (c.y - b.y) >= 0;   // vertical: no turn back
+    if (between && std::fabs((float) b.y - y_on) < 0.34f) continue;   // on the line: dropped
+    pts[out++] = b;
+  }
+  pts[out++] = pts[cnt - 1];
+  return out;
+}
+
 static inline void g_draw_poly(lv_layer_t *layer, lv_obj_t *style, const lv_point_precise_t *pts, int cnt) {
   lv_draw_line_dsc_t d;
   lv_draw_line_dsc_init(&d);
@@ -148,6 +170,14 @@ static inline void g_bands(lv_layer_t *layer, int w, int h) {
 
 // Updates the charts (canvases cv_t / cv_d) and their displayed axis bounds.
 // The canvases are only redrawn when something changed (new point, scale).
+// Redraw times (instrumentation: diag_stats "charts"), max since the last read
+static uint32_t g_us_t_ = 0, g_us_d_ = 0, g_n_t_ = 0, g_n_d_ = 0;
+static inline void charts_timing(char *b, size_t n) {
+  snprintf(b, n, "temp %u x %.1f ms, power %u x %.1f ms", (unsigned) g_n_t_, g_us_t_ / 1000.0f, (unsigned) g_n_d_,
+           g_us_d_ / 1000.0f);
+  g_us_t_ = g_us_d_ = g_n_t_ = g_n_d_ = 0;
+}
+
 static inline void charts_update(lv_obj_t *cv_t, lv_obj_t *cv_d, lv_obj_t *l_temp, lv_obj_t *l_sp,
                                  lv_obj_t *l_demand, lv_obj_t *l_power, lv_obj_t *lbl_tmax, lv_obj_t *lbl_tmin,
                                  lv_obj_t *lbl_pmax, float p_total, int w, int h_t, int h_d) {
@@ -174,8 +204,9 @@ static inline void charts_update(lv_obj_t *cv_t, lv_obj_t *cv_d, lv_obj_t *l_tem
   static float t_min = 0, t_max = 0;
   if (g_restyled || g_head != t_head || g_n != t_n || vmin != t_min || vmax != t_max) {
     t_head = g_head; t_n = g_n; t_min = vmin; t_max = vmax;
-    int n_sp = g_plot(p_sp, g_sp, w, h_t, vmin, vmax);
-    int n_t = g_plot(p_temp, g_temp, w, h_t, vmin, vmax);
+    const int64_t t0 = FW_INSTRUMENTED ? esp_timer_get_time() : 0;
+    int n_sp = g_simplify(p_sp, g_plot(p_sp, g_sp, w, h_t, vmin, vmax));
+    int n_t = g_simplify(p_temp, g_plot(p_temp, g_temp, w, h_t, vmin, vmax));
     lv_canvas_fill_bg(cv_t, lv_color_black(), LV_OPA_TRANSP);
     lv_layer_t layer;
     lv_canvas_init_layer(cv_t, &layer);
@@ -183,13 +214,18 @@ static inline void charts_update(lv_obj_t *cv_t, lv_obj_t *cv_d, lv_obj_t *l_tem
     g_draw_poly(&layer, l_sp, p_sp, n_sp);
     g_draw_poly(&layer, l_temp, p_temp, n_t);
     lv_canvas_finish_layer(cv_t, &layer);
+    if (FW_INSTRUMENTED) {
+      g_us_t_ = std::max(g_us_t_, (uint32_t) (esp_timer_get_time() - t0));
+      g_n_t_++;
+    }
   }
   // Power chart: new 1 s value or new scale
   static int d_head = -1, d_pw = -1, d_n = -1;
   static float d_max = 0;
   if (g_restyled || g_head != d_head || g_pw_head != d_pw || g_pw_n != d_n || pmax != d_max) {
     d_head = g_head; d_pw = g_pw_head; d_n = g_pw_n; d_max = pmax;
-    int n_d = g_plot(p_demand, g_demand, w, h_d, 0.0f, pmax);
+    const int64_t t0 = FW_INSTRUMENTED ? esp_timer_get_time() : 0;
+    int n_d = g_simplify(p_demand, g_plot(p_demand, g_demand, w, h_d, 0.0f, pmax));
     int n_p = g_plot_steps(p_pw, w, h_d, pmax);
     lv_canvas_fill_bg(cv_d, lv_color_black(), LV_OPA_TRANSP);
     lv_layer_t layer;
@@ -197,6 +233,10 @@ static inline void charts_update(lv_obj_t *cv_t, lv_obj_t *cv_d, lv_obj_t *l_tem
     g_draw_poly(&layer, l_demand, p_demand, n_d);   // PID demand (gray, behind)
     g_draw_poly(&layer, l_power, p_pw, n_p);        // relays: square wave
     lv_canvas_finish_layer(cv_d, &layer);
+    if (FW_INSTRUMENTED) {
+      g_us_d_ = std::max(g_us_d_, (uint32_t) (esp_timer_get_time() - t0));
+      g_n_d_++;
+    }
   }
   g_restyled = false;
   char b[12];
