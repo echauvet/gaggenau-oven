@@ -64,6 +64,10 @@ BASELINE = os.path.join(HERE, "perf_baseline.json")
 MIN_FREE_SRAM_KB = 50
 MIN_SRAM_BLOCK_KB = 20
 MIN_FREE_PSRAM_KB = 1000
+# Lowest free sizes since boot (heap watermarks): WARN under the first value,
+# FAIL under the second = mem_guard.h's "low" limits (firmware/core)
+MIN_SRAM_EVER_KB = (14, 12)   # 16 kB measured while a sound plays over the boot animation
+MIN_PSRAM_EVER_KB = (900, 384)
 MIN_WIFI_DBM = -80
 REGRESSION_POINTS = 5.0
 
@@ -230,9 +234,22 @@ def num(dev, oid):
         return None
 
 
+def memory_watermarks(s):
+    """Lowest free internal RAM / PSRAM since boot, and mem_guard's state"""
+    for key, (warn, fail), label in (("sram_min", MIN_SRAM_EVER_KB, "lowest free internal RAM since boot (kB)"),
+                                     ("psram_min", MIN_PSRAM_EVER_KB, "lowest free PSRAM since boot (kB)")):
+        v = s.get(key)
+        if v is None:
+            report("WARN", label, "missing (older firmware)")
+            continue
+        report("PASS" if v >= warn else "WARN" if v >= fail else "FAIL", label, f"{v:.1f} (warn < {warn}, fail < {fail})")
+    if s.get("mem_low"):
+        report("FAIL", "memory guard", "the firmware reports low memory (mem_guard.h)")
+
+
 async def check_health(dev):
     print("2. Health", flush=True)
-    await show_label(dev, "SANTE ET ENTITES")
+    await show_label(dev, "HEALTH AND ENTITIES")
     i = await dev.c.device_info()
     report("PASS", "firmware version", f"{i.project_version} ({i.compilation_time})")
     await asyncio.sleep(2)
@@ -244,6 +261,7 @@ async def check_health(dev):
             v = s.get(key)
             shown = f"{v:.1f}" if v is not None else "missing"
             report("PASS" if v is not None and v >= lim else "FAIL", label, f"{shown} (min {lim})")
+        memory_watermarks(s)
     else:
         report("WARN", "RAM", "instrumentation package off: not measured")
     w = num(dev, "wi-fi_signal")
@@ -330,7 +348,7 @@ async def window(dev, n=2):
 
 async def screens(dev, base):
     print("4. Screens (open, idle load, scroll)", flush=True)
-    await show_label(dev, "PAGES ET DEFILEMENTS")
+    await show_label(dev, "PAGES AND SCROLLING")
     for page in PAGES:
         r = await dev.ui("page", page)
         if not r.get("ok"):
@@ -356,7 +374,7 @@ async def screens(dev, base):
 
 async def actions(dev, base):
     print("5. Actions (reversible, cooking untouched)", flush=True)
-    await show_label(dev, "LANGUE, THEME, NEIGE, TRANSITIONS")
+    await show_label(dev, "LANGUAGE, THEME, SNOW, TRANSITIONS")
     await asyncio.sleep(1.5)
     # Language FR -> EN -> FR
     if "display_language" in dev.ents:
@@ -419,6 +437,8 @@ async def actions(dev, base):
 # Smoothness limits: min frames/s, max gap between two frames (ms).
 # Sleep screen: the second hand slides 0.9 s out of each second, hence a
 # natural ~100 ms pause every second.
+# Boot animation: measured over its animated part only (see smoothness()):
+# 23-24 frames/s, gaps <= 52 ms, frames <= 34 ms (1.2.57).
 SMOOTH = {"splash": (20, 100), "sleep": (15, 200)}
 
 
@@ -449,22 +469,23 @@ def judge_smooth(kind, i, fps, fmax, gmax, loop, draw):
 
 async def smoothness(dev):
     print("6. Smoothness (boot animation and sleep screen, 3 times each)", flush=True)
-    await show_label(dev, "FLUIDITE DEMARRAGE")
+    await show_label(dev, "BOOT SMOOTHNESS")
     for i in range(1, 4):
         r = await dev.ui("splash", "")
         if not r.get("ok"):
             report("WARN", "boot animation", "not replayed (disabled, or still running)")
             break
-        # Measured exactly over the animated part: from its start (speaker
-        # running, ~0.1 s) to 3.9 s, before the backlight fade-out at 4 s
-        await asyncio.sleep(0.15)
+        # Measured exactly over the animated part (splash.h run(): logo from
+        # 0.25 s, last fade over at 2.9 s); still afterwards until 4 s, where
+        # the page under it may refresh (clock): no false gap counted
+        await asyncio.sleep(0.3)
         await dev.ui("mark", "")
-        await asyncio.sleep(3.75)
+        await asyncio.sleep(2.5)
         st = await dev.stats()
         lo, dr = parse_cpu(st.get("cpu"))
         judge_smooth("splash", i, st.get("m_fps", 0), st.get("m_frame_max_ms", 0), st.get("m_gap_max_ms", 0), lo, dr)
-        await asyncio.sleep(3.5)   # end of the animation and of its sound
-    await show_label(dev, "FLUIDITE VEILLE")
+        await asyncio.sleep(4.6)   # end of the animation and of its sound
+    await show_label(dev, "SLEEP SMOOTHNESS")
     for i in range(1, 4):
         await dev.ui("sleep_screen", "")
         await asyncio.sleep(1.0)   # backlight fade over
@@ -494,7 +515,7 @@ MAX_SRAM_LOSS_KB = 4
 async def crazy(dev):
     import random
     print(f"7. Stress test ({CRAZY_SECONDS} s of random navigation)", flush=True)
-    await show_label(dev, "MODE FOU")
+    await show_label(dev, "STRESS MODE")
     await dev.ui("page", "main")
     await asyncio.sleep(2.5)
     sram0 = (await dev.stats())["sram"]
@@ -548,6 +569,7 @@ async def crazy(dev):
     loss = sram0 - st["sram"]
     report("PASS" if loss <= MAX_SRAM_LOSS_KB else "WARN", "internal RAM after the stress test",
            f"{st['sram']:.1f} kB ({-loss:+.1f} kB)")
+    memory_watermarks(st)   # after the stress test: the lowest points of the run
     blocks = [int(m.group(1)) for l in dev.logs[n_logs0:]
               for m in [re.search(r"lvgl took a long time for an operation \((\d+) ms\)", l)] if m]
     report("PASS" if not blocks or max(blocks) < 300 else "WARN", "longest LVGL block during the stress test",
@@ -581,6 +603,11 @@ async def main():
                 if os.path.exists(BASELINE):
                     with open(BASELINE, encoding="utf-8") as f:
                         base = json.load(f).get("loads", {})
+                # No pill on the screen while loads and smoothness are measured
+                # (user's request, 2026-12-15): over an animation it makes the
+                # frames up to three times longer (boot animation, 1.2.54).
+                # It comes back for the verdict; no cancel by tap meanwhile.
+                await dev.ui("quiet", "1")
                 try:
                     await screens(dev, base)
                     await actions(dev, base)
@@ -589,6 +616,8 @@ async def main():
                 except Cancelled:
                     report("WARN", "run cancelled from the screen", "settings restored, screen left as it is")
                     dev.undo()
+                finally:
+                    await dev.ui("quiet", "0")
         await asyncio.sleep(1)
         print("8. Log and stability", flush=True)
         errs = [l for l in dev.logs if "[E]" in l]

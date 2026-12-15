@@ -26,7 +26,9 @@ The oven's original thermostat stays in series and in charge whatever is
 asked here.
 """
 import asyncio
+import base64
 import hmac
+import json
 import ipaddress
 import math
 import os
@@ -36,6 +38,8 @@ from typing import Any
 import aioesphomeapi
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
+
+import oven_image   # pictures of the reminders (mcp/oven_image.py)
 
 HOST = os.environ.get("OVEN_HOST", "four-g.local")
 PORT = int(os.environ.get("OVEN_PORT", "6053"))
@@ -288,30 +292,73 @@ async def set_entity(name: str, value: str = "", confirm: bool = False) -> dict:
     return {"name": e.name, "value": await oven.set(e.name, value)}
 
 
-async def _action(name: str, data: dict) -> None:
+async def _action(name: str, data: dict, response: bool = False) -> dict | None:
+    """Runs an API action of the firmware; with response, returns its JSON answer."""
     c = await oven.connect()
     sv = oven.services.get(name)
     if sv is None:
         raise ValueError("the oven firmware has no %r action (update it)" % name)
-    await c.execute_service(sv, data)
+    if not response:
+        await c.execute_service(sv, data)
+        return None
+    r = await c.execute_service(sv, data, return_response=True, timeout=10)
+    if r is None or not r.success:
+        raise RuntimeError("the oven refused the %r action: %s" % (name, getattr(r, "error_message", "")))
+    return json.loads(r.response_data or b"{}")
+
+
+# Local image files allowed (stdio: the user's own computer); not over HTTP
+ALLOW_FILES = True
+PIC_PART = 3000            # bytes per notify_image call (a multiple of 3: no base64 padding inside)
+_pic_lock = asyncio.Lock()   # one upload at a time: the oven keeps one picture being uploaded
+
+
+async def _send_picture(pic: dict) -> None:
+    data = pic["data"]
+    for off in range(0, len(data), PIC_PART):
+        r = await _action("notify_image", {
+            "offset": off, "w": pic["w"], "h": pic["h"], "frames": pic["frames"], "delay_ms": pic["delay_ms"],
+            "b64": base64.b64encode(data[off:off + PIC_PART]).decode()}, response=True)
+        if not r.get("ok"):
+            raise RuntimeError("the oven refused the picture: not enough memory left for pictures "
+                               "(384 KB for all pending reminders); cancel_notifications or try without image")
 
 
 @mcp.tool()
-async def notify(message: str, in_minutes: float = 0) -> dict:
+async def notify(message: str, in_minutes: float = 0, image: str = "") -> dict:
     """Shows a reminder on the oven screen, now or in in_minutes (up to 24 h),
     e.g. "Turn the chicken over" in 20 min. Write it in the user's language,
-    short (two lines on the screen, about 60 characters; plain text, no emoji).
-    When due, the screen wakes up and rings until someone touches it; when
-    scheduled, a confirmation window shows on the oven. Never acts on the oven;
-    at most 4 pending; kept by the oven itself (lost if it restarts)."""
+    short (two lines on the screen, about 60 characters; plain text, no emoji
+    in the message). When due, the screen wakes up and rings until someone
+    touches it; when scheduled, a confirmation window shows on the oven. Never
+    acts on the oven; at most 4 pending; kept by the oven itself (lost if it
+    restarts).
+    image (optional): a picture shown at the right of the message: one emoji
+    ("🍗", drawn in color), an image URL (http/https), a data: URI, or a local
+    file path (PNG, JPEG, GIF, WebP; AI-generated images welcome). Reduced to
+    112 px at most; an animated GIF stays animated (16 frames max, smaller)."""
     text = " ".join(str(message).split())
     if not text:
         raise ValueError("message is empty")
     minutes = float(in_minutes)
     if not math.isfinite(minutes) or not 0 <= minutes <= 24 * 60:
         raise ValueError("in_minutes must be within 0..1440")
-    await _action("notify", {"message": text, "delay_s": int(round(minutes * 60))})
-    return {"scheduled": text, "in_minutes": minutes}
+    args = {"message": text, "delay_s": int(round(minutes * 60))}
+    pic = None
+    if image.strip():
+        pic = await asyncio.to_thread(oven_image.prepare, image, ALLOW_FILES)
+        async with _pic_lock:
+            await _send_picture(pic)
+            r = await _action("notify_pic", args, response=True)
+    else:
+        r = await _action("notify", args, response=True)
+    if not r.get("ok"):
+        raise RuntimeError("the oven already keeps %d reminders (4 max): cancel_notifications first, "
+                           "or wait for one to be touched" % r.get("pending", 0))
+    result = {"scheduled": text, "in_minutes": minutes, "pending": r.get("pending")}
+    if pic:
+        result["image"] = "%dx%d px, %d frame(s)" % (pic["w"], pic["h"], pic["frames"])
+    return result
 
 
 @mcp.tool()
@@ -402,6 +449,9 @@ def self_signed_cert() -> tuple[str, str]:
 
 def run_http(tls: bool) -> None:
     import uvicorn
+
+    global ALLOW_FILES
+    ALLOW_FILES = False   # remote clients: no reading of this computer's files
 
     token = os.environ.get("OVEN_MCP_TOKEN", "")
     if len(token) < 16:

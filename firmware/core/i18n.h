@@ -2825,57 +2825,7 @@
     "Lembrete · %s", \
     "Promemoria · %s", \
     "Podsjetnik · %s", \
-    "Нагадування · %s") \
-  \
-  /* ---- Diagnostic test pill (validate.py runs, instrumentation only) ---- */ \
-  X(S_FMT_DIAG_ARM,    "TOUCHER POUR LANCER LES TESTS (AUTO DANS %d S)", "TAP TO START THE TESTS (AUTO IN %d S)", \
-    "TIPPEN, UM DIE TESTS ZU STARTEN (AUTO IN %d S)", \
-    "ÀLÀNGE FER D'TESCHT Z'STÀRTE (AUTO IN %d S)", \
-    "TOCAR PARA INICIAR LAS PRUEBAS (AUTO EN %d S)", \
-    "TOCAR PARA INICIAR OS TESTES (AUTO EM %d S)", \
-    "TOCCA PER AVVIARE I TEST (AUTO TRA %d S)", \
-    "DODIRNI ZA POKRETANJE TESTOVA (AUTO ZA %d S)", \
-    "ТОРКНІТЬСЯ ДЛЯ ТЕСТІВ (АВТО ЧЕРЕЗ %d С)") \
-  X(S_FMT_DIAG_TEST,   "TEST : %s - TOUCHER POUR ANNULER", "TEST: %s - TAP TO CANCEL", \
-    "TEST: %s - TIPPEN ZUM ABBRECHEN", \
-    "TESCHT: %s - ÀLÀNGE ZUEM ÀBBRECHE", \
-    "PRUEBA: %s - TOCAR PARA CANCELAR", \
-    "TESTE: %s - TOCAR PARA CANCELAR", \
-    "TEST: %s - TOCCA PER ANNULLARE", \
-    "TEST: %s - DODIRNI ZA PREKID", \
-    "ТЕСТ: %s - ТОРКНІТЬСЯ ДЛЯ СКАСУВАННЯ") \
-  X(S_DIAG_TEST_RUNNING, "TEST EN COURS - TOUCHER POUR ANNULER", "TEST RUNNING - TAP TO CANCEL", \
-    "TEST LÄUFT - TIPPEN ZUM ABBRECHEN", \
-    "TESCHT LAUFT - ÀLÀNGE ZUEM ÀBBRECHE", \
-    "PRUEBA EN CURSO - TOCAR PARA CANCELAR", \
-    "TESTE EM CURSO - TOCAR PARA CANCELAR", \
-    "TEST IN CORSO - TOCCA PER ANNULLARE", \
-    "TEST U TIJEKU - DODIRNI ZA PREKID", \
-    "ТЕСТ ТРИВАЄ - ТОРКНІТЬСЯ ДЛЯ СКАСУВАННЯ") \
-  X(S_DIAG_TEST_PASS,  "TEST TERMINÉ : OK - TOUCHER POUR FERMER", "TEST DONE: OK - TAP TO CLOSE", \
-    "TEST FERTIG: OK - TIPPEN ZUM SCHLIESSEN", \
-    "TESCHT FERTI: OK - ÀLÀNGE ZUEM ZÜEMACHE", \
-    "PRUEBA TERMINADA: OK - TOCAR PARA CERRAR", \
-    "TESTE CONCLUÍDO: OK - TOCAR PARA FECHAR", \
-    "TEST FINITO: OK - TOCCA PER CHIUDERE", \
-    "TEST GOTOV: OK - DODIRNI ZA ZATVARANJE", \
-    "ТЕСТ ЗАВЕРШЕНО: OK - ТОРКНІТЬСЯ, ЩОБ ЗАКРИТИ") \
-  X(S_DIAG_TEST_WARN,  "TEST TERMINÉ : AVERTISSEMENTS - TOUCHER POUR FERMER", "TEST DONE: WARNINGS - TAP TO CLOSE", \
-    "TEST FERTIG: WARNUNGEN - TIPPEN ZUM SCHLIESSEN", \
-    "TESCHT FERTI: WÀRNUNGE - ÀLÀNGE ZUEM ZÜEMACHE", \
-    "PRUEBA TERMINADA: AVISOS - TOCAR PARA CERRAR", \
-    "TESTE CONCLUÍDO: AVISOS - TOCAR PARA FECHAR", \
-    "TEST FINITO: AVVISI - TOCCA PER CHIUDERE", \
-    "TEST GOTOV: UPOZORENJA - DODIRNI ZA ZATVARANJE", \
-    "ТЕСТ ЗАВЕРШЕНО: ПОПЕРЕДЖЕННЯ - ТОРКНІТЬСЯ, ЩОБ ЗАКРИТИ") \
-  X(S_DIAG_TEST_FAIL,  "TEST TERMINÉ : ÉCHEC - TOUCHER POUR FERMER", "TEST DONE: FAILED - TAP TO CLOSE", \
-    "TEST FERTIG: FEHLGESCHLAGEN - TIPPEN ZUM SCHLIESSEN", \
-    "TESCHT FERTI: SCHIEF GÀNGE - ÀLÀNGE ZUEM ZÜEMACHE", \
-    "PRUEBA TERMINADA: ERROR - TOCAR PARA CERRAR", \
-    "TESTE CONCLUÍDO: FALHA - TOCAR PARA FECHAR", \
-    "TEST FINITO: ERRORE - TOCCA PER CHIUDERE", \
-    "TEST GOTOV: GREŠKA - DODIRNI ZA ZATVARANJE", \
-    "ТЕСТ ЗАВЕРШЕНО: ПОМИЛКА - ТОРКНІТЬСЯ, ЩОБ ЗАКРИТИ")
+    "Нагадування · %s")
 // clang-format on
 
 // Keys: S_BTN_START, S_STATE_OFF...

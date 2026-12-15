@@ -2005,16 +2005,44 @@ static inline bool on_manufacturer_data_slot(int s, uint16_t company, const uint
 }
 // ---- Alarm message (tip alarm, reminder): top layer, over any page, until touched
 static lv_obj_t *alarm_box_ = nullptr;
-static std::function<void()> alarm_ok_;   // OK pressed (four.yaml: ring stopped)
+static std::function<void()> alarm_ok_;       // OK pressed (four.yaml: ring stopped)
+static std::function<void()> alarm_closed_;   // message gone, touched or replaced (reminders); once
+// Picture at the right (reminders.h): frames shown in turn every delay_ms
+static lv_timer_t *alarm_anim_ = nullptr;
+static const lv_image_dsc_t *alarm_frames_ = nullptr;
+static int alarm_n_ = 0, alarm_frame_ = 0;
 static inline void alarm_close() {
+  if (alarm_anim_ != nullptr) {
+    lv_timer_delete(alarm_anim_);
+    alarm_anim_ = nullptr;
+  }
   if (alarm_box_ != nullptr) {
+    // hidden at once: never drawn again, so its picture may be freed now
+    lv_obj_set_hidden(alarm_box_, true);
     lv_obj_delete_async(alarm_box_);   // may be called from its own click event
     alarm_box_ = nullptr;
   }
+  alarm_frames_ = nullptr;
+  if (alarm_closed_) {
+    auto f = std::move(alarm_closed_);
+    alarm_closed_ = nullptr;
+    f();
+  }
 }
+static void alarm_anim_cb_(lv_timer_t *t) {
+  if (alarm_frames_ == nullptr || alarm_n_ < 2) return;
+  alarm_frame_ = (alarm_frame_ + 1) % alarm_n_;
+  lv_image_set_src((lv_obj_t *) lv_timer_get_user_data(t), &alarm_frames_[alarm_frame_]);
+}
+// frames / n_frames / delay_ms: optional picture (at most 112 x 112) at the
+// right of the texts; animated when n_frames > 1
 static inline void alarm_show(const char *title, const char *sub, const char *ok, const lv_font_t *f_title,
-                              const lv_font_t *f_sub, const lv_font_t *f_icon) {
+                              const lv_font_t *f_sub, const lv_font_t *f_icon,
+                              const lv_image_dsc_t *frames = nullptr, int n_frames = 0, uint32_t delay_ms = 0) {
   alarm_close();
+  const bool pic = frames != nullptr && n_frames > 0;
+  const int32_t text_w = pic ? 268 : 388;   // text column (left of the picture)
+  const int32_t text_x = pic ? -60 : 0;     // its center, from the card center
   lv_obj_t *bg = lv_obj_create(lv_layer_top());   // dims the page, catches the touches
   alarm_box_ = bg;
   lv_obj_remove_style_all(bg);
@@ -2042,14 +2070,26 @@ static inline void alarm_show(const char *title, const char *sub, const char *ok
   label_set(ic, LV_SYMBOL_BELL);
   lv_obj_set_style_text_font(ic, f_icon, 0);
   lv_obj_set_style_text_color(ic, lv_color_hex(0xFF5A5A), 0);
-  lv_obj_align(ic, LV_ALIGN_TOP_MID, 0, 16);
+  lv_obj_align(ic, LV_ALIGN_TOP_MID, text_x, 16);
   lv_obj_t *t = lv_label_create(card);
   label_set(t, title);
   lv_obj_set_style_text_font(t, f_title, 0);
   lv_obj_set_style_text_color(t, lv_color_hex(0xFFFFFF), 0);
-  lv_obj_set_width(t, 388);   // up to two lines (reminder text, reminders.h)
+  lv_obj_set_width(t, text_w);   // two lines at most (reminder text, reminders.h)
+  lv_obj_set_style_max_height(t, 2 * lv_font_get_line_height(f_title), 0);
+  lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
   lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 56);
+  lv_obj_align(t, LV_ALIGN_TOP_MID, text_x, 56);
+  if (pic) {   // picture centered in a 112 x 112 square at the top right
+    lv_obj_t *im = lv_image_create(card);
+    lv_image_set_src(im, &frames[0]);
+    lv_obj_align(im, LV_ALIGN_TOP_RIGHT, -16 - (112 - (int32_t) frames[0].header.w) / 2,
+                 18 + (112 - (int32_t) frames[0].header.h) / 2);
+    alarm_frames_ = frames;
+    alarm_n_ = n_frames;
+    alarm_frame_ = 0;
+    if (n_frames > 1) alarm_anim_ = lv_timer_create(alarm_anim_cb_, delay_ms, im);
+  }
   lv_obj_t *st = lv_label_create(card);
   label_set(st, sub);
   lv_obj_set_style_text_font(st, f_sub, 0);

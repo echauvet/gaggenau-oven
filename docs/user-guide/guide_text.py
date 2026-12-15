@@ -2,9 +2,11 @@
 {KEY} placeholders are screen labels taken from firmware/core/i18n.h (S_KEY),
 so the guide always quotes the screen exactly."""
 
-# Sections: key, screenshots (tests/screenshots.py names)
+# Sections: key, screenshots (tests/screenshots.py names).
+# A section text is a string, or [lead, (step title, step text), ...] for
+# numbered steps (first power-up).
 SECTIONS = [
-    ("first", ["lang"]),
+    ("first", ["lang", "settime_first"]),
     ("main", ["main"]),
     ("setpoint", ["setpoint", "timer"]),
     ("elements", ["power"]),
@@ -21,17 +23,21 @@ SECTIONS = [
 ]
 
 LABELS = ["BTN_START", "BTN_STOP", "BTN_OK", "REBOOT", "WIFI_DISCONNECT", "ORDER_TITLE",
-          "MENU_TIME", "MENU_BT", "ALERT_TITLE", "AT_TITLE"]
+          "MENU_TIME", "MENU_BT", "SETTIME_LATER", "SPLASH_NO_TIME", "SET_TITLE", "SET_TAB_SCREEN", "MENU_WIFI", "ALERT_TITLE", "AT_TITLE"]
 
 T = {}
 
 T["en"] = {
     "lang": "English", "title": "User guide", "contents": "Contents",
     "intro": "Touch-screen controller of the Gaggenau EB 838 oven. This guide shows each screen and what it does.",
-    "first": ("First start",
-              "On first start the oven asks for its language. Without a known Wi-Fi network it opens the access "
-              "point “GAGGENAU OVEN xxxx”: join it with a phone and choose your network. Without network time, "
-              "the date and time page opens: set it and press {BTN_OK}."),
+    "first": ('First power-up', [
+        'When it is powered up for the first time, or after a factory reset, the oven knows neither a Wi-Fi network nor the time. The screen guides you in a few steps:',
+        ('Power-up', "Switch the oven's power back on. After a few seconds the screen lights up with the Gaggenau logo and a sound."),
+        ('Language', 'Touch your language. It can be changed later in {SET_TITLE} > {SET_TAB_SCREEN}.'),
+        ('Wi-Fi (recommended)', 'For the automatic time, Home Assistant and updates. On your phone, join the Wi-Fi network “GAGGENAU OVEN xxxx” (no password; xxxx is specific to your oven). Its setup page opens by itself (otherwise go to http://192.168.4.1): choose the language, the oven name, then your network and its password. The oven connects to it, the “GAGGENAU OVEN” network disappears and the time sets itself: the date and time page closes.'),
+        ('Without Wi-Fi: date and time', 'On the date and time page, set day, month, year, hour and minute with the arrows (the date written out lets you check it), then press {BTN_OK}. With {SETTIME_LATER} the screen shows {SPLASH_NO_TIME}: the main screen only appears once the time is known. Wi-Fi can also be set up later in {SET_TITLE} > {MENU_WIFI}.'),
+        ('Ready', 'The main screen appears: the oven can be used. To add a Bluetooth probe, see the Bluetooth probe section.'),
+    ]),
     "main": ("Main screen",
              "The gauge shows the oven temperature and the setpoint. {BTN_START} starts heating: preheat first, "
              "then the timer counts once the oven is hot. {BTN_STOP} stops it. Tap the setpoint or the timer to "
@@ -87,10 +93,14 @@ T["en"] = {
 T["fr"] = {
     "lang": "Français", "title": "Guide d'utilisation", "contents": "Sommaire",
     "intro": "Écran tactile de pilotage du four Gaggenau EB 838. Ce guide présente chaque écran et son rôle.",
-    "first": ("Premier démarrage",
-              "Au premier démarrage, le four demande sa langue. Sans réseau Wi-Fi connu, il ouvre le point "
-              "d'accès « GAGGENAU OVEN xxxx » : rejoignez-le avec un téléphone et choisissez votre réseau. Sans "
-              "heure du réseau, la page Date et heure s'ouvre : réglez-la puis appuyez sur {BTN_OK}."),
+    "first": ('Première mise sous tension', [
+        "À la première mise sous tension, ou après une réinitialisation, le four ne connaît ni réseau Wi-Fi ni heure. L'écran vous guide en quelques étapes :",
+        ('Mise sous tension', "Rétablissez le courant du four. Après quelques secondes, l'écran s'allume sur le logo Gaggenau, avec un son."),
+        ('Langue', 'Touchez votre langue. Elle se change plus tard dans {SET_TITLE} > {SET_TAB_SCREEN}.'),
+        ('Wi-Fi (conseillé)', "Pour l'heure automatique, Home Assistant et les mises à jour. Sur votre téléphone, rejoignez le réseau Wi-Fi « GAGGENAU OVEN xxxx » (sans mot de passe ; xxxx est propre à votre four). Sa page de réglage s'ouvre seule (sinon, allez sur http://192.168.4.1) : choisissez la langue, le nom du four, puis votre réseau et son mot de passe. Le four s'y connecte, le réseau « GAGGENAU OVEN » disparaît et l'heure se règle seule : la page Date et heure se ferme."),
+        ('Sans Wi-Fi : date et heure', "Sur la page Date et heure, réglez jour, mois, année, heure et minute avec les flèches (la date en toutes lettres permet de vérifier), puis appuyez sur {BTN_OK}. Avec {SETTIME_LATER}, l'écran affiche {SPLASH_NO_TIME} : l'écran principal n'apparaît qu'une fois l'heure connue. Le Wi-Fi peut aussi se régler plus tard dans {SET_TITLE} > {MENU_WIFI}."),
+        ('Prêt', "L'écran principal s'affiche : le four est utilisable. Pour ajouter une sonde Bluetooth, voir la section Sonde Bluetooth."),
+    ]),
     "main": ("Écran principal",
              "La jauge affiche la température du four et la consigne. {BTN_START} lance la chauffe : d'abord le "
              "préchauffage, puis le minuteur décompte une fois le four chaud. {BTN_STOP} l'arrête. Touchez la "
@@ -151,10 +161,14 @@ T["de"] = {
     "lang": "Deutsch", "title": "Bedienungsanleitung", "contents": "Inhalt",
     "intro": "Touchscreen-Steuerung des Backofens Gaggenau EB 838. Diese Anleitung zeigt jeden Bildschirm und "
              "seine Funktion.",
-    "first": ("Erster Start",
-              "Beim ersten Start fragt der Ofen nach seiner Sprache. Ohne bekanntes WLAN öffnet er den "
-              "Zugangspunkt „GAGGENAU OVEN xxxx“: mit einem Handy verbinden und das eigene Netz wählen. Ohne "
-              "Netzwerkzeit öffnet sich die Seite Datum und Uhrzeit: einstellen und {BTN_OK} drücken."),
+    "first": ('Erste Inbetriebnahme', [
+        'Beim ersten Einschalten oder nach einem Zurücksetzen kennt der Ofen weder ein WLAN noch die Uhrzeit. Der Bildschirm führt Sie in wenigen Schritten:',
+        ('Einschalten', 'Den Strom des Ofens wieder einschalten. Nach einigen Sekunden leuchtet der Bildschirm mit dem Gaggenau-Logo und einem Klang auf.'),
+        ('Sprache', 'Die eigene Sprache antippen. Sie lässt sich später unter {SET_TITLE} > {SET_TAB_SCREEN} ändern.'),
+        ('WLAN (empfohlen)', 'Für die automatische Uhrzeit, Home Assistant und Updates. Mit dem Handy das WLAN „GAGGENAU OVEN xxxx“ verbinden (ohne Passwort; xxxx ist für Ihren Ofen eigen). Die Einrichtungsseite öffnet sich von selbst (sonst http://192.168.4.1 aufrufen): Sprache, Ofenname, dann das eigene Netz und sein Passwort wählen. Der Ofen verbindet sich, das Netz „GAGGENAU OVEN“ verschwindet und die Uhrzeit stellt sich selbst: die Seite Datum und Uhrzeit schließt sich.'),
+        ('Ohne WLAN: Datum und Uhrzeit', 'Auf der Seite Datum und Uhrzeit Tag, Monat, Jahr, Stunde und Minute mit den Pfeilen einstellen (das ausgeschriebene Datum dient zur Kontrolle), dann {BTN_OK} drücken. Mit {SETTIME_LATER} zeigt der Bildschirm {SPLASH_NO_TIME}: der Hauptbildschirm erscheint erst, wenn die Uhrzeit bekannt ist. Das WLAN lässt sich auch später unter {SET_TITLE} > {MENU_WIFI} einrichten.'),
+        ('Bereit', 'Der Hauptbildschirm erscheint: der Ofen ist betriebsbereit. Für ein Bluetooth-Thermometer siehe den Abschnitt Bluetooth-Thermometer.'),
+    ]),
     "main": ("Hauptbildschirm",
              "Die Anzeige zeigt die Ofentemperatur und die Solltemperatur. {BTN_START} startet das Heizen: zuerst "
              "Vorheizen, dann läuft der Timer, sobald der Ofen heiß ist. {BTN_STOP} beendet es. Solltemperatur "
@@ -213,10 +227,14 @@ T["de"] = {
 T["als"] = {
     "lang": "Elsässisch", "title": "Gebrüchsààleitung", "contents": "Inhàlt",
     "intro": "Touchscreen-Steierung fer de Gaggenau-Ofe EB 838. Do sieht mr jeder Bildschirm un was er màcht.",
-    "first": ("Erschter Start",
-              "Bim erschte Start frööjt de Ofe noch sinere Sproch. Ohne bekànnts WLAN màcht er de Zuegàngspunkt "
-              "„GAGGENAU OVEN xxxx“ uf: mit em Händy verbinde un s'eije Netz wähle. Ohne Netzzitt gäht d'Sitt "
-              "Datum un Zitt uf: istelle un {BTN_OK} drucke."),
+    "first": ('Erschti Inbetriebnàhm', [
+        "Bim erschte Iischàlte, odder nooch em Zruckstelle, kennt de Ofe weder e WLAN noch d'Zitt. De Bildschirm fiehrt Eich in e paar Schritt:",
+        ('Iischàlte', 'De Strom vum Ofe widder iischàlte. Nooch e paar Sekunde gäht de Bildschirm mit em Gaggenau-Logo un emme Klàng àn.'),
+        ('Sproch', "D'eiji Sproch àntippe. Mer kànn se speter unter {SET_TITLE} > {SET_TAB_SCREEN} ändere."),
+        ('WLAN (empfohle)', "Fer d'automatischi Zitt, Home Assistant un d'Updates. Mit em Händy s'WLAN „GAGGENAU OVEN xxxx“ verbinde (ohne Passwort; xxxx ghert nur zu Eierem Ofe). D'Istellsitt gäht vun sälbscht uf (sunscht uf http://192.168.4.1 geh): d'Sproch, de Nàme vum Ofe, dànn s'eije Netz un sin Passwort wähle. De Ofe verbindt sich, s'Netz „GAGGENAU OVEN“ verschwindt un d'Zitt stellt sich sälbscht: d'Sitt Datum un Zitt gäht zue."),
+        ('Ohne WLAN: Datum un Zitt', "Uf de Sitt Datum un Zitt Dàà, Monet, Johr, Stund un Minüt mit de Pfiel istelle (s'üssgschriwwene Datum isch zum Noochluege), dànn {BTN_OK} drucke. Mit {SETTIME_LATER} zeigt de Bildschirm {SPLASH_NO_TIME}: de Hauptbildschirm kummt erscht, wenn d'Zitt bekànnt isch. S'WLAN kànn mer au speter unter {SET_TITLE} > {MENU_WIFI} istelle."),
+        ('Bereit', 'De Hauptbildschirm kummt: de Ofe isch bereit. Fer e Bluetooth-Sond, lüej de Àbschnitt Bluetooth-Sond.'),
+    ]),
     "main": ("Hauptbildschirm",
              "D'Àànzeig zeigt d'Ofetemperatür un d'Solltemperatür. {BTN_START} fàngt s'Heize àn: zerscht "
              "Vorheize, dernoh lauft de Wecker, sobàld de Ofe heiss isch. {BTN_STOP} hàlt àà. Solltemperatür "
@@ -273,10 +291,14 @@ T["als"] = {
 T["es"] = {
     "lang": "Español", "title": "Guía de uso", "contents": "Índice",
     "intro": "Pantalla táctil de control del horno Gaggenau EB 838. Esta guía muestra cada pantalla y su función.",
-    "first": ("Primer arranque",
-              "En el primer arranque, el horno pide su idioma. Sin una red Wi-Fi conocida, abre el punto de "
-              "acceso «GAGGENAU OVEN xxxx»: conéctese con un teléfono y elija su red. Sin hora de la red, se abre "
-              "la página Fecha y hora: ajústela y pulse {BTN_OK}."),
+    "first": ('Primera puesta en marcha', [
+        'Al conectarlo por primera vez, o tras un restablecimiento, el horno no conoce ninguna red Wi-Fi ni la hora. La pantalla le guía en unos pocos pasos:',
+        ('Encendido', 'Vuelva a dar corriente al horno. Tras unos segundos, la pantalla se enciende con el logotipo de Gaggenau y un sonido.'),
+        ('Idioma', 'Toque su idioma. Se puede cambiar más tarde en {SET_TITLE} > {SET_TAB_SCREEN}.'),
+        ('Wi-Fi (recomendado)', 'Para la hora automática, Home Assistant y las actualizaciones. En su teléfono, conéctese a la red Wi-Fi «GAGGENAU OVEN xxxx» (sin contraseña; xxxx es propio de su horno). Su página de configuración se abre sola (si no, vaya a http://192.168.4.1): elija el idioma, el nombre del horno y luego su red y su contraseña. El horno se conecta, la red «GAGGENAU OVEN» desaparece y la hora se ajusta sola: la página Fecha y hora se cierra.'),
+        ('Sin Wi-Fi: fecha y hora', 'En la página Fecha y hora, ajuste día, mes, año, hora y minuto con las flechas (la fecha escrita en letras permite comprobarla) y pulse {BTN_OK}. Con {SETTIME_LATER} la pantalla muestra {SPLASH_NO_TIME}: la pantalla principal solo aparece cuando se conoce la hora. El Wi-Fi también se puede configurar más tarde en {SET_TITLE} > {MENU_WIFI}.'),
+        ('Listo', 'Aparece la pantalla principal: el horno está listo para usar. Para añadir una sonda Bluetooth, vea la sección Sonda Bluetooth.'),
+    ]),
     "main": ("Pantalla principal",
              "El indicador muestra la temperatura del horno y la consigna. {BTN_START} inicia el calentamiento: "
              "primero el precalentamiento, luego el temporizador cuenta cuando el horno está caliente. "
@@ -335,10 +357,14 @@ T["es"] = {
 T["pt"] = {
     "lang": "Português", "title": "Guia de utilização", "contents": "Índice",
     "intro": "Ecrã tátil de comando do forno Gaggenau EB 838. Este guia apresenta cada ecrã e a sua função.",
-    "first": ("Primeiro arranque",
-              "No primeiro arranque, o forno pede o idioma. Sem uma rede Wi-Fi conhecida, abre o ponto de acesso "
-              "«GAGGENAU OVEN xxxx»: ligue-se com um telemóvel e escolha a sua rede. Sem hora da rede, abre-se a "
-              "página Data e hora: acerte-a e prima {BTN_OK}."),
+    "first": ('Primeira ligação', [
+        'Na primeira ligação à corrente, ou depois de uma reposição, o forno não conhece nenhuma rede Wi-Fi nem a hora. O ecrã guia-o em poucos passos:',
+        ('Ligação', 'Volte a ligar a corrente do forno. Após alguns segundos, o ecrã acende-se com o logótipo Gaggenau e um som.'),
+        ('Idioma', 'Toque no seu idioma. Pode ser alterado mais tarde em {SET_TITLE} > {SET_TAB_SCREEN}.'),
+        ('Wi-Fi (recomendado)', 'Para a hora automática, o Home Assistant e as atualizações. No telemóvel, ligue-se à rede Wi-Fi «GAGGENAU OVEN xxxx» (sem palavra-passe; xxxx é próprio do seu forno). A página de configuração abre-se sozinha (caso contrário, vá a http://192.168.4.1): escolha o idioma, o nome do forno e depois a sua rede e a palavra-passe. O forno liga-se, a rede «GAGGENAU OVEN» desaparece e a hora acerta-se sozinha: a página Data e hora fecha-se.'),
+        ('Sem Wi-Fi: data e hora', 'Na página Data e hora, acerte dia, mês, ano, hora e minuto com as setas (a data por extenso permite verificar) e prima {BTN_OK}. Com {SETTIME_LATER} o ecrã mostra {SPLASH_NO_TIME}: o ecrã principal só aparece quando a hora é conhecida. O Wi-Fi também pode ser configurado mais tarde em {SET_TITLE} > {MENU_WIFI}.'),
+        ('Pronto', 'Aparece o ecrã principal: o forno pode ser usado. Para adicionar uma sonda Bluetooth, veja a secção Sonda Bluetooth.'),
+    ]),
     "main": ("Ecrã principal",
              "O indicador mostra a temperatura do forno e a temperatura alvo. {BTN_START} inicia o aquecimento: "
              "primeiro o pré-aquecimento, depois o temporizador conta quando o forno está quente. {BTN_STOP} "
@@ -398,10 +424,14 @@ T["it"] = {
     "lang": "Italiano", "title": "Guida all'uso", "contents": "Indice",
     "intro": "Schermo tattile di comando del forno Gaggenau EB 838. Questa guida presenta ogni schermata e la "
              "sua funzione.",
-    "first": ("Primo avvio",
-              "Al primo avvio il forno chiede la lingua. Senza una rete Wi-Fi nota apre il punto di accesso "
-              "«GAGGENAU OVEN xxxx»: collegatevi con uno smartphone e scegliete la vostra rete. Senza ora di rete "
-              "si apre la pagina Data e ora: impostatela e premete {BTN_OK}."),
+    "first": ('Prima accensione', [
+        "Alla prima accensione, o dopo un ripristino, il forno non conosce né una rete Wi-Fi né l'ora. Lo schermo vi guida in pochi passi:",
+        ('Accensione', 'Ridate corrente al forno. Dopo alcuni secondi lo schermo si accende con il logo Gaggenau e un suono.'),
+        ('Lingua', 'Toccate la vostra lingua. Si può cambiare più tardi in {SET_TITLE} > {SET_TAB_SCREEN}.'),
+        ('Wi-Fi (consigliato)', "Per l'ora automatica, Home Assistant e gli aggiornamenti. Con lo smartphone collegatevi alla rete Wi-Fi «GAGGENAU OVEN xxxx» (senza password; xxxx è proprio del vostro forno). La pagina di configurazione si apre da sola (altrimenti andate su http://192.168.4.1): scegliete la lingua, il nome del forno, poi la vostra rete e la sua password. Il forno si connette, la rete «GAGGENAU OVEN» scompare e l'ora si imposta da sola: la pagina Data e ora si chiude."),
+        ('Senza Wi-Fi: data e ora', "Nella pagina Data e ora impostate giorno, mese, anno, ora e minuti con le frecce (la data scritta per esteso permette di verificare), poi premete {BTN_OK}. Con {SETTIME_LATER} lo schermo mostra {SPLASH_NO_TIME}: la schermata principale compare solo quando l'ora è nota. Il Wi-Fi si può configurare anche più tardi in {SET_TITLE} > {MENU_WIFI}."),
+        ('Pronto', "Compare la schermata principale: il forno è pronto all'uso. Per aggiungere una sonda Bluetooth, vedere la sezione Sonda Bluetooth."),
+    ]),
     "main": ("Schermata principale",
              "L'indicatore mostra la temperatura del forno e quella impostata. {BTN_START} avvia il "
              "riscaldamento: prima il preriscaldamento, poi il timer conta quando il forno è caldo. {BTN_STOP} "
@@ -462,10 +492,14 @@ T["hr"] = {
     "lang": "Hrvatski", "title": "Upute za uporabu", "contents": "Sadržaj",
     "intro": "Zaslon osjetljiv na dodir za upravljanje pećnicom Gaggenau EB 838. Ove upute prikazuju svaki "
              "zaslon i njegovu namjenu.",
-    "first": ("Prvo pokretanje",
-              "Pri prvom pokretanju pećnica traži jezik. Bez poznate Wi-Fi mreže otvara pristupnu točku „GAGGENAU "
-              "OVEN xxxx”: spojite se mobitelom i odaberite svoju mrežu. Bez mrežnog vremena otvara se stranica "
-              "Datum i vrijeme: namjestite ga i pritisnite {BTN_OK}."),
+    "first": ('Prvo uključivanje', [
+        'Pri prvom uključivanju, ili nakon vraćanja na tvorničke postavke, pećnica ne poznaje ni Wi-Fi mrežu ni vrijeme. Zaslon vas vodi u nekoliko koraka:',
+        ('Uključivanje', 'Ponovno uključite napajanje pećnice. Nakon nekoliko sekundi zaslon se pali s logotipom Gaggenau i zvukom.'),
+        ('Jezik', 'Dodirnite svoj jezik. Kasnije se mijenja u {SET_TITLE} > {SET_TAB_SCREEN}.'),
+        ('Wi-Fi (preporučeno)', 'Za automatsko vrijeme, Home Assistant i ažuriranja. Mobitelom se spojite na Wi-Fi mrežu „GAGGENAU OVEN xxxx” (bez lozinke; xxxx je svojstven vašoj pećnici). Stranica za postavljanje otvara se sama (inače idite na http://192.168.4.1): odaberite jezik, naziv pećnice, zatim svoju mrežu i njezinu lozinku. Pećnica se spaja, mreža „GAGGENAU OVEN” nestaje i vrijeme se postavlja samo: stranica Datum i vrijeme se zatvara.'),
+        ('Bez Wi-Fija: datum i vrijeme', 'Na stranici Datum i vrijeme strelicama namjestite dan, mjesec, godinu, sat i minutu (datum ispisan riječima služi za provjeru), zatim pritisnite {BTN_OK}. Uz {SETTIME_LATER} zaslon prikazuje {SPLASH_NO_TIME}: glavni zaslon pojavljuje se tek kad je vrijeme poznato. Wi-Fi se može postaviti i kasnije u {SET_TITLE} > {MENU_WIFI}.'),
+        ('Spremno', 'Pojavljuje se glavni zaslon: pećnica je spremna za upotrebu. Za dodavanje Bluetooth sonde pogledajte odjeljak Bluetooth sonda.'),
+    ]),
     "main": ("Glavni zaslon",
              "Pokazivač prikazuje temperaturu pećnice i zadanu temperaturu. {BTN_START} pokreće grijanje: prvo "
              "predgrijavanje, zatim mjerač vremena odbrojava kad je pećnica vruća. {BTN_STOP} ga zaustavlja. "
@@ -522,10 +556,14 @@ T["uk"] = {
     "lang": "Українська", "title": "Посібник користувача", "contents": "Зміст",
     "intro": "Сенсорний екран керування духовкою Gaggenau EB 838. Посібник показує кожен екран і його "
              "призначення.",
-    "first": ("Перший запуск",
-              "Під час першого запуску духовка просить вибрати мову. Без відомої мережі Wi-Fi вона відкриває "
-              "точку доступу «GAGGENAU OVEN xxxx»: під'єднайтеся телефоном і виберіть свою мережу. Без мережевого "
-              "часу відкривається сторінка дати й часу: встановіть їх і натисніть {BTN_OK}."),
+    "first": ('Перше ввімкнення', [
+        'Під час першого ввімкнення або після скидання налаштувань духовка не знає ні мережі Wi-Fi, ні часу. Екран проведе вас кількома кроками:',
+        ('Ввімкнення', 'Знову подайте живлення на духовку. За кілька секунд екран засвітиться з логотипом Gaggenau і звуком.'),
+        ('Мова', 'Торкніться своєї мови. Її можна змінити пізніше в {SET_TITLE} > {SET_TAB_SCREEN}.'),
+        ('Wi-Fi (рекомендовано)', "Для автоматичного часу, Home Assistant та оновлень. На телефоні під'єднайтеся до мережі Wi-Fi «GAGGENAU OVEN xxxx» (без пароля; xxxx — власний код вашої духовки). Сторінка налаштування відкриється сама (інакше перейдіть на http://192.168.4.1): виберіть мову, назву духовки, потім свою мережу та її пароль. Духовка під'єднається, мережа «GAGGENAU OVEN» зникне, а час встановиться сам: сторінка дати й часу закриється."),
+        ('Без Wi-Fi: дата й час', "На сторінці дати й часу встановіть стрілками день, місяць, рік, години та хвилини (дата словами допомагає перевірити), потім натисніть {BTN_OK}. Після {SETTIME_LATER} екран показує {SPLASH_NO_TIME}: головний екран з'являється лише тоді, коли час відомий. Wi-Fi можна налаштувати й пізніше в {SET_TITLE} > {MENU_WIFI}."),
+        ('Готово', "З'являється головний екран: духовкою можна користуватися. Щоб додати Bluetooth-зонд, див. розділ про Bluetooth-зонд."),
+    ]),
     "main": ("Головний екран",
              "Шкала показує температуру духовки й задану температуру. {BTN_START} вмикає нагрів: спершу "
              "розігрів, потім таймер відлічує, коли духовка гаряча. {BTN_STOP} зупиняє його. Торкніться заданої "

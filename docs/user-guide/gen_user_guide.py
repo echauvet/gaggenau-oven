@@ -55,6 +55,8 @@ pdfmetrics.registerFontFamily("Body", normal="Body", bold="Body-Bold", italic="B
 
 ST = {
     "body": ParagraphStyle("body", fontName="Body", fontSize=10.5, leading=14.5, textColor=INK, spaceAfter=4),
+    "step": ParagraphStyle("step", fontName="Body", fontSize=10.5, leading=14.5, textColor=INK, spaceAfter=4,
+                           leftIndent=7 * mm, bulletIndent=1.5 * mm, bulletFontName="Body-Bold"),
     "intro": ParagraphStyle("intro", fontName="Body-Italic", fontSize=11, leading=15, textColor=GREY,
                             spaceAfter=10),
     "h1": ParagraphStyle("h1", fontName="Body-Bold", fontSize=24, leading=28, textColor=INK, spaceAfter=4),
@@ -212,8 +214,15 @@ def story(shot_dir: Path, version: str, date: str) -> list:
               Paragraph(escape(t["intro"]), ST["intro"])]
         for key, shots in SECTIONS:
             heading, text = t[key]
-            block = [Anchor(1, heading, f"{lang}_{key}"), Paragraph(escape(heading), ST["h2"]),
-                     Paragraph(fill(text, labels[lang]), ST["body"]), *shots_row(shots, lang, shot_dir)]
+            block = [Anchor(1, heading, f"{lang}_{key}"), Paragraph(escape(heading), ST["h2"])]
+            if isinstance(text, str):
+                block.append(Paragraph(fill(text, labels[lang]), ST["body"]))
+            else:   # lead, then numbered steps (bold title, text)
+                block.append(Paragraph(fill(text[0], labels[lang]), ST["body"]))
+                for n, (title, body) in enumerate(text[1:], 1):
+                    block.append(Paragraph(f"<b>{escape(title)}</b> — {fill(body, labels[lang])}", ST["step"],
+                                           bulletText=f"{n}."))
+            block += shots_row(shots, lang, shot_dir)
             s.append(KeepTogether(block))
     return s
 

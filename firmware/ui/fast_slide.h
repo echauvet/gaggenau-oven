@@ -26,6 +26,7 @@
 // being slid to.
 #pragma once
 #include <functional>
+#include "mem_guard.h"   // PSRAM reserve
 #include <cstdint>
 #include "lvgl.h"
 #include "bl_fade.h"
@@ -77,6 +78,8 @@ static uint32_t gen_ = 0;
 
 static bool setup_() {
   if (tr_ != nullptr) return true;
+  // created once, kept: only when PSRAM has room (else LVGL's own slide)
+  if (!mem_guard::psram_room(480 * 320 * 2, "slide image")) return false;
   buf_ = lv_draw_buf_create(480, 320, LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO);
   if (buf_ == nullptr) return false;
   tr_ = lv_obj_create(nullptr);

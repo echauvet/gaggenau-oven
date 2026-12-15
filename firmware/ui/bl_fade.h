@@ -29,14 +29,29 @@ static inline bool ready() { return set_ && target_; }
 // from sleep: back to the brightness before sleep, not the dimmed one)
 static inline void restore_to(float level) { restore_override_ = level; }
 
-// Level to come back to after a fade (one-shot override consumed)
+// Almost black, but still "on" (brightness 0 would switch the light off)
+static constexpr float DARK = 0.01f;
+
+// Last level seen above the dark of a fade
+static float good_ = 1.0f;
+
+// Level to come back to after a fade (one-shot override consumed); DARK when
+// another fade is going dark (fast_slide.h then loads the page at once and
+// leaves the light to that fade)
 static inline float take_level() {
   float b = restore_override_ >= 0.0f ? restore_override_ : (target_ ? target_() : 1.0f);
   restore_override_ = -1.0f;
+  if (b > DARK * 2) good_ = b;
   return b;
 }
 
-// Almost black, but still "on" (brightness 0 would switch the light off)
-static constexpr float DARK = 0.01f;
+// Same, for a fade that must end lit (the boot animation's end): never the
+// dark of another fade, the last good level instead. Taking DARK there left
+// the screen black (seen 1.2.61: slides and boot animations chained by the
+// stress test).
+static inline float take_lit_level() {
+  float b = take_level();
+  return b > DARK * 2 ? b : good_;
+}
 
 }  // namespace bl_fade

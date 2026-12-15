@@ -2,3 +2,4 @@
 mcp>=1.8,<2
 aioesphomeapi>=30
 cryptography>=42
+pillow>=10

@@ -40,7 +40,9 @@ static bool cancelled_ = false;
 static bool moved_ = false;
 static lv_point_t press_{};
 static int32_t x0_ = 0, y0_ = 0;
-static StrId text_ = S_DIAG_TEST_RUNNING;
+// Texts in US English whatever the screen language: a test tool, not part of the oven's screens
+enum Text : uint8_t { T_ARM, T_RUNNING, T_PASS, T_WARN, T_FAIL };
+static Text text_ = T_RUNNING;
 static std::string label_;   // nature of the test in progress, given by validate.py
 
 // Nature of the test in progress, shown in the pill ("" = generic text)
@@ -54,19 +56,33 @@ static void hide_() {
 }
 
 // Colors (background, border, text) and text of the pill
-static void look_(uint32_t bg, uint32_t border, uint32_t txt, StrId text) {
-  lv_obj_set_style_bg_color(pill_, lv_color_hex(bg), LV_PART_MAIN);
-  lv_obj_set_style_border_color(pill_, lv_color_hex(border), LV_PART_MAIN);
+static uint32_t bg_ = 0xFFFFFFFF;   // colors in place (bg identifies the set)
+static void look_(uint32_t bg, uint32_t border, uint32_t txt, Text text) {
   lv_obj_t *l = lv_obj_get_child(pill_, 0);
-  lv_obj_set_style_text_color(l, lv_color_hex(txt), LV_PART_MAIN);
+  // Styles only when they change: every set redraws the pill and what lies
+  // under it (the boot animation's logo: 80 ms frames at each test call)
+  if (bg != bg_) {
+    bg_ = bg;
+    lv_obj_set_style_bg_color(pill_, lv_color_hex(bg), LV_PART_MAIN);
+    lv_obj_set_style_border_color(pill_, lv_color_hex(border), LV_PART_MAIN);
+    lv_obj_set_style_text_color(l, lv_color_hex(txt), LV_PART_MAIN);
+  }
   text_ = text;
   char b[96];
-  if (text == S_DIAG_TEST_RUNNING && !label_.empty()) snprintf(b, sizeof(b), tr(S_FMT_DIAG_TEST), label_.c_str());
-  else if (text == S_FMT_DIAG_ARM) {
-    int32_t left = (int32_t) (arm_end_ms_ - esphome::millis());
-    snprintf(b, sizeof(b), tr(S_FMT_DIAG_ARM), left > 0 ? (int) ((left + 999) / 1000) : 0);
+  switch (text) {
+    case T_ARM: {
+      int32_t left = (int32_t) (arm_end_ms_ - esphome::millis());
+      snprintf(b, sizeof(b), "TAP TO START THE TESTS (AUTO IN %d S)", left > 0 ? (int) ((left + 999) / 1000) : 0);
+      break;
+    }
+    case T_RUNNING:
+      if (label_.empty()) snprintf(b, sizeof(b), "TEST RUNNING - TAP TO CANCEL");
+      else snprintf(b, sizeof(b), "TEST: %s - TAP TO CANCEL", label_.c_str());
+      break;
+    case T_PASS: snprintf(b, sizeof(b), "TEST DONE: OK - TAP TO CLOSE"); break;
+    case T_WARN: snprintf(b, sizeof(b), "TEST DONE: WARNINGS - TAP TO CLOSE"); break;
+    default: snprintf(b, sizeof(b), "TEST DONE: FAILED - TAP TO CLOSE"); break;
   }
-  else snprintf(b, sizeof(b), "%s", tr(text));
   label_set(l, b);
 }
 
@@ -141,7 +157,10 @@ static void build_() {
 
 static void show_() {
   if (lv_obj_is_hidden(pill_)) lv_obj_set_hidden(pill_, false);
-  lv_obj_move_foreground(pill_);
+  // on top of the other top-layer objects (boot animation, messages); moved
+  // only when needed, as a move redraws it
+  lv_obj_t *top = lv_obj_get_parent(pill_);
+  if (lv_obj_get_child(top, -1) != pill_) lv_obj_move_foreground(pill_);
 }
 
 // Before a run (diag_ui "arm", called every second by validate.py):
@@ -158,7 +177,7 @@ static inline bool arm(const lv_font_t *font, uint32_t seconds) {
     go_ = false;
     arm_end_ms_ = esphome::millis() + seconds * 1000;
   }
-  look_(0x10243A, 0x4DA3FF, 0x9CCBFF, S_FMT_DIAG_ARM);
+  look_(0x10243A, 0x4DA3FF, 0x9CCBFF, T_ARM);
   show_();
   return go_ || (int32_t) (esphome::millis() - arm_end_ms_) >= 0;
 }
@@ -179,7 +198,7 @@ static inline bool keepalive(const lv_font_t *font) {
     hide_();
     return false;
   }
-  look_(0x3A1418, 0xFF5A5A, 0xFF8A8A, S_DIAG_TEST_RUNNING);   // also follows the language
+  look_(0x3A1418, 0xFF5A5A, 0xFF8A8A, T_RUNNING);
   show_();
   return false;
 }
@@ -190,9 +209,9 @@ static inline void finish(const std::string &verdict) {
   if (pill_ == nullptr || cancelled_) return;
   label_.clear();
   state_ = DONE;
-  if (verdict == "pass") look_(0x12301E, 0x5BD69A, 0x8AF0BC, S_DIAG_TEST_PASS);
-  else if (verdict == "warn") look_(0x3A2A10, 0xFFB020, 0xFFD27A, S_DIAG_TEST_WARN);
-  else look_(0x3A1418, 0xFF4D5E, 0xFF8A8A, S_DIAG_TEST_FAIL);
+  if (verdict == "pass") look_(0x12301E, 0x5BD69A, 0x8AF0BC, T_PASS);
+  else if (verdict == "warn") look_(0x3A2A10, 0xFFB020, 0xFFD27A, T_WARN);
+  else look_(0x3A1418, 0xFF4D5E, 0xFF8A8A, T_FAIL);
   show_();
 }
 
