@@ -136,7 +136,7 @@ bool Font::get_glyph_dsc_cb(const lv_font_t *font, lv_font_glyph_dsc_t *dsc, uin
 }
 
 // LOCAL OVERRIDE (four.yaml, esphome_ext/font, copy of ESPHome 2026.11.1,
-// checked identical in 2026.11.2 apart from get_glyph_data_ below and
+// checked identical in 2026.11.2 and 2026.12.1 apart from get_glyph_data_ below and
 // get_glyph_dsc_cb + nearest_letter above):
 // the one-entry cache (last_letter_ / last_data_) is not used any more.
 // With LVGL drawing on two cores (esphome_ext/lvgl_dual_core), two draw
@@ -208,11 +208,7 @@ void Font::measure(const char *str, int *width, int *x_offset, int *baseline, in
       continue;
     }
 
-    if (!has_char) {
-      min_x = glyph->offset_x;
-    } else {
-      min_x = std::min(min_x, x + glyph->offset_x);
-    }
+    min_x = !has_char ? glyph->offset_x : std::min(min_x, x + glyph->offset_x);
     x += glyph->advance;
 
     has_char = true;

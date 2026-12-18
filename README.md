@@ -6,7 +6,7 @@
 ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![ESPHome](https://img.shields.io/badge/ESPHome-2026.11.3-blue.svg)](https://esphome.io)
+[![ESPHome](https://img.shields.io/badge/ESPHome-2026.12.1-blue.svg)](https://esphome.io)
 [![LVGL](https://img.shields.io/badge/LVGL-9.6-orange.svg)](https://lvgl.io)
 [![Languages](https://img.shields.io/badge/languages-9-lightgrey.svg)](#screens)
 [![Version](https://img.shields.io/badge/firmware-1.2.41-purple.svg)](#development)
