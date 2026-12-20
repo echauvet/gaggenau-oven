@@ -1,7 +1,7 @@
 import logging
 
 import esphome.codegen as cg
-from esphome.components import web_server_base, wifi
+from esphome.components import network, web_server_base, web_server_idf, wifi
 from esphome.components.web_server_base import CONF_WEB_SERVER_BASE_ID
 from esphome.components.wifi import DOMAIN as WIFI_DOMAIN
 import esphome.config_validation as cv
@@ -38,6 +38,13 @@ DOMAIN = "captive_portal"
 captive_portal_ns = cg.esphome_ns.namespace("captive_portal")
 CaptivePortal = captive_portal_ns.class_("CaptivePortal", cg.Component)
 
+
+def _require_plain_http(config: ConfigType) -> ConfigType:
+    # Phones check for a captive portal over plain HTTP.
+    web_server_idf.require_plain_http(DOMAIN)
+    return config
+
+
 CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
@@ -58,6 +65,9 @@ CONFIG_SCHEMA = cv.All(
             PLATFORM_RTL87XX,
         ]
     ),
+    _require_plain_http,
+    # The captive portal's DNS server only handles IPv4 sockets.
+    network.require_ipv4(DOMAIN),
 )
 
 
@@ -92,6 +102,11 @@ async def to_code(config: ConfigType) -> None:
     # The portal reads wifi scan results from the web server task; this makes the
     # wifi component guard them with a lock on multi-threaded platforms.
     wifi.request_wifi_scan_results_lock()
+    # LOCAL ADDITION (four.yaml): station slots for the networks remembered by
+    # the oven (wifi_ui.h, wifi_ui::MAX = 5), added at run time with add_sta().
+    # Since ESPHome 2026.12 the station list is sized at build time; without
+    # this request add_sta() silently drops them. Keep in step with wifi_ui::MAX.
+    wifi.request_wifi_network_slots(5)
 
     if config[CONF_COMPRESSION] == "gzip":
         cg.add_define("USE_CAPTIVE_PORTAL_GZIP")

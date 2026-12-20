@@ -33,7 +33,9 @@
 // Private member access: ESPHome's list of networks (sta_)
 namespace wifi_ui_priv {
 struct TagSta {
-  typedef esphome::FixedVector<esphome::wifi::WiFiAP> esphome::wifi::WiFiComponent::*type;
+  // StaticVector sized at build time (ESPHome 2026.12+): YAML networks + the
+  // slots requested by esphome_ext/captive_portal (one per remembered network)
+  typedef esphome::StaticVector<esphome::wifi::WiFiAP, WIFI_NETWORK_COUNT> esphome::wifi::WiFiComponent::*type;
   friend type access(TagSta);
 };
 template<typename Tag, typename Tag::type M> struct StaStealer {
@@ -46,6 +48,8 @@ namespace wifi_ui {
 
 using esphome::wifi::WiFiAP;
 static constexpr int MAX = 5;   // remembered networks (besides the firmware's)
+// Station slots reserved by esphome_ext/captive_portal (request_wifi_network_slots)
+static_assert(WIFI_NETWORK_COUNT >= MAX, "reserve wifi_ui::MAX station slots in esphome_ext/captive_portal");
 
 struct Net { char ssid[33]; char pass[65]; };
 struct Store {
@@ -90,8 +94,7 @@ static inline bool is_off() { return store_.off != 0; }
 static inline void rebuild_() {
   auto *wc = wc_();
   if (wc == nullptr) return;
-  wc->clear_sta();
-  wc->init_sta(1 + MAX);
+  wc->clear_sta();   // fixed capacity: WIFI_NETWORK_COUNT, nothing to reserve
   if (!home_ssid_.empty()) {
     WiFiAP h;
     h.set_ssid(home_ssid_);

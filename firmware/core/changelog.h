@@ -8,6 +8,7 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Built with ESPHome 2026.12.1 and ESP-IDF 6.1.1 (was 2026.11.3 / 5.5.6); a little more free internal RAM.",
     "- Fix: the screen could stay black when a page change came during the end of the boot animation (its fade took the dark level as the one to return to).",
     "- Memory guards: optional pictures and the slide image keep 512 kB of PSRAM free; low internal RAM or PSRAM is logged in the error list; last resort, a clean restart when internal RAM stays critical 5 min with the oven not heating.",
     "- Chip temperature watched (the oven surroundings reach 60 C): an error is logged above 85 C.",

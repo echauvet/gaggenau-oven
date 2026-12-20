@@ -33,7 +33,7 @@ Appareil réseau : `four-g` (`four-g.local`), friendly name « Gaggenau Oven ».
 
 ## Build & flash
 
-ESPHome 2026.11.3 (depuis le 2026-12-12), ESP-IDF 5.5.6, LVGL 9.6 — on réutilise ceux d'ESPHome Builder (ne rien réinstaller) :
+ESPHome 2026.12.1 (depuis le 2026-12-18, `pip install` dans le Python du Builder), ESP-IDF 6.1.1, LVGL 9.6 — on réutilise ceux d'ESPHome Builder (ne rien réinstaller) :
 
 ```bash
 ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
@@ -41,6 +41,12 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   --device four-g.local --no-logs
 ```
 
+- **Compiler depuis PowerShell** (variables `$env:ESPHOME_DATA_DIR` / `$env:ESPHOME_ESP_IDF_PREFIX`) : l'installateur
+  d'ESP-IDF refuse Git Bash (« MSys/Mingw is not supported ») quand une nouvelle version doit être installée.
+  Avertissement connu, hors de notre code : `entity_base.h` `-Wmaybe-uninitialized` (cœur ESPHome 2026.12.1, GCC d'IDF 6).
+- **Wi-Fi depuis 2026.12** : liste des réseaux d'ESPHome de taille fixe (`WIFI_NETWORK_COUNT`) ; les 5 places des
+  réseaux mémorisés sont réservées par `esphome_ext/captive_portal/__init__.py` (`request_wifi_network_slots(5)`,
+  à garder égal à `wifi_ui::MAX`, `static_assert` dans `wifi_ui.h`).
 - Par câble : `--device COM4` (UART CH343 sur le connecteur DEBUG). Nécessaire si l'OTA est cassé
   ou pour mettre à jour le bootloader (flash QIO / caches).
 - Log de compilation dans `flash.log` ; lancer la compile en arrière-plan.

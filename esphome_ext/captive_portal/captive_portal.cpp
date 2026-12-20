@@ -3,6 +3,7 @@
 //   - the page of the oven (www/index.html -> captive_index.h, make_index.py),
 //   - the network saved through on_save_ (four.yaml: the oven's own list of
 //     remembered networks, wifi_ui.h) instead of ESPHome's single saved one.
+// Checked against 2026.12.1 (upstream __init__.py ported: plain HTTP, IPv4).
 // To be checked again when ESPHome is updated.
 #include "captive_portal.h"
 #ifdef USE_CAPTIVE_PORTAL
