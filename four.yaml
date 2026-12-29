@@ -230,7 +230,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.76"
+    version: "1.2.77"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -245,6 +245,7 @@ esphome:
     - firmware/ui/reminders.h   # reminders sent through the API (notify action)
     - firmware/bt/oui_table.h   # MAC prefix -> manufacturer (gen_oui.py, compressed)
     - firmware/bt/oui.h
+    - firmware/bt/tip_filter.h
     - firmware/bt/ble_scan.h
     - firmware/bt/ble_link.h    # connected devices: protocol found from their services
     - firmware/audio/beep.h

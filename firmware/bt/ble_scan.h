@@ -26,6 +26,7 @@
 #include "i18n.h"
 #include "instrumentation.h"   // FW_INSTRUMENTED
 #include "oui.h"               // manufacturer from the MAC address
+#include "tip_filter.h"        // tip-jump filter with named thresholds
 
 namespace ble_scan {
 
@@ -1054,10 +1055,7 @@ struct Probe {
   float temps[N_TEMPS] = {NAN, NAN};   // value 1 (tip...), value 2 (ambient, humidity...)
   // Ignore a sudden tip jump in any oven state. The ambient reading is only
   // the probe handle temperature and is not a signal for this anomaly.
-  // This protects the tip reading while the probe is outside the meat.
-  float tip_filter_last = NAN;
-  uint32_t tip_filter_last_ms = 0;
-  uint32_t tip_hold_until = 0;
+  ble_scan::TipFilter tip_filter;
   int level = -1;               // K1: voltage in 1/100 V (bytes 4-5); devices sending a %: that %; -1 = none
   int level_peak = -1;          // the same without its dips (stage 2)
   // Out-of-range sensors: tip_range -1 = below ~0 °C, +1 = above ~99 °C,
@@ -1104,44 +1102,14 @@ struct Probe {
     this->check_alarm_();   // armed at once if already inside the range
   }
   bool tip_ignored() const {
-    return tip_hold_until != 0 &&
-           (int32_t) (esphome::millis() - tip_hold_until) < 0;
+    return tip_filter.ignored(esphome::millis());
   }
   bool filter_tip_(float tip) {
-    static const uint32_t FILTER_WINDOW_MS = 60000;
-    static const uint32_t FILTER_HOLD_MS = 240000;
-    static const float TIP_RISE_C = 4.0f;
-
-    uint32_t now = esphome::millis();
-    if (tip_hold_until != 0) {
-      if ((int32_t) (now - tip_hold_until) < 0) {
-        return false;
-      }
-      tip_hold_until = 0;
-      tip_filter_last = NAN;
-      tip_filter_last_ms = 0;
-    }
-    if (std::isnan(tip)) return false;
-
-    if (std::isnan(tip_filter_last) || tip_filter_last_ms == 0 ||
-        now - tip_filter_last_ms > FILTER_WINDOW_MS) {
-      tip_filter_last = tip;
-      tip_filter_last_ms = now;
-      return true;
-    }
-
-    uint32_t dt = now - tip_filter_last_ms;
-    float tip_rise = tip - tip_filter_last;
-    if (dt <= FILTER_WINDOW_MS && tip_rise >= TIP_RISE_C) {
-      tip_hold_until = now + FILTER_HOLD_MS;
-      if (tip_hold_until == 0) tip_hold_until = 1;
-      ESP_LOGW("ble", "slot %d: tip jump ignored for 4 min (+%.1f C)", idx, tip_rise);
-      return false;
-    }
-
-    tip_filter_last = tip;
-    tip_filter_last_ms = now;
-    return true;
+    float rise = 0.0f;
+    bool accepted = tip_filter.accept(tip, esphome::millis(), &rise);
+    if (!accepted && rise >= ble_scan::tip_filter_config::RISE_C)
+      ESP_LOGW("ble", "slot %d: tip jump ignored for 4 min (+%.1f C)", idx, rise);
+    return accepted;
   }
   void trend_add_() {
     float v = temps[0];
@@ -1644,8 +1612,7 @@ struct Probe {
     last_seen_ms = last_data_ms = 0;
     rssi = 0;
     for (auto &t : temps) t = NAN;
-    tip_filter_last = NAN;
-    tip_filter_last_ms = tip_hold_until = 0;
+    tip_filter.reset();
     tip_range = 0;
     tip_last_ok = NAN;
     amb_floor = false;
