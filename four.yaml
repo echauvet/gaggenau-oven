@@ -230,7 +230,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.72"
+    version: "1.2.76"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -4334,7 +4334,6 @@ script:
             txt(val[i], v);
             if (i == 0) {
               bool ignored = pr.tip_ignored();
-              lv_obj_set_hidden(id(lbl_pr_tip_warn), !ignored);
               lv_obj_set_style_text_color(val[i], lv_color_hex(ignored ? 0xFF9A3C : 0xE8EAF0), LV_PART_MAIN);
               static bool probe_blink = false;
               if (ignored != probe_blink) {
@@ -4362,7 +4361,6 @@ script:
                   lv_anim_start(&an);
                 };
                 set_blink(val[i], ignored);
-                set_blink(id(lbl_pr_tip_warn), ignored);
               }
             }
           }
@@ -4493,10 +4491,10 @@ script:
             for (int i = 0; i < ble_probe::N_PROBES; i++)
               vis(dots[i], online >= 2 && ble_probe::P[i].state() == ble_probe::CONNECTED);
           }
-          struct RowW { lv_obj_t *box, *bt, *bat, *cap, *body, *fill, *tip, *amb, *warn; };
+          struct RowW { lv_obj_t *box, *bt, *bat, *cap, *body, *fill, *tip, *amb; };
           static RowW rw[2] = {
-              {id(main_probe), id(main_bt1), id(bat_box), id(bat_cap), id(bat_body), id(bat_fill), id(lbl_main_tip), id(lbl_main_amb), id(lbl_main_tip_warn)},
-              {id(main_probe2), id(main_bt2), id(bat_box2), id(bat_cap2), id(bat_body2), id(bat_fill2), id(lbl_main_tip2), id(lbl_main_amb2), id(lbl_main_tip_warn2)}};
+              {id(main_probe), id(main_bt1), id(bat_box), id(bat_cap), id(bat_body), id(bat_fill), id(lbl_main_tip), id(lbl_main_amb)},
+              {id(main_probe2), id(main_bt2), id(bat_box2), id(bat_cap2), id(bat_body2), id(bat_fill2), id(lbl_main_tip2), id(lbl_main_amb2)}};
           static uint32_t prev_bc[2] = {0, 0};
           static int front = 0;           // row in view (0 / 1)
           static int cur = -1;            // slot shown in it
@@ -4521,7 +4519,6 @@ script:
             txt(w.tip, a);
             txt(w.amb, t1);
             bool ignored = pr.tip_ignored();
-            lv_obj_set_hidden(w.warn, !ignored);
             lv_obj_set_style_text_color(w.tip, lv_color_hex(ignored ? 0xFF9A3C : 0xE8EAF0), LV_PART_MAIN);
             if (ignored != ignored_anim[r]) {
               ignored_anim[r] = ignored;
@@ -4548,7 +4545,6 @@ script:
                 lv_anim_start(&an);
               };
               set_blink(w.tip, ignored);
-              set_blink(w.warn, ignored);
             }
             // Charge: small vertical battery, hidden without a charge level
             // (>= 50 % green, >= 20 % amber, below red)
@@ -7097,12 +7093,6 @@ lvgl:
                         text_font: probe_15
                         text_color: 0xE8EAF0
                     - label:
-                        id: lbl_main_tip_warn
-                        text: "\uF06A"
-                        text_font: montserrat_16
-                        text_color: 0xFF9A3C
-                        hidden: true
-                    - label:
                         id: lbl_main_amb
                         text: ""
                         text_font: probe_15
@@ -7193,12 +7183,6 @@ lvgl:
                         text: ""
                         text_font: probe_15
                         text_color: 0xE8EAF0
-                    - label:
-                        id: lbl_main_tip_warn2
-                        text: "\uF06A"
-                        text_font: montserrat_16
-                        text_color: 0xFF9A3C
-                        hidden: true
                     - label:
                         id: lbl_main_amb2
                         text: ""
@@ -11488,14 +11472,6 @@ lvgl:
                         text: ""
                         text_font: txt_12
                         text_color: 0x7D8391
-                    - label:
-                        id: lbl_pr_tip_warn
-                        x: 76
-                        y: 24
-                        text: "\uF06A"
-                        text_font: montserrat_16
-                        text_color: 0xFF9A3C
-                        hidden: true
                     - label:
                         id: lbl_pr_t1
                         x: 14

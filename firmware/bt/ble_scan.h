@@ -1052,11 +1052,10 @@ struct Probe {
   bool addr_random = false;     // random BLE address (last advertisement): no manufacturer
   int company_id = -1;          // Bluetooth company id of its manufacturer data, -1 = none seen
   float temps[N_TEMPS] = {NAN, NAN};   // value 1 (tip...), value 2 (ambient, humidity...)
-  // Ignore a sudden tip jump in an oven-hot environment. This protects the
-  // reading while a probe is outside the meat, for example during a 3-4 min
-  // flip, without letting an anomaly contaminate trend or alarm data.
+  // Ignore a sudden tip jump in any oven state. The ambient reading is only
+  // the probe handle temperature and is not a signal for this anomaly.
+  // This protects the tip reading while the probe is outside the meat.
   float tip_filter_last = NAN;
-  float amb_filter_last = NAN;
   uint32_t tip_filter_last_ms = 0;
   uint32_t tip_hold_until = 0;
   int level = -1;               // K1: voltage in 1/100 V (bytes 4-5); devices sending a %: that %; -1 = none
@@ -1108,12 +1107,10 @@ struct Probe {
     return tip_hold_until != 0 &&
            (int32_t) (esphome::millis() - tip_hold_until) < 0;
   }
-  bool filter_tip_(float &tip, float amb) {
+  bool filter_tip_(float tip) {
     static const uint32_t FILTER_WINDOW_MS = 60000;
     static const uint32_t FILTER_HOLD_MS = 240000;
     static const float TIP_RISE_C = 4.0f;
-    static const float AMB_RISE_C = 2.0f;
-    static const float OVEN_AMB_C = 50.0f;
 
     uint32_t now = esphome::millis();
     if (tip_hold_until != 0) {
@@ -1122,33 +1119,27 @@ struct Probe {
       }
       tip_hold_until = 0;
       tip_filter_last = NAN;
-      amb_filter_last = NAN;
       tip_filter_last_ms = 0;
     }
     if (std::isnan(tip)) return false;
 
-    if (std::isnan(tip_filter_last) || std::isnan(amb_filter_last) ||
-        std::isnan(amb) || tip_filter_last_ms == 0 ||
+    if (std::isnan(tip_filter_last) || tip_filter_last_ms == 0 ||
         now - tip_filter_last_ms > FILTER_WINDOW_MS) {
       tip_filter_last = tip;
-      amb_filter_last = amb;
       tip_filter_last_ms = now;
       return true;
     }
 
     uint32_t dt = now - tip_filter_last_ms;
     float tip_rise = tip - tip_filter_last;
-    float amb_rise = amb - amb_filter_last;
-    if (dt <= FILTER_WINDOW_MS && tip_rise >= TIP_RISE_C &&
-        amb_rise >= AMB_RISE_C && amb >= OVEN_AMB_C) {
+    if (dt <= FILTER_WINDOW_MS && tip_rise >= TIP_RISE_C) {
       tip_hold_until = now + FILTER_HOLD_MS;
       if (tip_hold_until == 0) tip_hold_until = 1;
-      ESP_LOGW("ble", "slot %d: tip jump ignored for 4 min (%.1f C toward %.1f C)", idx, tip_rise, amb);
+      ESP_LOGW("ble", "slot %d: tip jump ignored for 4 min (+%.1f C)", idx, tip_rise);
       return false;
     }
 
     tip_filter_last = tip;
-    amb_filter_last = amb;
     tip_filter_last_ms = now;
     return true;
   }
@@ -1653,7 +1644,7 @@ struct Probe {
     last_seen_ms = last_data_ms = 0;
     rssi = 0;
     for (auto &t : temps) t = NAN;
-    tip_filter_last = amb_filter_last = NAN;
+    tip_filter_last = NAN;
     tip_filter_last_ms = tip_hold_until = 0;
     tip_range = 0;
     tip_last_ok = NAN;
@@ -1747,7 +1738,7 @@ struct Probe {
     }
     bool tip_accepted = true;
     if ((caps == CAP_TIP_AMB || caps == CAP_CH) && !std::isnan(temps[0])) {
-      tip_accepted = filter_tip_(temps[0], temps[1]);
+      tip_accepted = filter_tip_(temps[0]);
     }
     if (tip_accepted) check_alarm_();
     // Every frame received counts as a battery reading (whatever the rate of
@@ -1865,7 +1856,7 @@ struct Probe {
     amb_floor = amb <= 160;
     // Tip alarm (out of range of the K1: above ~99 °C / below ~0 °C count too)
     if (tip_range == 0) {
-      bool tip_accepted = filter_tip_(temps[0], temps[1]);
+      bool tip_accepted = filter_tip_(temps[0]);
       if (tip_accepted) {
         tip_last_ok = temps[0];
         check_alarm_(0);
