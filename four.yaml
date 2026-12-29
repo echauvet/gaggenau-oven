@@ -230,7 +230,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.77"
+    version: "1.2.79"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -4227,6 +4227,7 @@ script:
           lv_obj_update_layout(id(lbl_errors));
           lv_obj_align_to(id(lbl_changes_t), id(lbl_errors), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
           lv_obj_align_to(id(info_changes), id(lbl_changes_t), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 6);
+          lv_obj_align_to(id(info_actions), id(info_changes), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
 
   # ---- Bluetooth probe page (ble_scan.h) ---------------------------------------
   # State of the paired probe, temperatures, raw data, scan and device list
@@ -12556,60 +12557,74 @@ lvgl:
                   text_font: txt_12
                   text_line_space: 3
                   text_color: 0x9AA0AD
-
-        - button:
-            id: btn_reset
-            x: 8
-            y: 200
-            width: 464
-            height: 52
-            radius: 26
-            bg_color: 0x3A1418
-            border_width: 1
-            border_color: 0xFF4D5E
-            shadow_width: 0
-            pressed:
-              bg_color: 0x4A1A20
-            checked:
-              bg_color: 0xE0263A
-              border_width: 0
-              shadow_color: 0xE0263A
-              shadow_width: 24
-              shadow_opa: 50%
-            widgets:
-              - label:
-                  id: lbl_reset
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_RESET_ALL));"
-                  text_font: txt_14
-                  text_color: 0xFFFFFF
-                  text_letter_space: 2
-            on_click:
-              - script.execute: reset_press
-        # Restart (2nd press within 5 s): cooking resumed after it
-        - button:
-            id: btn_reboot
-            x: 8
-            y: 260
-            width: 464
-            height: 52
-            radius: 26
-            bg_color: 0x1E222B
-            border_width: 1
-            border_color: 0x3A3F4A
-            shadow_width: 0
-            pressed:
-              bg_color: 0x2A2F3A
-            checked:
-              bg_color: 0x3A3F4A
-              border_color: 0xC9CDD6
-            widgets:
-              - label:
-                  id: lbl_reboot
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_REBOOT));"
-                  text_font: txt_14
-                  text_color: 0xE8EAF0
-                  text_letter_space: 2
-            on_click:
-              - script.execute: reboot_press
+              # End of the scroll: maintenance actions on one line
+              - obj:
+                  id: info_actions
+                  x: 16
+                  y: 1500
+                  width: 432
+                  height: 52
+                  pad_all: 0
+                  radius: 0
+                  bg_opa: TRANSP
+                  border_width: 0
+                  scrollable: false
+                  clickable: false
+                  widgets:
+                    - button:
+                        id: btn_reset
+                        x: 0
+                        y: 0
+                        width: 210
+                        height: 52
+                        radius: 26
+                        bg_color: 0x3A1418
+                        border_width: 1
+                        border_color: 0xFF4D5E
+                        shadow_width: 0
+                        pressed:
+                          bg_color: 0x4A1A20
+                        checked:
+                          bg_color: 0xE0263A
+                          border_width: 0
+                          shadow_color: 0xE0263A
+                          shadow_width: 24
+                          shadow_opa: 50%
+                        widgets:
+                          - label:
+                              id: lbl_reset
+                              align: CENTER
+                              width: 190
+                              long_mode: CLIP
+                              text: !lambda "return std::string(tr(S_RESET_ALL));"
+                              text_font: txt_12
+                              text_color: 0xFFFFFF
+                              text_letter_space: 1
+                        on_click:
+                          - script.execute: reset_press
+                    - button:
+                        id: btn_reboot
+                        x: 222
+                        y: 0
+                        width: 210
+                        height: 52
+                        radius: 26
+                        bg_color: 0x1E222B
+                        border_width: 1
+                        border_color: 0x3A3F4A
+                        shadow_width: 0
+                        pressed:
+                          bg_color: 0x2A2F3A
+                        checked:
+                          bg_color: 0x3A3F4A
+                          border_color: 0xC9CDD6
+                        widgets:
+                          - label:
+                              id: lbl_reboot
+                              align: CENTER
+                              text: !lambda "return std::string(tr(S_REBOOT));"
+                              text_font: txt_12
+                              text_color: 0xE8EAF0
+                              text_letter_space: 1
+                        on_click:
+                          - script.execute: reboot_press
