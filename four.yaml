@@ -230,7 +230,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.68"
+    version: "1.2.76"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -4332,6 +4332,37 @@ script:
             if (fresh && sensor && i == 1 && !std::isnan(pr.temps[1]))
               snprintf(v, sizeof(v), "%.0f", pr.temps[1]);
             txt(val[i], v);
+            if (i == 0) {
+              bool ignored = pr.tip_ignored();
+              lv_obj_set_style_text_color(val[i], lv_color_hex(ignored ? 0xFF9A3C : 0xE8EAF0), LV_PART_MAIN);
+              static bool probe_blink = false;
+              if (ignored != probe_blink) {
+                probe_blink = ignored;
+                auto set_blink = [](lv_obj_t *o, bool on) {
+                  lv_anim_delete(o, nullptr);
+                  if (!on) {
+                    lv_obj_set_style_text_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+                    return;
+                  }
+                  lv_anim_t an;
+                  lv_anim_init(&an);
+                  lv_anim_set_var(&an, o);
+                  lv_anim_set_exec_cb(&an, [](void *p, int32_t v) {
+                    lv_obj_t *o = (lv_obj_t *) p;
+                    lv_opa_t c = lv_obj_get_style_text_opa(o, LV_PART_MAIN);
+                    lv_opa_t q = opa_step(o, v, c);
+                    if (q != c) lv_obj_set_style_text_opa(o, q, LV_PART_MAIN);
+                  });
+                  lv_anim_set_values(&an, LV_OPA_COVER, LV_OPA_20);
+                  lv_anim_set_duration(&an, 1200);
+                  lv_anim_set_reverse_duration(&an, 1200);
+                  lv_anim_set_path_cb(&an, lv_anim_path_ease_in_out);
+                  lv_anim_set_repeat_count(&an, LV_ANIM_REPEAT_INFINITE);
+                  lv_anim_start(&an);
+                };
+                set_blink(val[i], ignored);
+              }
+            }
           }
           // Probe charge: icon, % and, for a K1, the battery voltage (LTO cell)
           // (smoothed, like the %); a % sent by the device: that % as sent
@@ -4468,6 +4499,7 @@ script:
           static int front = 0;           // row in view (0 / 1)
           static int cur = -1;            // slot shown in it
           static uint32_t t_next = 0;     // next scroll
+          static bool ignored_anim[2] = {false, false};
           // One row filled with the values of slot i
           auto fill = [&](int r, int i) {
             RowW &w = rw[r];
@@ -4486,6 +4518,34 @@ script:
             else                                   snprintf(a, sizeof(a), "%s", t0);
             txt(w.tip, a);
             txt(w.amb, t1);
+            bool ignored = pr.tip_ignored();
+            lv_obj_set_style_text_color(w.tip, lv_color_hex(ignored ? 0xFF9A3C : 0xE8EAF0), LV_PART_MAIN);
+            if (ignored != ignored_anim[r]) {
+              ignored_anim[r] = ignored;
+              auto set_blink = [](lv_obj_t *o, bool on) {
+                lv_anim_delete(o, nullptr);
+                if (!on) {
+                  lv_obj_set_style_text_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+                  return;
+                }
+                lv_anim_t an;
+                lv_anim_init(&an);
+                lv_anim_set_var(&an, o);
+                lv_anim_set_exec_cb(&an, [](void *p, int32_t v) {
+                  lv_obj_t *o = (lv_obj_t *) p;
+                  lv_opa_t c = lv_obj_get_style_text_opa(o, LV_PART_MAIN);
+                  lv_opa_t q = opa_step(o, v, c);
+                  if (q != c) lv_obj_set_style_text_opa(o, q, LV_PART_MAIN);
+                });
+                lv_anim_set_values(&an, LV_OPA_COVER, LV_OPA_20);
+                lv_anim_set_duration(&an, 1200);
+                lv_anim_set_reverse_duration(&an, 1200);
+                lv_anim_set_path_cb(&an, lv_anim_path_ease_in_out);
+                lv_anim_set_repeat_count(&an, LV_ANIM_REPEAT_INFINITE);
+                lv_anim_start(&an);
+              };
+              set_blink(w.tip, ignored);
+            }
             // Charge: small vertical battery, hidden without a charge level
             // (>= 50 % green, >= 20 % amber, below red)
             float p = pr.battery_pct();
