@@ -258,7 +258,8 @@ tests/                  validate.py (+ perf_baseline.json), screenshots.py (capt
                         mcp_smoke.py (serveur MCP en lecture seule), i18n_check.py, ui_check.py (pages, tailles des boutons,
                         guide), ble_fuzz.py + host/ (décodeurs Bluetooth bombardés de trames abîmées ; sur ech-build :
                         `PYTHONPATH=~/hosttools/zig CXX="…/venv/bin/python -m ziglang c++"`)
-                        test_mcp_safety.py, test_tip_filter.py (unittest, sans le four)
+                        test_mcp_safety.py, test_tip_filter.py (unittest, sans le four), portal_shots.py (captures du
+                        portail captif pour le README et le guide, playwright, sans le four)
 mcp/                    serveur MCP (pilotage par IA), .mcp.json à la racine
 docs/                   images du README ; home-assistant/ (script d'arrêt et phrases vocales) ; user-guide/ = guide PDF 9 langues (textes `guide_text.py`,
                         `gen_user_guide.py` reportlab + pikepdf, captures `screenshots/`, voir son README)

@@ -77,6 +77,9 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
     <td align="center"><img src="docs/user-guide/screenshots/uk_order.png" alt="Remote control window in Ukrainian."><br><sub>Українська</sub></td>
     <td align="center"><img src="docs/user-guide/screenshots/de_order.png" alt="Remote control window in German: FERNSTEUERUNG."><br><sub>Deutsch</sub></td>
   </tr>
+  <tr>
+    <td align="center" colspan="3"><img src="docs/images/portal.png" width="720" alt="Captive portal on a phone, three steps: language, oven name and list of networks; then the password of the chosen network; then the confirmation that the oven is connecting."><br><sub>Captive portal on the phone, without a known network (English or French)</sub></td>
+  </tr>
 </table>
 
 ## Wiring and hardware status
@@ -168,6 +171,7 @@ mcp/             AI control server
 | Builder Python: `python -I tests/validate.py` | checks the flashed oven: firmware, health, pages, actions and log |
 | Builder Python: `python -I tests/validate.py --quick` | firmware, health and essential entities only |
 | `python tests/screenshots.py out/ fr de` | screenshots per language from an instrumented build |
+| `python tests/portal_shots.py` | pictures of the captive portal, without the oven (needs `playwright`) |
 | `python tests/ui_check.py` | static checks: pages, button sizes, release notes, user guide |
 | `python tests/i18n_check.py` | static checks of the on-screen texts in the nine languages |
 | `python -m unittest discover -s tests` | MCP confirmations and Bluetooth tip filter (needs `mcp/requirements.txt`) |

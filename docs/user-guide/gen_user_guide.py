@@ -69,10 +69,12 @@ TITLE_LINKS = {
     "main": ["setpoint", "probe", "elements", "setpoint", "cook", "menu"],
     "trouble": ["alert", "info", "elements", "wifi", "probe", "menu", "wifi", "info"]}
 ONE_SHOT_W = SHOT_W * 0.84                 # a screenshot alone, beside its text
+PHONE_W = 31 * mm                          # captive portal on a phone (390x900), two of them beside the Wi-Fi text
+PORTAL_FR = ("fr", "als")                  # the portal is in French or English: English for the other languages
 
 FONTS = Path("C:/Windows/Fonts")
 for name, file in (("Body", "segoeui.ttf"), ("Body-Bold", "seguisb.ttf"), ("Body-Italic", "segoeuii.ttf"),
-                   ("Body-Light", "segoeuil.ttf")):
+                   ("Body-Light", "segoeuil.ttf"), ("Signs", "seguisym.ttf")):
     pdfmetrics.registerFont(TTFont(name, str(FONTS / file)))
 pdfmetrics.registerFontFamily("Body", normal="Body", bold="Body-Bold", italic="Body-Italic",
                               boldItalic="Body-Bold")
@@ -129,6 +131,7 @@ def fill(text: str, labels: dict, lang: str, section: str) -> str:
         quoted = f"<b>{escape(labels[m.group(1)])}</b>"
         return link(quoted, lang, LABEL_LINKS.get(m.group(1)), section)
     text = re.sub(r"\{(\w+)\}", label, escape(text))
+    text = text.replace("▶", '<font name="Signs">▶</font>')   # not in Segoe UI
     return re.sub(r"http://[\d.]+\d", lambda m: f'<a href="{m.group(0)}" {LINK}>{m.group(0)}</a>', text)
 
 
@@ -341,10 +344,10 @@ class Guide(BaseDocTemplate):
                 self.contents = T[flowable.key.removeprefix("lang_")]["contents"]
 
 
-def screenshot(path: Path, width: float) -> Table:
+def screenshot(path: Path, width: float, ratio: float = 320 / 480) -> Table:
     """Screenshot with a thin black bezel, like the glass of the real screen."""
-    img = Image(str(path), width=width, height=width * 320 / 480)
-    t = Table([[img]], colWidths=[width + 3], rowHeights=[width * 320 / 480 + 3])
+    img = Image(str(path), width=width, height=width * ratio)
+    t = Table([[img]], colWidths=[width + 3], rowHeights=[width * ratio + 3])
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.black), ("LEFTPADDING", (0, 0), (-1, -1), 1.5),
                            ("RIGHTPADDING", (0, 0), (-1, -1), 1.5), ("TOPPADDING", (0, 0), (-1, -1), 1.5),
                            ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))
@@ -416,9 +419,22 @@ def section_body(key: str, kind: str, text, shots: list, lang: str, labels: dict
                   for n, (title, body) in enumerate(text[1:], 1)),
                 *shots_row(shots, lang, shot_dir)]
     par = Paragraph(fill(text, labels, lang, key), ST["body"])
+    if kind == "phone":   # text over its screenshot on the left, the two steps on the phone on the right
+        phones = [screenshot(p, PHONE_W, 900 / 390) for p in portal_shots(lang, shot_dir)]
+        gap = 3 * mm
+        right = Table([phones], colWidths=[PHONE_W + 3 + gap, PHONE_W + 3], hAlign="LEFT")
+        right.setStyle(TableStyle([(f"{side}PADDING", (0, 0), (-1, -1), 0) for side in ("LEFT", "RIGHT", "TOP", "BOTTOM")]))
+        left = [par, Spacer(1, 2 * mm), screenshot(shot_dir / f"{lang}_{shots[0]}.png", ONE_SHOT_W)]
+        left[-1].hAlign = "LEFT"
+        return [side_by_side(left, right, 2 * (PHONE_W + 3) + gap), Spacer(1, 2)]
     if len(shots) == 1:   # text on the left, its screenshot on the right
         return [side_by_side(par, screenshot(shot_dir / f"{lang}_{shots[0]}.png", ONE_SHOT_W), ONE_SHOT_W + 3), Spacer(1, 2)]
     return [par, *shots_row(shots, lang, shot_dir)]
+
+
+def portal_shots(lang: str, shot_dir: Path) -> list:
+    """Captive portal: list of networks, then password."""
+    return [shot_dir / f"portal_{'fr' if lang in PORTAL_FR else 'en'}_{step}.png" for step in ("list", "password")]
 
 
 def shots_row(shots: list, lang: str, shot_dir: Path) -> list:
@@ -441,6 +457,7 @@ def story(shot_dir: Path, version: str, date: str, pages: dict) -> list:
     labels = i18n_labels()
     missing = [f"{lang}_{shot}.png" for lang in ORDER for *_, shots in SECTIONS for shot in shots
                if not (shot_dir / f"{lang}_{shot}.png").exists()]
+    missing += sorted({p.name for lang in ORDER for p in portal_shots(lang, shot_dir) if not p.exists()})
     if missing:
         sys.exit("missing screenshots: " + ", ".join(missing))
     s = [Spacer(1, 22 * mm), Paragraph("Gaggenau Oven", ST["cover_t"]),

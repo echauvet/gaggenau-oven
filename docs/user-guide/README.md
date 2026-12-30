@@ -24,3 +24,9 @@ New captures (instrumented build flashed on the oven):
 ```bash
 python -I tests/screenshots.py docs/user-guide/screenshots
 ```
+
+Captive portal on a phone (`portal_<fr|en>_*.png`, no oven needed; see the top of the script):
+
+```bash
+python tests/portal_shots.py
+```
