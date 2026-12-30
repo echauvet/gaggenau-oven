@@ -31,12 +31,13 @@
 #   - Control: climate PID "regulator" -> power 0..1 (pid_u) -> minimum-duration
 #     modulation (interval 1 s) -> emulated relays (relay_convection/grill/bottom)
 #     -> physical relays, only in real mode with a valid probe.
-#   - States: off -> preheat -> cooking (timer) -> cooling.
+#   - States: off -> preheat -> cooking (timer) -> cooling (until the oven is
+#     below hot_c, 50 °C; the user guide gives this value too).
 #     The logic is centralized in the update_state script (called on each
 #     temperature reading, i.e. once per second).
 #   - LVGL screens: sleep (clock), main (gauge, state, modes, timer,
-#     start/stop), setpoint, timer, settings menu (tiles) -> Screen, Sound,
-#     Theme, Oven, Wi-Fi, BT probe, Info; language, time setting, alert,
+#     start/stop), setpoint, timer, settings menu (tiles) -> Display, Sound,
+#     Theme, Date and time, Probe, Wi-Fi, Power, Info; language, alert,
 #     autotune and OTA update progress.
 #   - Home Assistant: full control, readings, settings and diagnostics.
 #     API and OTA without encryption.
@@ -47,6 +48,8 @@
 #   changelog.h   main changes of this release (Info page)
 #   ble_scan.h    Bluetooth devices: pairing, scan, decoding, battery, alarms
 #   ble_link.h    connected Bluetooth devices: protocol found from their services
+#   tip_filter.h  sudden false jumps of a Bluetooth tip temperature left out
+#   mem_guard.h   RAM / PSRAM guards: reserve, low-memory log, last-resort restart
 #   wifi_ui.h     Wi-Fi page: remembered networks, scan, connect / forget, off
 #   fast_slide.h  page slides with snapshots, screen_shown()
 #   bl_fade.h     fades done with the backlight
@@ -54,7 +57,11 @@
 #   beep.h        end-of-preheat sound: plain "bip  biiiiip" oven beep
 #   errors.h      log of the last 10 errors (Info page)
 #   gestures.h    swipes between pages
+#   touch_assist.h  touch made tolerant for big or dry fingers
+#   mode_icons.h  animated fan and heating element icons of the main screen
+#   reminders.h   reminders sent through the API (notify action)
 #   charts.h      Info page charts (temperature, requested power)
+#   chart_raster.h  draws these charts straight into their image
 #   sysinfo.h     system information, CPU load (Info page)
 #   snow.h        Christmas snow (cooling and sleep screen)
 #   pid_autotune.h  PID autotune tracking / cancellation
@@ -77,7 +84,7 @@
 #                 and lvgl_dual_core
 #
 #  BUILD
-#   ESPHome 2026.11 (ESP-IDF 5.5). Updates over OTA. A change affecting
+#   ESPHome 2026.12.1 (ESP-IDF 6.1.1). Updates over OTA. A change affecting
 #   the bootloader (e.g. flash_mode) requires a cable flash (DEBUG connector).
 # =============================================================================
 

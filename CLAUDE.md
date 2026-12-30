@@ -119,8 +119,8 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   remplacés par des exemples : dépôt public), `tests/screenshots.py`. Clavier LVGL aligné en bas par défaut → `align: TOP_LEFT`.
   Lancement des tests : `validate.py` affiche d'abord une pastille bleue « toucher pour lancer » (`diag_ui arm`),
   départ à l'appui ou seul après 60 s (`START_AFTER_S`).
-  **Menu Réglages** (`page_settings_menu`, 1.1.80) : balayage depuis l'écran principal → grille de 7
-  tuiles (Écran, Son, Thème, Four, Wi-Fi, Sonde BT, Infos), icônes Montserrat 28 couleur d'accent,
+  **Menu Réglages** (`page_settings_menu`, 1.1.80) : balayage depuis l'écran principal → grille de 8
+  tuiles (Écran, Son, Thème, Date et heure, Sonde, Wi-Fi, Puissance, Infos), icônes Montserrat 28 couleur d'accent,
   ligne d'état sous chaque tuile (`menu_refresh`, 1/s), fondu `fade_ms` vers la page ; les pages
   gardent onglets et balayages, leur flèche retour (et balayage droite de Écran) revient au menu ;
   Wi-Fi / sonde ouverts depuis le menu y reviennent (`sub_return`, script `close_hub`).
@@ -240,13 +240,14 @@ instrumentation.yaml    package de diagnostic (ligne `instrumentation:` de `pack
 secrets.yaml            hors dépôt
 firmware/               en-têtes C++ inclus par four.yaml (`includes:`), par domaine
   core/                 i18n.h (textes, 9 langues), changelog.h, instrumentation.h, early_boot.h,
-                        oven_name.h, sysinfo.h, errors.h, lv_prof_hooks.h, draw_prof.h
+                        oven_name.h, sysinfo.h, errors.h, mem_guard.h, lv_prof_hooks.h, draw_prof.h
   oven/                 resume.h, reboot_keep.h, pid_autotune.h, energy.h, charts.h, chart_raster.h
   bt/                   ble_scan.h (sondes, batterie, apprentissage), ble_link.h (connexions),
+                        tip_filter.h (hausse de pointe ≥ 4 °C en moins de 60 s : lectures ignorées 4 min),
                         oui.h + oui_table.h (fabricant d'après la MAC)
   ui/                   fast_slide.h, anim_step.h (label_set, opa_step), bl_fade.h, gestures.h,
                         splash.h, ota_view.h, perf_overlay.h, snow.h, wifi_ui.h, diag_pill.h, order_toast.h,
-                        touch_assist.h, mode_icons.h
+                        reminders.h, touch_assist.h, mode_icons.h
   audio/                beep.h, click.h, chime.h (inutilisé)
 esphome_ext/            copies locales de composants ESPHome (font, captive_portal, lvgl_dual_core)
 components/             lvgl_simd_esp32s3 (dessin SIMD)
@@ -257,8 +258,9 @@ tests/                  validate.py (+ perf_baseline.json), screenshots.py (capt
                         mcp_smoke.py (serveur MCP en lecture seule), i18n_check.py, ui_check.py (pages, tailles des boutons,
                         guide), ble_fuzz.py + host/ (décodeurs Bluetooth bombardés de trames abîmées ; sur ech-build :
                         `PYTHONPATH=~/hosttools/zig CXX="…/venv/bin/python -m ziglang c++"`)
+                        test_mcp_safety.py, test_tip_filter.py (unittest, sans le four)
 mcp/                    serveur MCP (pilotage par IA), .mcp.json à la racine
-docs/                   images du README ; user-guide/ = guide PDF 9 langues (textes `guide_text.py`,
+docs/                   images du README ; home-assistant/ (script d'arrêt et phrases vocales) ; user-guide/ = guide PDF 9 langues (textes `guide_text.py`,
                         `gen_user_guide.py` reportlab + pikepdf, captures `screenshots/`, voir son README)
 ```
 
@@ -270,7 +272,8 @@ docs/                   images du README ; user-guide/ = guide PDF 9 langues (te
   Guide : après de nouvelles captures dans `docs/user-guide/screenshots`, `gen_user_guide.py` avec
   `C:\esphb\tools\pdfvenv\Scripts\python.exe` (reportlab, pikepdf ; métadonnées
   ENENSYS imposées par l'organisation, réécriture qpdf ; sections typées, étapes / repères / dépannage et renvois cliquables : `SECTIONS`, `MARKS`, `LABEL_LINKS`,
-  `TITLE_LINKS` ; 6 pages par langue ; `ui_check.py` ensuite ; un même mot pour une même chose à l'écran et dans le guide). Fichiers du dépôt en **LF** : écrire les patchs avec
+  `TITLE_LINKS` ; 6 pages par langue ; `ui_check.py` ensuite ; un même mot pour une même chose à l'écran et dans le guide ;
+  « REFROIDISSEMENT jusqu'à moins de 50 °C » = `hot_c` de `four.yaml`, à changer ensemble dans les 9 langues). Fichiers du dépôt en **LF** : écrire les patchs avec
   `read_bytes`/`write_bytes` (`write_text` sous Windows passe en CRLF).
 
 ## Règles de code (consigne de l'utilisateur, 2026-12-12)

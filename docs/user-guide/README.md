@@ -16,6 +16,9 @@ Rebuild (needs `pip install reportlab pikepdf tzdata`):
 python docs/user-guide/gen_user_guide.py docs/user-guide/screenshots
 ```
 
+The guide says that COOLING is shown until the oven is below 50 °C: this is `hot_c` in `four.yaml`.
+Change both together (one sentence per language in `guide_text.py`).
+
 New captures (instrumented build flashed on the oven):
 
 ```bash

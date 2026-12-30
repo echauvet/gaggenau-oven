@@ -41,7 +41,7 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 
 | | |
 |---|---|
-| 🔥 **Cooking** | setpoint, preheat, timer, convection / bottom / grill chosen on the main screen, PID with autotune, resume after a power cut |
+| 🔥 **Cooking** | setpoint, preheat, timer, convection / bottom / grill chosen on the main screen, PID with autotune, resume after a power cut, COOLING shown until the oven is below 50 °C |
 | 🌡️ **Bluetooth** | up to 3 probes or sensors (K1, iBBQ, MEATER, BTHome, Xiaomi…), unknown ones learned, battery life, tip alarm |
 | 🖥️ **Screen** | made for big or dry fingers: large buttons, − / + instead of sliders, wheels for the time; 9 languages, themes, charts, sleep clock, date and time without network, smooth page transitions |
 | 📶 **Network** | Wi-Fi kept on the device, captive portal, OTA, Home Assistant |
@@ -169,6 +169,10 @@ mcp/             AI control server
 | Builder Python: `python -I tests/validate.py --quick` | firmware, health and essential entities only |
 | `python tests/screenshots.py out/ fr de` | screenshots per language from an instrumented build |
 | `python tests/ui_check.py` | static checks: pages, button sizes, release notes, user guide |
+| `python tests/i18n_check.py` | static checks of the on-screen texts in the nine languages |
+| `python -m unittest discover -s tests` | MCP confirmations and Bluetooth tip filter (needs `mcp/requirements.txt`) |
+| `python tests/mcp_smoke.py` | MCP server against the oven, read only |
+| `python docs/user-guide/gen_user_guide.py docs/user-guide/screenshots` | rebuilds the [user guide](docs/user-guide/README.md) |
 | `python tests/ble_fuzz.py` (Linux, C++ compiler) | millions of damaged Bluetooth frames against the decoders |
 
 Production builds comment out the `instrumentation` package at the top of
