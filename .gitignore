@@ -14,3 +14,4 @@ __pycache__/
 /chime_preview.wav
 # - MCP server: self-signed TLS certificate and its private key
 mcp/certs/
+docs/user-guide/Gaggenau_Oven_User_Guide - Copie.pdf
