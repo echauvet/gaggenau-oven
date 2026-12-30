@@ -233,7 +233,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.3.0"
+    version: "1.3.1"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -2979,7 +2979,7 @@ select:
     name: "Display language"
     icon: mdi:translate
     entity_category: config
-    options: ["Français", "English", "Deutsch", "Elsässisch", "Español", "Português", "Italiano", "Hrvatski",
+    options: ["English", "Elsässisch", "Français", "Deutsch", "Español", "Português", "Italiano", "Hrvatski",
               "Українська"]
     update_interval: 2s    # selects: shown at once in Home Assistant
     lambda: |-
@@ -3365,7 +3365,6 @@ script:
 
           // Info page charts
           lv_obj_set_style_line_color(id(g_l_temp)->obj, A, LV_PART_MAIN);
-          lv_obj_set_style_line_color(id(g_l_demand)->obj, L, LV_PART_MAIN);
           charts_restyle();   // redraw the chart images in the new colors (update_info below)
 
           // Spectrum: knob in the custom color when active, white otherwise
@@ -9233,7 +9232,7 @@ lvgl:
         - label:
             align: TOP_MID
             y: 22
-            text: "Langue  ·  Language  ·  Sprache  ·  Idioma  ·  Lingua  ·  Jezik  ·  Мова"
+            text: "Language  ·  Langue  ·  Sprache  ·  Idioma  ·  Lingua  ·  Jezik  ·  Мова"
             text_font: txt_14
             text_color: 0xC9CDD6
         - obj:
@@ -9244,38 +9243,11 @@ lvgl:
             bg_color: 0x3A3F4A
             border_width: 0
             radius: 0
-        - button:
-            id: lp_0
-            x: 20
-            y: 78
-            width: 140
-            height: 66
-            radius: 18
-            bg_color: 0x161920
-            border_width: 1
-            border_color: 0x3A3F4A
-            shadow_width: 0
-            pressed:
-              bg_color: 0x22262F
-            widgets:
-              - label:
-                  align: CENTER
-                  y: -9
-                  text: !lambda "return std::string(LANG_NAMES[0]);"
-                  text_font: txt_16
-                  text_color: 0xFFFFFF
-              - label:
-                  align: CENTER
-                  y: 14
-                  text: !lambda "return std::string(LANG_CODES[0]);"
-                  text_font: txt_12
-                  text_color: 0x8A8F98
-                  text_letter_space: 3
-            on_click:
-              - script.execute: { id: lang_pick, lang: 0 }
+        # Same order as the user guide; lp_N keeps the number of its language
+        # (LANG_* of i18n.h, also saved in flash)
         - button:
             id: lp_1
-            x: 170
+            x: 20
             y: 78
             width: 140
             height: 66
@@ -9303,38 +9275,9 @@ lvgl:
             on_click:
               - script.execute: { id: lang_pick, lang: 1 }
         - button:
-            id: lp_2
-            x: 320
-            y: 78
-            width: 140
-            height: 66
-            radius: 18
-            bg_color: 0x161920
-            border_width: 1
-            border_color: 0x3A3F4A
-            shadow_width: 0
-            pressed:
-              bg_color: 0x22262F
-            widgets:
-              - label:
-                  align: CENTER
-                  y: -9
-                  text: !lambda "return std::string(LANG_NAMES[2]);"
-                  text_font: txt_16
-                  text_color: 0xFFFFFF
-              - label:
-                  align: CENTER
-                  y: 14
-                  text: !lambda "return std::string(LANG_CODES[2]);"
-                  text_font: txt_12
-                  text_color: 0x8A8F98
-                  text_letter_space: 3
-            on_click:
-              - script.execute: { id: lang_pick, lang: 2 }
-        - button:
             id: lp_3
-            x: 20
-            y: 154
+            x: 170
+            y: 78
             width: 140
             height: 66
             radius: 18
@@ -9360,6 +9303,64 @@ lvgl:
                   text_letter_space: 3
             on_click:
               - script.execute: { id: lang_pick, lang: 3 }
+        - button:
+            id: lp_0
+            x: 320
+            y: 78
+            width: 140
+            height: 66
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x3A3F4A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  align: CENTER
+                  y: -9
+                  text: !lambda "return std::string(LANG_NAMES[0]);"
+                  text_font: txt_16
+                  text_color: 0xFFFFFF
+              - label:
+                  align: CENTER
+                  y: 14
+                  text: !lambda "return std::string(LANG_CODES[0]);"
+                  text_font: txt_12
+                  text_color: 0x8A8F98
+                  text_letter_space: 3
+            on_click:
+              - script.execute: { id: lang_pick, lang: 0 }
+        - button:
+            id: lp_2
+            x: 20
+            y: 154
+            width: 140
+            height: 66
+            radius: 18
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x3A3F4A
+            shadow_width: 0
+            pressed:
+              bg_color: 0x22262F
+            widgets:
+              - label:
+                  align: CENTER
+                  y: -9
+                  text: !lambda "return std::string(LANG_NAMES[2]);"
+                  text_font: txt_16
+                  text_color: 0xFFFFFF
+              - label:
+                  align: CENTER
+                  y: 14
+                  text: !lambda "return std::string(LANG_CODES[2]);"
+                  text_font: txt_12
+                  text_color: 0x8A8F98
+                  text_letter_space: 3
+            on_click:
+              - script.execute: { id: lang_pick, lang: 2 }
         - button:
             id: lp_4
             x: 170
