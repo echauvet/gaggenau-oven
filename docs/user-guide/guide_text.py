@@ -1,4 +1,4 @@
-"""User guide texts, one entry per language (order of the firmware's LANG_*).
+"""User guide texts, one entry per language (ORDER, at the end = order in the guide).
 {KEY} placeholders are screen labels taken from firmware/core/i18n.h (S_KEY),
 so the guide always quotes the screen exactly."""
 
@@ -647,4 +647,5 @@ T["uk"] = {
                "не гріти понад нього. Після вимкнення живлення до 10 хв готування, що триває, продовжується."),
 }
 
-ORDER = ["fr", "en", "de", "als", "es", "pt", "it", "hr", "uk"]   # LANG_* order of the firmware
+I18N_ORDER = ["fr", "en", "de", "als", "es", "pt", "it", "hr", "uk"]   # columns of firmware/core/i18n.h (LANG_*)
+ORDER = ["en", "als", "fr", "de", "es", "pt", "it", "hr", "uk"]        # order of the guide
