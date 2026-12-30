@@ -9,6 +9,8 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Texts: same words everywhere, mistakes fixed.",
+    "- User guide: cooking step by step, safety, troubleshooting.",
     "- Languages: English, Alsatian, French and German first.",
     "- Info: PID demand curve gray again, like its legend.",
     "- Info: answers at once while cooking (charts drawn 20x faster).",

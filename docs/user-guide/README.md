@@ -1,7 +1,8 @@
 # User guide
 
 **[Gaggenau_Oven_User_Guide.pdf](Gaggenau_Oven_User_Guide.pdf)** — printable A4 guide, nine languages
-in one file (clickable contents with a picture per language, PDF bookmarks, each language starting on a right-hand page for double-sided printing).
+in one file (clickable contents with a picture per language, PDF bookmarks, each language starting on a right-hand page for double-sided printing). Safety, first power-up,
+cooking step by step, every screen, troubleshooting: six pages per language, and every reference to another chapter is a link.
 
 | File | Role |
 |---|---|

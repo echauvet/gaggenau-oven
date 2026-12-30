@@ -49,10 +49,10 @@ def main() -> int:
     i18n = (ROOT / "firmware/core/i18n.h").read_text(encoding="utf-8")
     bad += [f"guide label S_{k}: not in i18n.h" for k in LABELS if f"X(S_{k}," not in i18n]
     for lang in ORDER:
-        bad += [f"guide [{lang}]: section {k} missing" for k, _ in SECTIONS if k not in T[lang]]
+        bad += [f"guide [{lang}]: section {k} missing" for k, *_ in SECTIONS if k not in T[lang]]
         used_labels = set(re.findall(r"\{([A-Z_0-9]+)\}", str(T[lang])))
         bad += [f"guide [{lang}]: {k} not in LABELS" for k in sorted(used_labels - set(LABELS))]
-        shots = [f"{lang}_{s}.png" for _, names in SECTIONS for s in names]
+        shots = [f"{lang}_{s}.png" for *_, names in SECTIONS for s in names]
         bad += [f"guide: {s} missing" for s in shots if not (ROOT / "docs/user-guide/screenshots" / s).exists()]
 
     print("\n".join(bad[:40]) + ("\n" if bad else "") + f"ui: {len(pages)} pages, {buttons} buttons, {len(bad)} problem(s)")

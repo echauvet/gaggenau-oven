@@ -1,651 +1,643 @@
-"""User guide texts, one entry per language (ORDER, at the end = order in the guide).
+"""User guide texts, one entry per language (ORDER = order in the guide).
 {KEY} placeholders are screen labels taken from firmware/core/i18n.h (S_KEY),
-so the guide always quotes the screen exactly."""
+so the guide always quotes the screen exactly. One word per thing: the probe,
+the target temperature... keep the name they have on the screen."""
 
-# Sections: key, screenshots (tests/screenshots.py names).
-# A section text is a string, or [lead, (step title, step text), ...] for
-# numbered steps (first power-up).
+I18N_ORDER = ["fr", "en", "de", "als", "es", "pt", "it", "hr", "uk"]   # columns of firmware/core/i18n.h (LANG_*)
+ORDER = ["en", "als", "fr", "de", "es", "pt", "it", "hr", "uk"]        # order of the guide
+
+# Sections: key, kind of text, screenshots (tests/screenshots.py names).
+#   text    a paragraph
+#   steps   [lead, (title, text), ...]   numbered
+#   bullets [text, ...]
+#   legend  [(title, text), ...]         numbers of the marks on the screenshot (gen_user_guide.py, MARKS)
+#   table   [(problem, what to do), ...]
 SECTIONS = [
-    ("first", ["lang", "settime_first"]),
-    ("main", ["main"]),
-    ("setpoint", ["setpoint", "timer"]),
-    ("elements", ["power"]),
-    ("probe", ["probe"]),
-    ("alarm", ["alarm"]),
-    ("menu", ["menu", "settings"]),
-    ("sound", ["sound", "theme"]),
-    ("wifi", ["wifi"]),
-    ("time", ["settime", "sleep"]),
-    ("remote", ["order"]),
-    ("info", ["info", "autotune"]),
-    ("alert", ["alert"]),
-    ("safety", []),
+    ("safety", "bullets", []),
+    ("first", "steps", ["lang", "settime_first"]),
+    ("cook", "steps", []),
+    ("main", "legend", ["main"]),
+    ("setpoint", "text", ["setpoint", "timer"]),
+    ("elements", "text", ["power"]),
+    ("probe", "text", ["probe"]),
+    ("alarm", "text", ["alarm"]),
+    ("menu", "text", ["menu", "settings"]),
+    ("sound", "text", ["sound", "theme"]),
+    ("wifi", "text", ["wifi"]),
+    ("time", "text", ["settime", "sleep"]),
+    ("remote", "text", ["order"]),
+    ("info", "text", ["info", "autotune"]),
+    ("alert", "text", ["alert"]),
+    ("trouble", "table", []),
 ]
 
-LABELS = ["BTN_START", "BTN_STOP", "BTN_OK", "REBOOT", "WIFI_DISCONNECT", "ORDER_TITLE",
-          "MENU_TIME", "MENU_BT", "SETTIME_LATER", "SPLASH_NO_TIME", "SET_TITLE", "SET_TAB_SCREEN", "MENU_WIFI", "ALERT_TITLE", "AT_TITLE",
-          "MODE_FAN", "MODE_CONVECTION", "MODE_BOTTOM", "OVEN_GRILL", "SET_TAB_SOUND", "SET_TAB_THEME", "SET_TAB_OVEN", "SET_TAB_INFO"]
+LABELS = ["BTN_START", "BTN_STOP", "BTN_OK", "REBOOT", "RESET_ALL", "WIFI_DISCONNECT", "ORDER_TITLE", "MENU_TIME",
+          "MENU_BT", "MENU_WIFI", "SETTIME_LATER", "SPLASH_NO_TIME", "SET_TITLE", "SET_TAB_SCREEN", "SET_TAB_SOUND",
+          "SET_TAB_THEME", "SET_TAB_OVEN", "SET_TAB_INFO", "SET_TOUCH", "ALERT_TITLE", "ALERT_BLOCKED", "AT_TITLE",
+          "MODE_FAN", "MODE_CONVECTION", "MODE_BOTTOM", "OVEN_GRILL", "STATE_COOLING", "BLE_BTN_SCAN", "ALARM_LO",
+          "ALARM_HI"]
 
 T = {}
 
 T["en"] = {
     "lang": "English", "title": "User guide", "contents": "Contents",
-    "intro": "Touch-screen controller of the Gaggenau EB 838 oven. This guide shows each screen and what it does.",
-    "first": ('First power-up', [
-        'When it is powered up for the first time, or after a factory reset, the oven knows neither a Wi-Fi network nor the time. The screen guides you in a few steps:',
-        ('Power-up', "Switch the oven's power back on. After a few seconds the screen lights up with the Gaggenau logo and a sound."),
-        ('Language', 'Touch your language. It can be changed later in {SET_TITLE} > {SET_TAB_SCREEN}.'),
-        ('Wi-Fi (recommended)', 'For the automatic time, Home Assistant and updates. On your phone, join the Wi-Fi network “GAGGENAU OVEN xxxx” (no password; xxxx is specific to your oven). Its setup page opens by itself (otherwise go to http://192.168.4.1): choose the language, the oven name, then your network and its password. The oven connects to it, the “GAGGENAU OVEN” network disappears and the time sets itself: the date and time page closes.'),
-        ('Without Wi-Fi: date and time', 'On the date and time page, set day, month, year, hour and minute by turning the wheels (the date written out lets you check it), then press {BTN_OK}. With {SETTIME_LATER} the screen shows {SPLASH_NO_TIME}: the main screen only appears once the time is known. Wi-Fi can also be set up later in {SET_TITLE} > {MENU_WIFI}.'),
-        ('Ready', 'The main screen appears: the oven can be used. To add a Bluetooth probe, see the Bluetooth probe section.'),
+    "intro": "Touch screen for the Gaggenau EB 838 oven.",
+    "safety": ("Safety first", [
+        "The controller switches mains voltage. Only a qualified person may wire it, with the power off.",
+        "The oven's original thermostat keeps the last word: the screen can stop the heating, but never heat above the temperature set on the oven knob.",
+        "Without a timer, the oven heats until you touch {BTN_STOP}.",
+        "Do not leave a working oven unattended. Before starting it remotely, make sure it is empty or holds only your dish.",
+        "The oven stays hot after it stops: the screen shows {STATE_COOLING} until it has cooled down.",
     ]),
-    "main": ("Main screen",
-             "The gauge shows the oven temperature and the setpoint. {BTN_START} starts heating: preheat "
-             "first, then the timer counts once the oven is hot. {BTN_STOP} stops it. Tap the setpoint or the "
-             "timer to change them. Tap {MODE_CONVECTION}, {MODE_BOTTOM} or {OVEN_GRILL} to choose how the "
-             "oven heats; the icon moves while its element heats. {MODE_FAN} is not a button: the fan always "
-             "turns with the oven. The line under the gauge shows the Bluetooth probe (tap it for details). "
-             "The top bar icons, or a swipe, open the settings menu."),
-    "setpoint": ("Setpoint and timer",
-                 "Setpoint: − / + buttons, hold to scroll. Raising it while cooking goes back to preheat; the "
-                 "timer keeps counting. Timer: hour and minute rollers or presets, 0 = no timer. At the end the "
-                 "oven stops and rings."),
-    "elements": ("Heating elements",
-             "The heating mode is chosen on the main screen: {MODE_CONVECTION}, alone or with {MODE_BOTTOM} or"
-             " {OVEN_GRILL} (one or the other, same relay). At least one stays on. Set here the power of each "
-             "element with − / +, and the relay minimum time; an element at 0 W is off."),
+    "first": ("First power-up", [
+        "The first time, or after a full reset, the screen guides you:",
+        ("Power", "Switch the oven's power on. The Gaggenau logo appears, with a sound."),
+        ("Language", "Touch your language. You can change it later in {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("Wi-Fi (recommended)", "On your phone, join the network “GAGGENAU OVEN xxxx” (no password). A page opens by itself; if not, go to http://192.168.4.1. Choose the language, the name of the oven, then your home network and its password. The oven connects and sets its clock."),
+        ("Without Wi-Fi", "Turn the wheels to set the date and time, then touch {BTN_OK}. With {SETTIME_LATER}, the screen waits: touch it when you are ready to set the time."),
+    ]),
+    "cook": ("Cooking a dish", [
+        "Five steps, from the main screen:",
+        ("Oven knob", "Turn the oven's own knob to maximum and leave it there. If it is set below the target temperature, it cuts the heating."),
+        ("Heating mode", "Touch {MODE_CONVECTION}, {MODE_BOTTOM} or {OVEN_GRILL}. A colored frame means it is on; {MODE_CONVECTION} can be combined with one of the other two."),
+        ("Temperature", "Touch the target temperature under the large number, choose a new one, then touch {BTN_OK}."),
+        ("Time", "Touch the time, choose how long to cook, then touch {BTN_OK}."),
+        ("Start", "Touch {BTN_START}. The oven preheats and beeps when it is hot: put your dish in. The timer starts by itself. At the end, the oven stops and rings."),
+    ]),
+    "main": ("Main screen", [
+        ("Temperature", "The large number is the oven now, the small one is the target. Touch the target to change it."),
+        ("State and probe", "What the oven is doing. Below, the Bluetooth probe: touch it for details."),
+        ("Heating modes", "The icon moves while its element heats. {MODE_BOTTOM} and {OVEN_GRILL} never work together, and one mode always stays on. {MODE_FAN} is not a button: the fan turns with the oven."),
+        ("Time", "Time until the oven is hot, then time left. Touch it to change the timer."),
+        ("{BTN_START} / {BTN_STOP}", "Starts or stops the oven."),
+        ("Settings", "Touch the top bar, or swipe left."),
+    ]),
+    "setpoint": ("Temperature and timer",
+        "Temperature: touch − or + (hold to go faster), a ready-made value, or move the slider. If you raise it while cooking, the oven preheats again and the timer keeps running. Timer: turn the wheels or touch a ready-made time. Zero means no timer."),
+    "elements": ("Power of the elements",
+        "Set the power of each heating element, in watts, as marked on your oven. This is done once, at installation. An element at 0 W is switched off and its button is crossed out on the main screen. The last line is the shortest time a relay stays on or off."),
     "probe": ("Bluetooth probe",
-              "Up to three Bluetooth devices: cooking probes (K1, Inkbird / iBBQ, MEATER…) and temperature "
-              "sensors. Pick a device in the list to pair it; unknown devices are learned by themselves. The page "
-              "shows the tip and ambient temperatures, the battery charge and its remaining life."),
+        "The oven connects to up to three devices: cooking probes (K1, Inkbird, MEATER…) and temperature sensors. Touch {BLE_BTN_SCAN}, then your device in the list. The page shows the temperature at the tip and around the probe, and how long the battery will last."),
     "alarm": ("Tip alarm",
-              "Tap the large tip temperature to set the alarm: “not below” and / or “not above”. It is armed once "
-              "the tip is inside the range and rings when it leaves it; touch the screen to stop it. The alarm "
-              "never acts on the oven."),
+        "On the probe page, touch the large tip temperature. Set a lower limit ({ALARM_LO}), an upper limit ({ALARM_HI}) or both. The alarm rings when the tip leaves this range; touch the screen to stop it. It never stops the oven."),
     "menu": ("Settings menu",
-             "Eight tiles, each with its status line: {SET_TAB_SCREEN}, {SET_TAB_SOUND}, {SET_TAB_THEME}, "
-             "{MENU_TIME}, {MENU_BT}, {MENU_WIFI}, {SET_TAB_OVEN}, {SET_TAB_INFO}. Without a touch for 10 s "
-             "the main screen comes back. Display: brightness, language and the other display options."),
+        "Each tile opens a page and shows its current state. Every change is saved by itself. After 10 seconds without a touch, the main screen comes back. In {SET_TAB_SCREEN}, set the brightness, the touch sensitivity and the language."),
     "sound": ("Sound and theme",
-              "Sound: volume of each sound (end of preheat, touch, end of cooking, startup), each with a test. "
-              "Theme: accent color of the screen, six themes or a custom hue."),
+        "{SET_TAB_SOUND}: set the volume of each sound and touch ▶ to hear it. {SET_TAB_THEME}: choose one of six colors, or your own on the rainbow bar."),
     "wifi": ("Wi-Fi",
-             "Scan and connect; up to five networks are remembered. {WIFI_DISCONNECT} turns Wi-Fi off and keeps it "
-             "off after a restart: no Home Assistant and no updates until it is turned back on here."),
-    "time": ("Date, time and sleep",
-             "Without network, set day, month, year, hour and minute, then press {BTN_OK}; the date written out "
-             "lets you check it. After 60 s without a touch, oven stopped and cooled, the screen dims to a clock; "
-             "a touch wakes it."),
+        "Touch a network to join it. The oven remembers up to five. {WIFI_DISCONNECT} turns Wi-Fi off, even after a restart: Home Assistant and updates no longer work until you turn it back on here."),
+    "time": ("Clock and sleep",
+        "With Wi-Fi, the clock sets itself. Without it, turn the wheels and touch {BTN_OK}. When the oven is off and cool, the screen turns into a clock after one minute. Touch it to wake it."),
     "remote": ("Remote control",
-               "An order from Home Assistant, a voice assistant or an AI assistant wakes the screen and opens the "
-               "window “{ORDER_TITLE}”: the state reached and the previous orders, with a soft click. It closes "
-               "by itself after 8 s, or on a touch. An assistant can also leave a reminder (“Turn the chicken over” in 20 min): it is confirmed in this window, then shown with the ring until the screen is touched."),
+        "When Home Assistant or a voice assistant sends an order, the screen wakes up and shows it in the window “{ORDER_TITLE}”. The window closes after 8 seconds, or when you touch it. An assistant can also leave you a reminder, such as “Turn the chicken over”: it rings until you touch the screen."),
     "info": ("Info and PID autotune",
-             "Info: charts of the last 10 minutes, energy, regulation settings, latest errors and what is new in "
-             "this version. {REBOOT} (press twice) restarts the screen; a cooking in progress resumes. "
-             "“{AT_TITLE}” measures the oven (30 to 60 min) and adjusts the regulation by itself."),
+        "{SET_TAB_INFO} shows the last 10 minutes as charts, the energy used and technical details. “{AT_TITLE}”, on the {SET_TAB_OVEN} page, measures your oven for 30 to 60 minutes and makes its temperature steadier. Run it once, with the oven empty."),
     "alert": ("Oven thermostat alert",
-              "The oven's original thermostat stays in charge. When it cuts the heating while the controller asks "
-              "for heat, the page “{ALERT_TITLE}” explains it and closes by itself after 10 s; an icon stays in "
-              "the top bar."),
-    "safety": ("Safety",
-               "The controller switches mains-powered heating elements: wiring by a qualified person only. The "
-               "original thermostat stays in series and in charge: the screen can switch heating off, never heat "
-               "above it. After a power cut shorter than 10 min, a cooking in progress resumes."),
+        "This page opens when the temperature does not rise as expected, usually because the oven knob is set too low. It closes after 10 seconds, but its icon stays in the top bar until the heating is back to normal."),
+    "trouble": ("If something is wrong", [
+        ("The oven does not heat, or {ALERT_BLOCKED}", "Turn the oven knob to maximum and close the door. If nothing changes, a safety cut-out or an element of the oven may have failed: call a technician."),
+        ("{BTN_START} goes off at once", "The oven's temperature sensor is missing or faulty. Have it checked."),
+        ("A heating mode is crossed out", "Its power is 0 W. See {SET_TITLE} > {SET_TAB_OVEN}."),
+        ("The Wi-Fi icon shows in the top bar", "The connection is lost. The oven keeps cooking. See {SET_TITLE} > {MENU_WIFI}."),
+        ("The probe is not found", "Charge it, bring it closer and close its app on your phone, then touch {BLE_BTN_SCAN}."),
+        ("The screen misses your touches", "Wipe the glass and dry your fingers. Then raise {SET_TOUCH} in {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("There was a power cut", "With Wi-Fi, cooking resumes by itself if the cut lasted less than 10 minutes. Otherwise, start it again."),
+        ("Nothing helps", "In {SET_TAB_INFO}, at the bottom, touch {REBOOT} twice. {RESET_ALL} also erases your settings, networks and probes."),
+    ]),
+}
+
+T["als"] = {
+    "lang": "Elsässisch", "title": "Gebrüchsàleitung", "contents": "Inhàlt",
+    "intro": "Bildschirm zum Àlànge fer dr Gaggenau-Ofe EB 838.",
+    "safety": ("Zerscht d'Sicherheit", [
+        "D'Steierung schàltet Netzspànnung. Nur e Fàchmànn derf se ànschliesse, un nur wenn dr Strom àbgstellt isch.",
+        "Dr Originàlthermostat vum Ofe het s'letschte Wort: dr Bildschirm kànn d'Heizung àbstelle, àwer nie heisser heize àls àm Knopf vum Ofe iigstellt isch.",
+        "Ohne Wecker heizt dr Ofe, bis Ihr {BTN_STOP} àlànge.",
+        "Dr Ofe nie ellein lonn, wenn er heizt. Vor'm Stàrte üs dr Ferne lüeje, àss er läär isch oder nur s'Esse drin steht.",
+        "Dr Ofe blibt noch heiss, wenn er üs isch: dr Bildschirm zeigt {STATE_COOLING}, bis er àbkiehlt isch.",
+    ]),
+    "first": ("S'erschte Iischàlte", [
+        "Bim erschte Mol, oder wenn àlles zruckgsetzt worre isch, fiehrt Eich dr Bildschirm:",
+        ("Strom", "Dr Strom vum Ofe iischàlte. S'Gaggenau-Logo kummt, mit eme Klàng."),
+        ("Sproch", "Eiri Sproch àlànge. Speter kànn mr se unter {SET_TITLE} > {SET_TAB_SCREEN} ändere."),
+        ("Wi-Fi (empfohle)", "Mit'm Händy ins Netz „GAGGENAU OVEN xxxx“ gehn (ohne Pàsswort). E Sitt geht vun ellein uf; sunscht uf http://192.168.4.1 gehn. D'Sproch wähle, dr Nàme vum Ofe, dernoh Eier Netz un sin Pàsswort. Dr Ofe verbindt sich un stellt sini Uhr."),
+        ("Ohne Wi-Fi", "D'Rädle drähje fer Dàtum un Zitt, dernoh {BTN_OK} àlànge. Mit {SETTIME_LATER} wàrtet dr Bildschirm: ne àlànge, wenn Ihr d'Zitt iistelle welle."),
+    ]),
+    "cook": ("Ebbs koche", [
+        "Fenf Schritt, vum Hauptbildschirm üs:",
+        ("Knopf vum Ofe", "Dr Knopf vum Ofe ufs Maximum drähje un so lonn. Wenn er nidriger steht àls d'Temperatür uf'm Bildschirm, stellt er d'Heizung àb."),
+        ("Heizàrt", "{MODE_CONVECTION}, {MODE_BOTTOM} oder {OVEN_GRILL} àlànge. E fàrwiger Ràhme heisst, àss es àn isch; {MODE_CONVECTION} geht au mit eim vun de zwei àndere zàmme."),
+        ("Temperatür", "Dr Sollwert unter dr grosse Zàhl àlànge, e neijer wähle, dernoh {BTN_OK} àlànge."),
+        ("Zitt", "D'Zitt àlànge, wähle wie làng gekocht wurd, dernoh {BTN_OK} àlànge."),
+        ("Stàrte", "{BTN_START} àlànge. Dr Ofe heizt vor un piepst, wenn er heiss isch: s'Esse nintüen. Dr Wecker lauft vun ellein los. Àm End stellt dr Ofe àb un klingelt."),
+    ]),
+    "main": ("Hauptbildschirm", [
+        ("Temperatür", "Gross: dr Ofe jetz. Klein: dr Sollwert. Dr Sollwert àlànge fer ne z'ändere."),
+        ("Züestànd un Sond", "Wàs dr Ofe grad màcht. Drunter d'Bluetooth-Sond: àlànge fer meh."),
+        ("Heizàrte", "S'Symbol beweijt sich, wenn's heizt. {MODE_BOTTOM} un {OVEN_GRILL} gehn nie mitnànder, un eini Heizàrt blibt immer àn. {MODE_FAN} isch ken Knopf: er lauft immer mit'm Ofe."),
+        ("Zitt", "Zitt, bis dr Ofe heiss isch, dernoh d'Zitt wo noch blibt. Àlànge fer dr Wecker z'ändere."),
+        ("{BTN_START} / {BTN_STOP}", "Stàrtet dr Ofe oder stellt ne àb."),
+        ("Istellunge", "D'Leischt owe àlànge, oder noch links wische."),
+    ]),
+    "setpoint": ("Temperatür un Wecker",
+        "Temperatür: − oder + àlànge (druckt hàlte geht schneller), e fertiger Wert, oder dr Schieber. Wenn Ihr se bim Koche höcher stelle, heizt dr Ofe widder vor un dr Wecker lauft witter. Wecker: d'Rädle drähje oder e fertigi Zitt àlànge. Null heisst: kenner Wecker."),
+    "elements": ("Leischtung vun de Heizwiderständ",
+        "D'Leischtung vun jedem Heizwiderstànd in Wàtt iistelle, wie's uf'm Ofe steht. Dess màcht mr eimol, bim Iiböue. E Heizwiderstànd uf 0 W isch üs, un sin Knopf isch uf'm Hauptbildschirm durchgstriche. D'letscht Zeil isch d'kürzescht Zitt, wo e Relais àn oder üs blibt."),
+    "probe": ("Bluetooth-Sond",
+        "Dr Ofe verbindt sich mit bis zue drei Geräte: Kochsonde (K1, Inkbird, MEATER…) un Temperatürsensore. {BLE_BTN_SCAN} àlànge, dernoh Eier Gerät in dr Lischt. D'Sitt zeigt d'Temperatür àn dr Spitz un um d'Sond erum, un wie làng d'Bàtterie noch hebt."),
+    "alarm": ("Àlàrm fer d'Spitz",
+        "Uf dr Sitt vun dr Sond d'gross Temperatür vun dr Spitz àlànge. E unteri Grenz ({ALARM_LO}), e oweri ({ALARM_HI}) oder beidi iistelle. S'klingelt, wenn d'Spitz üs dem Bereich geht; dr Bildschirm àlànge fer's àbzstelle. Dr Ofe wurd nie devun àbgstellt."),
+    "menu": ("Istellunge",
+        "Jedi Kàchel màcht e Sitt uf un zeigt, wie's grad steht. Àlles wurd vun ellein gspeichert. Noh 10 Sekunde ohne Àlànge kummt dr Hauptbildschirm zruck. Unter {SET_TAB_SCREEN} stellt mr d'Hellichkeit, d'Empfindlichkeit un d'Sproch ii."),
+    "sound": ("Tön un Àusseh",
+        "{SET_TAB_SOUND}: d'Lütstärk vun jedem Ton iistelle un ▶ àlànge fer ne z'heere. {SET_TAB_THEME}: eini vun sechs Fàrwe wähle, oder d'eije uf'm Räjeböjestreife."),
+    "wifi": ("Wi-Fi",
+        "E Netz àlànge fer sich z'verbinde. Dr Ofe merkt sich bis zue fenf. {WIFI_DISCONNECT} stellt s'Wi-Fi àb, au noh eme Neistàrt: Home Assistant un d'Updates gehn nimm, bis Ihr's do widder iischàlte."),
+    "time": ("Uhr un Rüeh",
+        "Mit Wi-Fi stellt sich d'Uhr vun ellein. Ohne Wi-Fi d'Rädle drähje un {BTN_OK} àlànge. Wenn dr Ofe üs un kàlt isch, zeigt dr Bildschirm noh ere Minüt nur noch d'Uhr. Àlànge weckt ne widder uf."),
+    "remote": ("Fernsteierung",
+        "Wenn Home Assistant oder e Sprochàssischtent e Befehl schickt, wàcht dr Bildschirm uf un zeigt ne im Fenschter „{ORDER_TITLE}“. S'geht noh 8 Sekunde züe, oder wenn Ihr's àlànge. E Àssischtent kànn Eich au àn ebbs erinnere, zum Beispiel „S'Hüehn umdrähje“: s'klingelt, bis Ihr dr Bildschirm àlànge."),
+    "info": ("Infos un PID-Selbschtiistellung",
+        "{SET_TAB_INFO} zeigt d'letschte 10 Minüte àls Kurve, d'verbrüchti Energie un technischi Sàche. „{AT_TITLE}“, uf dr Sitt {SET_TAB_OVEN}, misst dr Ofe 30 bis 60 Minüte làng, un dernoh hebt er d'Temperatür besser. Eimol màche, mit'm lääre Ofe."),
+    "alert": ("Wàrnung vum Thermostat",
+        "Die Sitt geht uf, wenn d'Temperatür nit stiggt wie erwàrtet, meischtens wil dr Knopf vum Ofe z'nidrig steht. Se geht noh 10 Sekunde züe, àwer s'Symbol blibt owe in dr Leischt, bis's widder normàl heizt."),
+    "trouble": ("Wenn ebbs nit geht", [
+        ("Dr Ofe heizt nit, oder {ALERT_BLOCKED}", "Dr Knopf vum Ofe ufs Maximum drähje un d'Dier züemàche. Wenn's nit besser wurd, isch villicht e Sicherung oder e Heizwiderstànd kàputt: e Techniker ruefe."),
+        ("{BTN_START} geht glich widder üs", "Dr Temperatürfiehler vum Ofe fehlt oder isch kàputt. Ne lonn kontrolliere."),
+        ("E Heizàrt isch durchgstriche", "Ihri Leischtung steht uf 0 W. Lüeje unter {SET_TITLE} > {SET_TAB_OVEN}."),
+        ("S'Wi-Fi-Symbol isch owe in dr Leischt", "D'Verbindung isch weg. Dr Ofe kocht witter. Lüeje unter {SET_TITLE} > {MENU_WIFI}."),
+        ("D'Sond wurd nit gfunde", "Se làde, nächer bringe un d'App uf'm Händy züemàche, dernoh {BLE_BTN_SCAN} àlànge."),
+        ("Dr Bildschirm reàgiert schlecht", "S'Glàs àbwische un d'Finger trockle. Dernoh {SET_TOUCH} unter {SET_TITLE} > {SET_TAB_SCREEN} höcher stelle."),
+        ("Dr Strom isch üsgfàlle", "Mit Wi-Fi geht's Koche vun ellein witter, wenn dr Üsfàll kürzer wie 10 Minüte gsin isch. Sunscht nei stàrte."),
+        ("Nix hilft", "Unter {SET_TAB_INFO}, gànz unte, zweimol {REBOOT} àlànge. {RESET_ALL} löscht au Eiri Istellunge, Netz un Sonde."),
+    ]),
 }
 
 T["fr"] = {
-    "lang": "Français", "title": "Guide d'utilisation", "contents": "Sommaire",
-    "intro": "Écran tactile de pilotage du four Gaggenau EB 838. Ce guide présente chaque écran et son rôle.",
-    "first": ('Première mise sous tension', [
-        "À la première mise sous tension, ou après une réinitialisation, le four ne connaît ni réseau Wi-Fi ni heure. L'écran vous guide en quelques étapes :",
-        ('Mise sous tension', "Rétablissez le courant du four. Après quelques secondes, l'écran s'allume sur le logo Gaggenau, avec un son."),
-        ('Langue', 'Touchez votre langue. Elle se change plus tard dans {SET_TITLE} > {SET_TAB_SCREEN}.'),
-        ('Wi-Fi (conseillé)', "Pour l'heure automatique, Home Assistant et les mises à jour. Sur votre téléphone, rejoignez le réseau Wi-Fi « GAGGENAU OVEN xxxx » (sans mot de passe ; xxxx est propre à votre four). Sa page de réglage s'ouvre seule (sinon, allez sur http://192.168.4.1) : choisissez la langue, le nom du four, puis votre réseau et son mot de passe. Le four s'y connecte, le réseau « GAGGENAU OVEN » disparaît et l'heure se règle seule : la page Date et heure se ferme."),
-        ('Sans Wi-Fi : date et heure', "Sur la page Date et heure, réglez jour, mois, année, heure et minute en faisant tourner les rouleaux (la date en toutes lettres permet de vérifier), puis appuyez sur {BTN_OK}. Avec {SETTIME_LATER}, l'écran affiche {SPLASH_NO_TIME} : l'écran principal n'apparaît qu'une fois l'heure connue. Le Wi-Fi peut aussi se régler plus tard dans {SET_TITLE} > {MENU_WIFI}."),
-        ('Prêt', "L'écran principal s'affiche : le four est utilisable. Pour ajouter une sonde Bluetooth, voir la section Sonde Bluetooth."),
+    "lang": "Français", "title": "Mode d'emploi", "contents": "Sommaire",
+    "intro": "Écran tactile du four Gaggenau EB 838.",
+    "safety": ("La sécurité d'abord", [
+        "Le contrôleur commute la tension du secteur. Seule une personne qualifiée peut le câbler, courant coupé.",
+        "Le thermostat d'origine du four garde le dernier mot : l'écran peut couper la chauffe, mais jamais chauffer au-delà de la température réglée sur le bouton du four.",
+        "Sans minuteur, le four chauffe jusqu'à ce que vous touchiez {BTN_STOP}.",
+        "Ne laissez pas le four fonctionner sans surveillance. Avant un démarrage à distance, vérifiez qu'il est vide ou qu'il ne contient que votre plat.",
+        "Le four reste chaud après l'arrêt : l'écran affiche {STATE_COOLING} jusqu'à ce qu'il ait refroidi.",
     ]),
-    "main": ("Écran principal",
-             "La jauge affiche la température du four et la consigne. {BTN_START} lance la chauffe : d'abord "
-             "le préchauffage, puis le minuteur décompte une fois le four chaud. {BTN_STOP} l'arrête. Touchez "
-             "la consigne ou le minuteur pour les modifier. Touchez {MODE_CONVECTION}, {MODE_BOTTOM} ou "
-             "{OVEN_GRILL} pour choisir le mode de cuisson ; l'icône s'anime quand sa résistance chauffe. "
-             "{MODE_FAN} n'est pas un bouton : le ventilateur tourne toujours avec le four. La ligne sous la "
-             "jauge montre la sonde Bluetooth (touchez-la pour le détail). Les icônes de la barre du haut, ou "
-             "un balayage, ouvrent le menu."),
-    "setpoint": ("Consigne et minuteur",
-                 "Consigne : boutons − / +, appui long pour défiler. La monter en cuisson repasse en "
-                 "préchauffage ; le minuteur continue. Minuteur : rouleaux heures et minutes ou raccourcis, "
-                 "0 = sans minuteur. À la fin, le four s'arrête et sonne."),
-    "elements": ("Résistances",
-             "Le mode de cuisson se choisit sur l'écran principal : {MODE_CONVECTION}, seule ou avec "
-             "{MODE_BOTTOM} ou {OVEN_GRILL} (l'un ou l'autre, même relais). Il en reste toujours au moins un. "
-             "Réglez ici la puissance de chaque résistance avec − / +, et la durée minimale des relais ; une "
-             "résistance à 0 W est coupée."),
+    "first": ("Première mise en marche", [
+        "La première fois, ou après une réinitialisation complète, l'écran vous guide :",
+        ("Courant", "Mettez le four sous tension. Le logo Gaggenau apparaît, avec un son."),
+        ("Langue", "Touchez votre langue. Vous pourrez la changer dans {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("Wi-Fi (conseillé)", "Sur votre téléphone, rejoignez le réseau « GAGGENAU OVEN xxxx » (sans mot de passe). Une page s'ouvre toute seule ; sinon, allez sur http://192.168.4.1. Choisissez la langue, le nom du four, puis votre réseau et son mot de passe. Le four se connecte et se met à l'heure."),
+        ("Sans Wi-Fi", "Tournez les rouleaux pour régler la date et l'heure, puis touchez {BTN_OK}. Avec {SETTIME_LATER}, l'écran attend : touchez-le quand vous voudrez régler l'heure."),
+    ]),
+    "cook": ("Cuire un plat", [
+        "Cinq étapes, depuis l'écran principal :",
+        ("Bouton du four", "Tournez le bouton d'origine du four au maximum et laissez-le ainsi. S'il est réglé plus bas que la consigne, il coupe la chauffe."),
+        ("Mode de cuisson", "Touchez {MODE_CONVECTION}, {MODE_BOTTOM} ou {OVEN_GRILL}. Un cadre de couleur indique qu'il est actif ; {MODE_CONVECTION} peut se combiner avec l'un des deux autres."),
+        ("Température", "Touchez la consigne, sous le grand chiffre, choisissez-en une autre, puis touchez {BTN_OK}."),
+        ("Durée", "Touchez le temps, choisissez la durée de cuisson, puis touchez {BTN_OK}."),
+        ("Départ", "Touchez {BTN_START}. Le four préchauffe et sonne quand il est chaud : enfournez votre plat. Le minuteur part tout seul. À la fin, le four s'arrête et sonne."),
+    ]),
+    "main": ("Écran principal", [
+        ("Température", "En grand, celle du four ; en petit, la consigne. Touchez la consigne pour la changer."),
+        ("État et sonde", "Ce que fait le four. En dessous, la sonde Bluetooth : touchez-la pour le détail."),
+        ("Modes de cuisson", "L'icône bouge quand sa résistance chauffe. {MODE_BOTTOM} et {OVEN_GRILL} ne marchent jamais ensemble, et un mode reste toujours actif. {MODE_FAN} n'est pas un bouton : le ventilateur tourne avec le four."),
+        ("Temps", "Le temps avant que le four soit chaud, puis le temps restant. Touchez-le pour régler le minuteur."),
+        ("{BTN_START} / {BTN_STOP}", "Met le four en marche ou l'arrête."),
+        ("Réglages", "Touchez la barre du haut, ou balayez vers la gauche."),
+    ]),
+    "setpoint": ("Température et minuteur",
+        "Température : touchez − ou + (restez appuyé pour aller plus vite), une valeur toute prête, ou déplacez le curseur. Si vous l'augmentez pendant la cuisson, le four préchauffe de nouveau et le minuteur continue. Minuteur : tournez les rouleaux ou touchez une durée toute prête. Zéro : pas de minuteur."),
+    "elements": ("Puissance des résistances",
+        "Réglez la puissance de chaque résistance, en watts, telle qu'elle est indiquée sur votre four. Cela se fait une seule fois, à l'installation. Une résistance à 0 W est coupée et son bouton est barré sur l'écran principal. La dernière ligne est la durée minimale pendant laquelle un relais reste ouvert ou fermé."),
     "probe": ("Sonde Bluetooth",
-              "Jusqu'à trois appareils Bluetooth : sondes de cuisson (K1, Inkbird / iBBQ, MEATER…) et capteurs "
-              "de température. Choisissez un appareil dans la liste pour l'associer ; un appareil inconnu est "
-              "appris tout seul. La page affiche les températures de pointe et d'ambiance, la charge de la "
-              "batterie et son autonomie."),
-    "alarm": ("Alarme de pointe",
-              "Touchez la grande température de pointe pour régler l'alarme : « pas en dessous de » et / ou "
-              "« pas au-dessus de ». Elle s'arme une fois la pointe dans la plage et sonne quand elle en sort ; "
-              "touchez l'écran pour l'arrêter. L'alarme n'agit jamais sur le four."),
-    "menu": ("Menu Réglages",
-             "Huit tuiles, chacune avec sa ligne d'état : {SET_TAB_SCREEN}, {SET_TAB_SOUND}, {SET_TAB_THEME}, "
-             "{MENU_TIME}, {MENU_BT}, {MENU_WIFI}, {SET_TAB_OVEN}, {SET_TAB_INFO}. Sans toucher pendant 10 s, "
-             "l'écran principal revient. Écran : luminosité, langue et autres options d'affichage."),
+        "Le four se connecte à trois appareils au maximum : sondes de cuisson (K1, Inkbird, MEATER…) et capteurs de température. Touchez {BLE_BTN_SCAN}, puis votre appareil dans la liste. La page affiche la température à la pointe et autour de la sonde, ainsi que l'autonomie de la batterie."),
+    "alarm": ("Alarme de la sonde",
+        "Sur la page de la sonde, touchez la grande température de la pointe. Réglez une limite basse ({ALARM_LO}), une limite haute ({ALARM_HI}) ou les deux. L'alarme sonne quand la pointe sort de cette plage ; touchez l'écran pour l'arrêter. Elle n'arrête jamais le four."),
+    "menu": ("Menu des réglages",
+        "Chaque tuile ouvre une page et indique son état. Tout est enregistré automatiquement. Après 10 secondes sans toucher, l'écran principal revient. Dans {SET_TAB_SCREEN}, réglez la luminosité, la sensibilité tactile et la langue."),
     "sound": ("Son et thème",
-              "Son : volume de chaque son (fin de préchauffage, toucher, fin de cuisson, démarrage), chacun avec "
-              "un essai. Thème : couleur d'accent de l'écran, six thèmes ou une teinte personnalisée."),
+        "{SET_TAB_SOUND} : réglez le volume de chaque son et touchez ▶ pour l'écouter. {SET_TAB_THEME} : choisissez l'une des six couleurs, ou la vôtre sur la barre arc-en-ciel."),
     "wifi": ("Wi-Fi",
-             "Recherche et connexion ; jusqu'à cinq réseaux mémorisés. {WIFI_DISCONNECT} coupe le Wi-Fi, y "
-             "compris après un redémarrage : plus de Home Assistant ni de mise à jour tant qu'il n'est pas "
-             "réactivé ici."),
-    "time": ("Date, heure et veille",
-             "Sans réseau, réglez jour, mois, année, heure et minute, puis appuyez sur {BTN_OK} ; la date en "
-             "toutes lettres permet de vérifier. Après 60 s sans toucher, four arrêté et refroidi, l'écran "
-             "passe en veille (horloge) ; un toucher le réveille."),
+        "Touchez un réseau pour vous y connecter. Le four en mémorise cinq au maximum. {WIFI_DISCONNECT} coupe le Wi-Fi, même après un redémarrage : Home Assistant et les mises à jour ne fonctionnent plus tant que vous ne le réactivez pas ici."),
+    "time": ("Horloge et veille",
+        "Avec le Wi-Fi, l'heure se règle toute seule. Sans Wi-Fi, tournez les rouleaux et touchez {BTN_OK}. Quand le four est arrêté et froid, l'écran devient une horloge au bout d'une minute. Touchez-le pour le réveiller."),
     "remote": ("Commande à distance",
-               "Un ordre venu de Home Assistant, d'un assistant vocal ou d'une IA réveille l'écran et ouvre la "
-               "fenêtre « {ORDER_TITLE} » : l'état obtenu et les ordres précédents, avec un petit clic. Elle se "
-               "ferme seule après 8 s, ou au toucher. Un assistant peut aussi laisser un rappel (« Retourner le poulet » dans 20 min) : il est confirmé dans cette fenêtre, puis affiché avec la sonnerie jusqu'à un toucher de l'écran."),
+        "Quand Home Assistant ou un assistant vocal envoie un ordre, l'écran s'allume et l'affiche dans la fenêtre « {ORDER_TITLE} ». Elle se ferme après 8 secondes, ou quand vous la touchez. Un assistant peut aussi vous laisser un rappel, par exemple « Retourner le poulet » : il sonne jusqu'à ce que vous touchiez l'écran."),
     "info": ("Infos et auto-réglage PID",
-             "Infos : courbes des 10 dernières minutes, énergie, réglages de la régulation, dernières erreurs et "
-             "nouveautés de la version. {REBOOT} (deux appuis) redémarre l'écran ; une cuisson en cours "
-             "reprend. « {AT_TITLE} » mesure le four (30 à 60 min) et ajuste seul la régulation."),
-    "alert": ("Alerte thermostat",
-              "Le thermostat d'origine du four reste maître. Quand il coupe la chauffe alors que le contrôleur en "
-              "demande, la page « {ALERT_TITLE} » l'explique et se ferme seule après 10 s ; une icône reste dans "
-              "la barre du haut."),
-    "safety": ("Sécurité",
-               "Le contrôleur commute des résistances sur le secteur : câblage par une personne qualifiée "
-               "uniquement. Le thermostat d'origine reste en série et maître : l'écran peut couper la chauffe, "
-               "jamais chauffer au-delà. Après une coupure de courant de moins de 10 min, une cuisson en cours "
-               "reprend."),
+        "{SET_TAB_INFO} montre les 10 dernières minutes en courbes, l'énergie consommée et les détails techniques. « {AT_TITLE} », sur la page {SET_TAB_OVEN}, mesure votre four pendant 30 à 60 minutes pour rendre sa température plus stable. À faire une fois, four vide."),
+    "alert": ("Alerte du thermostat",
+        "Cette page s'ouvre quand la température ne monte pas comme prévu, le plus souvent parce que le bouton du four est réglé trop bas. Elle se ferme après 10 secondes, mais son icône reste en haut de l'écran jusqu'à ce que la chauffe redevienne normale."),
+    "trouble": ("En cas de problème", [
+        ("Le four ne chauffe pas, ou {ALERT_BLOCKED}", "Tournez le bouton du four au maximum et fermez bien la porte. Si rien ne change, une sécurité ou une résistance est peut-être en panne : appelez un technicien."),
+        ("{BTN_START} s'éteint aussitôt", "Le capteur de température du four est absent ou en panne. Faites-le vérifier."),
+        ("Un mode de cuisson est barré", "Sa puissance est à 0 W. Voyez {SET_TITLE} > {SET_TAB_OVEN}."),
+        ("L'icône Wi-Fi apparaît en haut", "La connexion est perdue. La cuisson continue. Voyez {SET_TITLE} > {MENU_WIFI}."),
+        ("La sonde est introuvable", "Rechargez-la, rapprochez-la et fermez son application sur votre téléphone, puis touchez {BLE_BTN_SCAN}."),
+        ("L'écran réagit mal", "Essuyez la vitre et séchez vos doigts. Augmentez ensuite {SET_TOUCH} dans {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("Le courant a été coupé", "Avec le Wi-Fi, la cuisson reprend toute seule si la coupure a duré moins de 10 minutes. Sinon, relancez-la."),
+        ("Rien n'y fait", "Tout en bas de {SET_TAB_INFO}, touchez deux fois {REBOOT}. {RESET_ALL} efface aussi vos réglages, vos réseaux et vos sondes."),
+    ]),
 }
 
 T["de"] = {
     "lang": "Deutsch", "title": "Bedienungsanleitung", "contents": "Inhalt",
-    "intro": "Touchscreen-Steuerung des Backofens Gaggenau EB 838. Diese Anleitung zeigt jeden Bildschirm und "
-             "seine Funktion.",
-    "first": ('Erste Inbetriebnahme', [
-        'Beim ersten Einschalten oder nach einem Zurücksetzen kennt der Ofen weder ein WLAN noch die Uhrzeit. Der Bildschirm führt Sie in wenigen Schritten:',
-        ('Einschalten', 'Den Strom des Ofens wieder einschalten. Nach einigen Sekunden leuchtet der Bildschirm mit dem Gaggenau-Logo und einem Klang auf.'),
-        ('Sprache', 'Die eigene Sprache antippen. Sie lässt sich später unter {SET_TITLE} > {SET_TAB_SCREEN} ändern.'),
-        ('WLAN (empfohlen)', 'Für die automatische Uhrzeit, Home Assistant und Updates. Mit dem Handy das WLAN „GAGGENAU OVEN xxxx“ verbinden (ohne Passwort; xxxx ist für Ihren Ofen eigen). Die Einrichtungsseite öffnet sich von selbst (sonst http://192.168.4.1 aufrufen): Sprache, Ofenname, dann das eigene Netz und sein Passwort wählen. Der Ofen verbindet sich, das Netz „GAGGENAU OVEN“ verschwindet und die Uhrzeit stellt sich selbst: die Seite Datum und Uhrzeit schließt sich.'),
-        ('Ohne WLAN: Datum und Uhrzeit', 'Auf der Seite Datum und Uhrzeit Tag, Monat, Jahr, Stunde und Minute mit den Rädchen einstellen (das ausgeschriebene Datum dient zur Kontrolle), dann {BTN_OK} drücken. Mit {SETTIME_LATER} zeigt der Bildschirm {SPLASH_NO_TIME}: der Hauptbildschirm erscheint erst, wenn die Uhrzeit bekannt ist. Das WLAN lässt sich auch später unter {SET_TITLE} > {MENU_WIFI} einrichten.'),
-        ('Bereit', 'Der Hauptbildschirm erscheint: der Ofen ist betriebsbereit. Für ein Bluetooth-Thermometer siehe den Abschnitt Bluetooth-Thermometer.'),
+    "intro": "Touchscreen für den Backofen Gaggenau EB 838.",
+    "safety": ("Sicherheit zuerst", [
+        "Die Steuerung schaltet Netzspannung. Nur eine Fachkraft darf sie anschließen, und nur bei abgeschaltetem Strom.",
+        "Der Originalthermostat des Ofens hat das letzte Wort: Der Bildschirm kann die Heizung abschalten, aber nie über die am Drehknopf eingestellte Temperatur hinaus heizen.",
+        "Ohne Timer heizt der Ofen, bis Sie {BTN_STOP} berühren.",
+        "Lassen Sie den Ofen im Betrieb nicht unbeaufsichtigt. Prüfen Sie vor einem Start aus der Ferne, dass er leer ist oder nur Ihr Gericht enthält.",
+        "Der Ofen bleibt nach dem Ausschalten heiß: Der Bildschirm zeigt {STATE_COOLING}, bis er abgekühlt ist.",
     ]),
-    "main": ("Hauptbildschirm",
-             "Die Anzeige zeigt die Ofentemperatur und die Solltemperatur. {BTN_START} startet das Heizen: "
-             "zuerst Vorheizen, dann läuft der Timer, sobald der Ofen heiß ist. {BTN_STOP} beendet es. "
-             "Solltemperatur oder Timer antippen, um sie zu ändern. {MODE_CONVECTION}, {MODE_BOTTOM} oder "
-             "{OVEN_GRILL} antippen, um die Heizart zu wählen; das Symbol bewegt sich, wenn das Element heizt."
-             " {MODE_FAN} ist keine Taste: Das Gebläse läuft immer mit dem Ofen. Die Zeile unter der Anzeige "
-             "zeigt den Bluetooth-Fühler (antippen für Details). Die Symbole oben oder eine Wischgeste öffnen "
-             "das Menü."),
-    "setpoint": ("Solltemperatur und Timer",
-                 "Solltemperatur: Tasten − / +, gedrückt halten zum schnellen Ändern. Eine Erhöhung beim Garen "
-                 "führt zurück zum Vorheizen; der Timer läuft weiter. Timer: Stunden- und Minutenrollen oder "
-                 "Schnellwahl, 0 = kein Timer. Am Ende schaltet der Ofen ab und klingelt."),
-    "elements": ("Heizelemente",
-             "Die Heizart wird auf dem Hauptbildschirm gewählt: {MODE_CONVECTION}, allein oder mit "
-             "{MODE_BOTTOM} oder {OVEN_GRILL} (nur eines von beiden, gleiches Relais). Mindestens eine bleibt "
-             "an. Hier die Leistung jedes Elements mit − / + und die Mindestschaltzeit der Relais einstellen; "
-             "ein Element mit 0 W ist aus."),
-    "probe": ("Bluetooth-Fühler",
-              "Bis zu drei Bluetooth-Geräte: Garfühler (K1, Inkbird / iBBQ, MEATER…) und Temperatursensoren. Ein "
-              "Gerät in der Liste wählen, um es zu koppeln; unbekannte Geräte werden selbst erlernt. Die Seite "
-              "zeigt Kern- und Umgebungstemperatur, Akkuladung und Restlaufzeit."),
-    "alarm": ("Kerntemperatur-Alarm",
-              "Die große Kerntemperatur antippen, um den Alarm einzustellen: „nicht unter“ und / oder „nicht "
-              "über“. Er wird scharf, sobald die Spitze im Bereich ist, und klingelt beim Verlassen; Bildschirm "
-              "berühren zum Stoppen. Der Alarm greift nie in den Ofen ein."),
-    "menu": ("Einstellungsmenü",
-             "Acht Kacheln mit je einer Statuszeile: {SET_TAB_SCREEN}, {SET_TAB_SOUND}, {SET_TAB_THEME}, "
-             "{MENU_TIME}, {MENU_BT}, {MENU_WIFI}, {SET_TAB_OVEN}, {SET_TAB_INFO}. Ohne Berührung für 10 s "
-             "kehrt der Hauptbildschirm zurück. Anzeige: Helligkeit, Sprache und weitere Anzeigeoptionen."),
+    "first": ("Erste Inbetriebnahme", [
+        "Beim ersten Mal oder nach einem vollständigen Zurücksetzen führt Sie der Bildschirm:",
+        ("Strom", "Schalten Sie den Strom des Ofens ein. Das Gaggenau-Logo erscheint, begleitet von einem Klang."),
+        ("Sprache", "Berühren Sie Ihre Sprache. Sie können sie später unter {SET_TITLE} > {SET_TAB_SCREEN} ändern."),
+        ("Wi-Fi (empfohlen)", "Verbinden Sie Ihr Handy mit dem Netz „GAGGENAU OVEN xxxx“ (ohne Passwort). Eine Seite öffnet sich von selbst; falls nicht, rufen Sie http://192.168.4.1 auf. Wählen Sie die Sprache, den Namen des Ofens, dann Ihr Heimnetz und dessen Passwort. Der Ofen verbindet sich und stellt seine Uhr."),
+        ("Ohne Wi-Fi", "Stellen Sie Datum und Uhrzeit mit den Rädchen ein und berühren Sie {BTN_OK}. Mit {SETTIME_LATER} wartet der Bildschirm: Berühren Sie ihn, wenn Sie die Uhrzeit einstellen möchten."),
+    ]),
+    "cook": ("Ein Gericht garen", [
+        "Fünf Schritte auf dem Hauptbildschirm:",
+        ("Drehknopf", "Drehen Sie den Knopf des Ofens auf Maximum und lassen Sie ihn dort. Steht er niedriger als die Solltemperatur, schaltet er die Heizung ab."),
+        ("Heizart", "Berühren Sie {MODE_CONVECTION}, {MODE_BOTTOM} oder {OVEN_GRILL}. Ein farbiger Rahmen zeigt, dass sie eingeschaltet ist; {MODE_CONVECTION} lässt sich mit einer der beiden anderen kombinieren."),
+        ("Temperatur", "Berühren Sie die Solltemperatur unter der großen Zahl, wählen Sie eine neue und berühren Sie {BTN_OK}."),
+        ("Zeit", "Berühren Sie die Zeit, wählen Sie die Garzeit und berühren Sie {BTN_OK}."),
+        ("Start", "Berühren Sie {BTN_START}. Der Ofen heizt vor und piept, wenn er heiß ist: Schieben Sie Ihr Gericht hinein. Der Timer startet von selbst. Am Ende schaltet sich der Ofen aus und klingelt."),
+    ]),
+    "main": ("Hauptbildschirm", [
+        ("Temperatur", "Groß: der Ofen jetzt. Klein: die Solltemperatur. Berühren Sie sie, um sie zu ändern."),
+        ("Zustand und Sonde", "Was der Ofen gerade tut. Darunter die Bluetooth-Sonde: berühren für Details."),
+        ("Heizarten", "Das Symbol bewegt sich, während es heizt. {MODE_BOTTOM} und {OVEN_GRILL} laufen nie zusammen, und eine Heizart bleibt immer an. {MODE_FAN} ist keine Taste: Er läuft immer mit dem Ofen."),
+        ("Zeit", "Die Zeit, bis der Ofen heiß ist, danach die Restzeit. Berühren Sie sie, um den Timer einzustellen."),
+        ("{BTN_START} / {BTN_STOP}", "Schaltet den Ofen ein oder aus."),
+        ("Einstellungen", "Berühren Sie die obere Leiste oder wischen Sie nach links."),
+    ]),
+    "setpoint": ("Temperatur und Timer",
+        "Temperatur: Berühren Sie − oder + (gedrückt halten geht schneller), einen fertigen Wert, oder bewegen Sie den Regler. Erhöhen Sie sie beim Garen, heizt der Ofen erneut vor und der Timer läuft weiter. Timer: Drehen Sie die Rädchen oder berühren Sie eine fertige Zeit. Null bedeutet: kein Timer."),
+    "elements": ("Leistung der Heizelemente",
+        "Stellen Sie die Leistung jedes Heizelements in Watt so ein, wie sie auf Ihrem Ofen angegeben ist. Das geschieht einmal, beim Einbau. Ein Element mit 0 W ist ausgeschaltet, und seine Taste ist auf dem Hauptbildschirm durchgestrichen. Die letzte Zeile ist die kürzeste Zeit, die ein Relais ein- oder ausgeschaltet bleibt."),
+    "probe": ("Bluetooth-Sonde",
+        "Der Ofen verbindet sich mit bis zu drei Geräten: Garsonden (K1, Inkbird, MEATER…) und Temperatursensoren. Berühren Sie {BLE_BTN_SCAN}, dann Ihr Gerät in der Liste. Die Seite zeigt die Temperatur an der Spitze und rund um die Sonde sowie die Restlaufzeit des Akkus."),
+    "alarm": ("Alarm der Sonde",
+        "Berühren Sie auf der Seite der Sonde die große Temperatur der Spitze. Stellen Sie eine untere Grenze ({ALARM_LO}), eine obere Grenze ({ALARM_HI}) oder beide ein. Der Alarm klingelt, wenn die Spitze diesen Bereich verlässt; berühren Sie den Bildschirm, um ihn zu beenden. Er schaltet den Ofen nie aus."),
+    "menu": ("Einstellungen",
+        "Jede Kachel öffnet eine Seite und zeigt deren Zustand. Alles wird automatisch gespeichert. Nach 10 Sekunden ohne Berührung kehrt der Hauptbildschirm zurück. Unter {SET_TAB_SCREEN} stellen Sie die Helligkeit, die Empfindlichkeit und die Sprache ein."),
     "sound": ("Ton und Design",
-              "Ton: Lautstärke jedes Tons (Ende Vorheizen, Berührung, Garende, Start), jeweils mit Test. Design: "
-              "Akzentfarbe des Bildschirms, sechs Designs oder ein eigener Farbton."),
-    "wifi": ("WLAN",
-             "Suchen und verbinden; bis zu fünf Netze werden gespeichert. {WIFI_DISCONNECT} schaltet das WLAN "
-             "aus, auch nach einem Neustart: kein Home Assistant und keine Updates, bis es hier wieder "
-             "eingeschaltet wird."),
-    "time": ("Datum, Uhrzeit und Ruhezustand",
-             "Ohne Netz Tag, Monat, Jahr, Stunde und Minute einstellen und {BTN_OK} drücken; das ausgeschriebene "
-             "Datum dient zur Kontrolle. Nach 60 s ohne Berührung, Ofen aus und abgekühlt, zeigt der "
-             "abgedunkelte Bildschirm eine Uhr; eine Berührung weckt ihn."),
+        "{SET_TAB_SOUND}: Stellen Sie die Lautstärke jedes Tons ein und berühren Sie ▶, um ihn zu hören. {SET_TAB_THEME}: Wählen Sie eine von sechs Farben oder Ihre eigene auf dem Regenbogenstreifen."),
+    "wifi": ("Wi-Fi",
+        "Berühren Sie ein Netz, um sich zu verbinden. Der Ofen merkt sich bis zu fünf. {WIFI_DISCONNECT} schaltet das Wi-Fi aus, auch nach einem Neustart: Home Assistant und Updates funktionieren erst wieder, wenn Sie es hier einschalten."),
+    "time": ("Uhr und Ruhezustand",
+        "Mit Wi-Fi stellt sich die Uhr von selbst. Ohne Wi-Fi drehen Sie die Rädchen und berühren {BTN_OK}. Ist der Ofen aus und kalt, wird der Bildschirm nach einer Minute zur Uhr. Berühren Sie ihn, um ihn zu wecken."),
     "remote": ("Fernsteuerung",
-               "Ein Befehl aus Home Assistant, von einem Sprachassistenten oder einer KI weckt den Bildschirm und "
-               "öffnet das Fenster „{ORDER_TITLE}“: der erreichte Zustand und die vorherigen Befehle, mit einem "
-               "leisen Klick. Es schließt sich nach 8 s selbst oder bei Berührung. Ein Assistent kann auch eine Erinnerung hinterlegen („Hähnchen wenden“ in 20 Min.): Sie wird in diesem Fenster bestätigt und dann mit Klingelton angezeigt, bis der Bildschirm berührt wird."),
-    "info": ("Info und PID-Selbstoptimierung",
-             "Info: Kurven der letzten 10 Minuten, Energie, Regelungseinstellungen, letzte Fehler und Neuheiten "
-             "der Version. {REBOOT} (zweimal drücken) startet den Bildschirm neu; ein laufender Garvorgang wird "
-             "fortgesetzt. „{AT_TITLE}“ vermisst den Ofen (30 bis 60 min) und passt die Regelung selbst an."),
+        "Schickt Home Assistant oder ein Sprachassistent einen Befehl, wacht der Bildschirm auf und zeigt ihn im Fenster „{ORDER_TITLE}“. Es schließt sich nach 8 Sekunden oder wenn Sie es berühren. Ein Assistent kann Sie auch an etwas erinnern, zum Beispiel „Hähnchen wenden“: Es klingelt, bis Sie den Bildschirm berühren."),
+    "info": ("Info und PID-Selbstabstimmung",
+        "{SET_TAB_INFO} zeigt die letzten 10 Minuten als Kurven, die verbrauchte Energie und technische Einzelheiten. „{AT_TITLE}“ auf der Seite {SET_TAB_OVEN} misst Ihren Ofen 30 bis 60 Minuten lang, damit er die Temperatur besser hält. Einmal ausführen, mit leerem Ofen."),
     "alert": ("Thermostat-Warnung",
-              "Der Originalthermostat des Ofens behält die Kontrolle. Schaltet er die Heizung ab, während die "
-              "Steuerung heizen will, erklärt es die Seite „{ALERT_TITLE}“, die sich nach 10 s selbst schließt; "
-              "ein Symbol bleibt in der oberen Leiste."),
-    "safety": ("Sicherheit",
-               "Die Steuerung schaltet netzbetriebene Heizelemente: Verkabelung nur durch eine Fachkraft. Der "
-               "Originalthermostat bleibt in Reihe und hat Vorrang: der Bildschirm kann die Heizung abschalten, "
-               "nie darüber hinaus heizen. Nach einem Stromausfall unter 10 min wird ein laufender Garvorgang "
-               "fortgesetzt."),
-}
-
-T["als"] = {
-    "lang": "Elsässisch", "title": "Gebrüchsààleitung", "contents": "Inhàlt",
-    "intro": "Touchscreen-Steierung fer de Gaggenau-Ofe EB 838. Do sieht mr jeder Bildschirm un was er màcht.",
-    "first": ('Erschti Inbetriebnàhm', [
-        "Bim erschte Iischàlte, odder nooch em Zruckstelle, kennt de Ofe weder e WLAN noch d'Zitt. De Bildschirm fiehrt Eich in e paar Schritt:",
-        ('Iischàlte', 'De Strom vum Ofe widder iischàlte. Nooch e paar Sekunde gäht de Bildschirm mit em Gaggenau-Logo un emme Klàng àn.'),
-        ('Sproch', "D'eiji Sproch àntippe. Mer kànn se speter unter {SET_TITLE} > {SET_TAB_SCREEN} ändere."),
-        ('WLAN (empfohle)', "Fer d'automatischi Zitt, Home Assistant un d'Updates. Mit em Händy s'WLAN „GAGGENAU OVEN xxxx“ verbinde (ohne Passwort; xxxx ghert nur zu Eierem Ofe). D'Istellsitt gäht vun sälbscht uf (sunscht uf http://192.168.4.1 geh): d'Sproch, de Nàme vum Ofe, dànn s'eije Netz un sin Passwort wähle. De Ofe verbindt sich, s'Netz „GAGGENAU OVEN“ verschwindt un d'Zitt stellt sich sälbscht: d'Sitt Datum un Zitt gäht zue."),
-        ('Ohne WLAN: Datum un Zitt', "Uf de Sitt Datum un Zitt Dàà, Monet, Johr, Stund un Minüt mit de Rädle istelle (s'üssgschriwwene Datum isch zum Noochluege), dànn {BTN_OK} drucke. Mit {SETTIME_LATER} zeigt de Bildschirm {SPLASH_NO_TIME}: de Hauptbildschirm kummt erscht, wenn d'Zitt bekànnt isch. S'WLAN kànn mer au speter unter {SET_TITLE} > {MENU_WIFI} istelle."),
-        ('Bereit', 'De Hauptbildschirm kummt: de Ofe isch bereit. Fer e Bluetooth-Sond, lüej de Àbschnitt Bluetooth-Sond.'),
+        "Diese Seite öffnet sich, wenn die Temperatur nicht wie erwartet steigt, meist weil der Drehknopf des Ofens zu niedrig steht. Sie schließt sich nach 10 Sekunden, aber ihr Symbol bleibt in der oberen Leiste, bis der Ofen wieder normal heizt."),
+    "trouble": ("Wenn etwas nicht stimmt", [
+        ("Der Ofen heizt nicht, oder {ALERT_BLOCKED}", "Drehen Sie den Knopf des Ofens auf Maximum und schließen Sie die Tür. Ändert sich nichts, ist vielleicht eine Sicherung oder ein Heizelement defekt: Rufen Sie einen Techniker."),
+        ("{BTN_START} geht sofort wieder aus", "Der Temperaturfühler des Ofens fehlt oder ist defekt. Lassen Sie ihn prüfen."),
+        ("Eine Heizart ist durchgestrichen", "Ihre Leistung steht auf 0 W. Siehe {SET_TITLE} > {SET_TAB_OVEN}."),
+        ("Oben erscheint das Wi-Fi-Symbol", "Die Verbindung ist unterbrochen. Der Ofen gart weiter. Siehe {SET_TITLE} > {MENU_WIFI}."),
+        ("Die Sonde wird nicht gefunden", "Laden Sie sie auf, bringen Sie sie näher und schließen Sie ihre App auf dem Handy. Berühren Sie dann {BLE_BTN_SCAN}."),
+        ("Der Bildschirm reagiert schlecht", "Wischen Sie das Glas ab und trocknen Sie Ihre Finger. Erhöhen Sie dann {SET_TOUCH} unter {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("Der Strom ist ausgefallen", "Mit Wi-Fi geht das Garen von selbst weiter, wenn der Ausfall kürzer als 10 Minuten war. Sonst starten Sie es neu."),
+        ("Nichts hilft", "Berühren Sie ganz unten in {SET_TAB_INFO} zweimal {REBOOT}. {RESET_ALL} löscht auch Ihre Einstellungen, Netze und Sonden."),
     ]),
-    "main": ("Hauptbildschirm",
-             "D'Àànzeig zeigt d'Ofetemperatür un d'Solltemperatür. {BTN_START} fàngt s'Heize àn: zerscht "
-             "Vorheize, dernoh lauft de Wecker, sobàld de Ofe heiss isch. {BTN_STOP} hàlt àà. Solltemperatür "
-             "oder Wecker àlànge, fer se ze ändere. {MODE_CONVECTION}, {MODE_BOTTOM} oder {OVEN_GRILL} àlànge,"
-             " fer d'Heizàrt ze wähle; s'Symbol bewejt sich, wenn s'Element heizt. {MODE_FAN} isch ken Knopf: "
-             "de Ventilator lauft immer mit'm Ofe. D'Zeil unter de Àànzeig zeigt de Bluetooth-Fühler (àlànge "
-             "fer meh). D'Symbol owe oder e Wischbewegung mache s'Menü uf."),
-    "setpoint": ("Solltemperatür un Wecker",
-                 "Solltemperatür: Knopf − / +, druckt hàlte fer schnell. Bim Koche höcher stelle gäht zruck ins "
-                 "Vorheize; de Wecker lauft witter. Wecker: Rolle fer Stunde un Minüte oder Schnellwàhl, 0 = "
-                 "kenn Wecker. Àm End hàlt de Ofe àà un klingelt."),
-    "elements": ("Heizelement",
-             "D'Heizàrt wählt m'r uf'm Hauptbildschirm: {MODE_CONVECTION}, ellein oder mit {MODE_BOTTOM} oder "
-             "{OVEN_GRILL} (nur eins vun beide, s'gliche Relais). Mindeschtens eins blibt àn. Do d'Leischtung "
-             "vun jedem Element mit − / + un d'Mindestzitt vun de Relais istelle; e Element mit 0 W isch üs."),
-    "probe": ("Bluetooth-Fühler",
-              "Bis drei Bluetooth-Gerät: Kochfühler (K1, Inkbird / iBBQ, MEATER…) un Temperatürsensore. E Gerät "
-              "in de Lischt wähle fer's ze koppele; unbekànnti Gerät wäre vun ellein glehrt. D'Sitt zeigt Spitz- "
-              "un Umgebungstemperatür, d'Batterie un wie lang se noch hebt."),
-    "alarm": ("Spitze-Alàrm",
-              "D'gross Spitzetemperatür àlànge fer de Alàrm: „nit drunter“ un / oder „nit drüwer“. Er isch "
-              "schàrf, sobàld d'Spitz im Bereich isch, un klingelt wenn se nüsgäht; Bildschirm àlànge fer "
-              "àbzstelle. De Alàrm màcht nie ebbs àm Ofe."),
-    "menu": ("Istellungsmenü",
-             "Àcht Kachle, jedi mit ihrer Zeil: {SET_TAB_SCREEN}, {SET_TAB_SOUND}, {SET_TAB_THEME}, "
-             "{MENU_TIME}, {MENU_BT}, {MENU_WIFI}, {SET_TAB_OVEN}, {SET_TAB_INFO}. Ohne Àlànge fer 10 s kummt "
-             "de Hauptbildschirm zruck. Bildschirm: Helligkeit, Sproch un àndri Àànzeigoptione."),
-    "sound": ("Ton un Thema",
-              "Ton: Lütstärk vun jedem Ton (End vum Vorheize, Àlànge, End vum Koche, Start), jeder mit Tescht. "
-              "Thema: Akzentfàrb vum Bildschirm, sechs Theme oder e eijeni Fàrb."),
-    "wifi": ("WLAN",
-             "Sueche un verbinde; bis fünf Netz wäre gspeichert. {WIFI_DISCONNECT} schàltet s'WLAN üs, àà nooch "
-             "em Neistart: kenn Home Assistant un kenn Update meh, bis's do wieder àgschàltet isch."),
-    "time": ("Datum, Zitt un Ruehzüestànd",
-             "Ohne Netz Dàà, Monet, Johr, Stund un Minüt istelle, dernoh {BTN_OK} drucke; s'üsgschriewe Datum "
-             "zeigt ob's stimmt. Nooch 60 s ohne Àlànge, Ofe üs un àbkühlt, zeigt de dunkle Bildschirm e Uhr; "
-             "Àlànge weckt ne uf."),
-    "remote": ("Fernsteierung",
-               "E Befehl üs Home Assistant, vun eme Sprochassistent oder ere KI weckt de Bildschirm un màcht "
-               "s'Fenschter „{ORDER_TITLE}“ uf: de Züestànd un d'vorige Befehle, mit eme liesliche Klick. Es "
-               "gäht nooch 8 s vun ellein züe, oder bim Àlànge. E Assistent kànn au e Erinnerung hinterlonn („s'Hähnel wende“ in 20 Min.): Si wurd in dem Fenschter bstätigt, dann mit em Klingle àngezeigt, bis mer de Bildschirm àlàngt."),
-    "info": ("Info un PID-Selbschtistellung",
-             "Info: Kurve vun de letschte 10 Minüte, Energie, Regelung, letschti Fehler un s'Nej in dere "
-             "Version. {REBOOT} (zweimol drucke) startet de Bildschirm nej; e làufend Koche gäht witter. "
-             "„{AT_TITLE}“ misst de Ofe (30 bis 60 min) un stellt d'Regelung vun ellein i."),
-    "alert": ("Thermostat-Wàrnung",
-              "De Originàlthermostat vum Ofe het s'letscht Wort. Wenn er d'Heizung àbstellt, während d'Steierung "
-              "heize will, erklärt's d'Sitt „{ALERT_TITLE}“, wo nooch 10 s vun ellein züegäht; e Symbol blibt "
-              "owe in de Leischt."),
-    "safety": ("Sicherheit",
-               "D'Steierung schàltet Heizelement àm Stroomnetz: Verkàbelung nur dürch e Fàchmànn. De "
-               "Originàlthermostat blibt in Reih un het Vorrang: de Bildschirm kànn d'Heizung àbstelle, nie "
-               "drüwer nüs heize. Nooch eme Stroomüsfàll unter 10 min gäht e làufend Koche witter."),
 }
 
 T["es"] = {
     "lang": "Español", "title": "Guía de uso", "contents": "Índice",
-    "intro": "Pantalla táctil de control del horno Gaggenau EB 838. Esta guía muestra cada pantalla y su función.",
-    "first": ('Primera puesta en marcha', [
-        'Al conectarlo por primera vez, o tras un restablecimiento, el horno no conoce ninguna red Wi-Fi ni la hora. La pantalla le guía en unos pocos pasos:',
-        ('Encendido', 'Vuelva a dar corriente al horno. Tras unos segundos, la pantalla se enciende con el logotipo de Gaggenau y un sonido.'),
-        ('Idioma', 'Toque su idioma. Se puede cambiar más tarde en {SET_TITLE} > {SET_TAB_SCREEN}.'),
-        ('Wi-Fi (recomendado)', 'Para la hora automática, Home Assistant y las actualizaciones. En su teléfono, conéctese a la red Wi-Fi «GAGGENAU OVEN xxxx» (sin contraseña; xxxx es propio de su horno). Su página de configuración se abre sola (si no, vaya a http://192.168.4.1): elija el idioma, el nombre del horno y luego su red y su contraseña. El horno se conecta, la red «GAGGENAU OVEN» desaparece y la hora se ajusta sola: la página Fecha y hora se cierra.'),
-        ('Sin Wi-Fi: fecha y hora', 'En la página Fecha y hora, ajuste día, mes, año, hora y minuto girando las ruedas (la fecha escrita en letras permite comprobarla) y pulse {BTN_OK}. Con {SETTIME_LATER} la pantalla muestra {SPLASH_NO_TIME}: la pantalla principal solo aparece cuando se conoce la hora. El Wi-Fi también se puede configurar más tarde en {SET_TITLE} > {MENU_WIFI}.'),
-        ('Listo', 'Aparece la pantalla principal: el horno está listo para usar. Para añadir una sonda Bluetooth, vea la sección Sonda Bluetooth.'),
+    "intro": "Pantalla táctil para el horno Gaggenau EB 838.",
+    "safety": ("La seguridad primero", [
+        "El controlador conmuta la tensión de la red. Solo una persona cualificada puede cablearlo, con la corriente cortada.",
+        "El termostato original del horno tiene la última palabra: la pantalla puede cortar el calor, pero nunca calentar por encima de la temperatura marcada en el mando del horno.",
+        "Sin temporizador, el horno calienta hasta que toque {BTN_STOP}.",
+        "No deje el horno en marcha sin vigilancia. Antes de encenderlo a distancia, compruebe que está vacío o que solo contiene su plato.",
+        "El horno sigue caliente después de apagarse: la pantalla muestra {STATE_COOLING} hasta que se enfría.",
     ]),
-    "main": ("Pantalla principal",
-             "El indicador muestra la temperatura del horno y la consigna. {BTN_START} inicia el "
-             "calentamiento: primero el precalentamiento, luego el temporizador cuenta cuando el horno está "
-             "caliente. {BTN_STOP} lo detiene. Toque la consigna o el temporizador para cambiarlos. Toque "
-             "{MODE_CONVECTION}, {MODE_BOTTOM} o {OVEN_GRILL} para elegir cómo calienta el horno; el icono se "
-             "mueve cuando su resistencia calienta. {MODE_FAN} no es un botón: el ventilador siempre gira con "
-             "el horno. La línea bajo el indicador muestra la sonda Bluetooth (tóquela para ver el detalle). "
-             "Los iconos de la barra superior, o un deslizamiento, abren el menú."),
-    "setpoint": ("Consigna y temporizador",
-                 "Consigna: botones − / +, mantenga pulsado para avanzar rápido. Subirla durante la cocción "
-                 "vuelve al precalentamiento; el temporizador sigue. Temporizador: rodillos de horas y minutos o "
-                 "accesos rápidos, 0 = sin temporizador. Al final el horno se apaga y suena."),
-    "elements": ("Resistencias",
-             "El modo de calor se elige en la pantalla principal: {MODE_CONVECTION}, solo o con {MODE_BOTTOM} "
-             "o {OVEN_GRILL} (uno u otro, mismo relé). Siempre queda al menos uno. Ajuste aquí la potencia de "
-             "cada resistencia con − / + y el tiempo mínimo de los relés; una resistencia a 0 W está apagada."),
+    "first": ("Primera puesta en marcha", [
+        "La primera vez, o tras un restablecimiento completo, la pantalla le guía:",
+        ("Corriente", "Conecte la corriente del horno. Aparece el logotipo de Gaggenau, con un sonido."),
+        ("Idioma", "Toque su idioma. Podrá cambiarlo en {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("Wi-Fi (recomendado)", "En su teléfono, conéctese a la red «GAGGENAU OVEN xxxx» (sin contraseña). Se abre una página; si no, vaya a http://192.168.4.1. Elija el idioma, el nombre del horno y después su red y la contraseña. El horno se conecta y se pone en hora."),
+        ("Sin Wi-Fi", "Gire las ruedas para ajustar la fecha y la hora, y toque {BTN_OK}. Con {SETTIME_LATER}, la pantalla espera: tóquela cuando quiera ajustar la hora."),
+    ]),
+    "cook": ("Cocinar un plato", [
+        "Cinco pasos desde la pantalla principal:",
+        ("Mando del horno", "Gire el mando original del horno al máximo y déjelo así. Si está por debajo de la consigna, corta el calor."),
+        ("Modo de calor", "Toque {MODE_CONVECTION}, {MODE_BOTTOM} o {OVEN_GRILL}. El marco de color indica que está activo; {MODE_CONVECTION} puede combinarse con uno de los otros dos."),
+        ("Temperatura", "Toque la consigna, debajo del número grande, elija otra y toque {BTN_OK}."),
+        ("Tiempo", "Toque el tiempo, elija la duración y toque {BTN_OK}."),
+        ("Inicio", "Toque {BTN_START}. El horno se precalienta y pita cuando está caliente: meta el plato. El temporizador empieza solo. Al final, el horno se apaga y suena."),
+    ]),
+    "main": ("Pantalla principal", [
+        ("Temperatura", "En grande, la del horno; en pequeño, la consigna. Toque la consigna para cambiarla."),
+        ("Estado y sonda", "Lo que hace el horno. Debajo, la sonda Bluetooth: tóquela para ver los detalles."),
+        ("Modos de calor", "El icono se mueve mientras su resistencia calienta. {MODE_BOTTOM} y {OVEN_GRILL} nunca funcionan a la vez, y siempre queda un modo activo. {MODE_FAN} no es un botón: el ventilador gira con el horno."),
+        ("Tiempo", "El tiempo hasta que el horno esté caliente y, después, el tiempo restante. Tóquelo para ajustar el temporizador."),
+        ("{BTN_START} / {BTN_STOP}", "Enciende o apaga el horno."),
+        ("Ajustes", "Toque la barra superior o deslice hacia la izquierda."),
+    ]),
+    "setpoint": ("Temperatura y temporizador",
+        "Temperatura: toque − o + (mantenga pulsado para ir más rápido), un valor ya preparado, o mueva el control deslizante. Si la sube durante la cocción, el horno vuelve a precalentarse y el temporizador sigue. Temporizador: gire las ruedas o toque un tiempo ya preparado. Cero significa sin temporizador."),
+    "elements": ("Potencia de las resistencias",
+        "Ajuste la potencia de cada resistencia, en vatios, según lo indicado en su horno. Se hace una sola vez, en la instalación. Una resistencia a 0 W está apagada y su botón aparece tachado en la pantalla principal. La última línea es el tiempo mínimo que un relé permanece encendido o apagado."),
     "probe": ("Sonda Bluetooth",
-              "Hasta tres dispositivos Bluetooth: sondas de cocina (K1, Inkbird / iBBQ, MEATER…) y sensores de "
-              "temperatura. Elija un dispositivo de la lista para vincularlo; los desconocidos se aprenden solos. "
-              "La página muestra las temperaturas de la punta y ambiente, la carga de la batería y su autonomía."),
-    "alarm": ("Alarma de punta",
-              "Toque la temperatura grande de la punta para ajustar la alarma: «no por debajo de» y / o «no por "
-              "encima de». Se activa cuando la punta entra en el rango y suena cuando sale; toque la pantalla para "
-              "pararla. La alarma nunca actúa sobre el horno."),
+        "El horno se conecta a un máximo de tres dispositivos: sondas de cocina (K1, Inkbird, MEATER…) y sensores de temperatura. Toque {BLE_BTN_SCAN} y luego su dispositivo en la lista. La página muestra la temperatura en la punta y alrededor de la sonda, y la autonomía de la batería."),
+    "alarm": ("Alarma de la sonda",
+        "En la página de la sonda, toque la temperatura grande de la punta. Ajuste un límite inferior ({ALARM_LO}), uno superior ({ALARM_HI}) o ambos. La alarma suena cuando la punta sale de ese margen; toque la pantalla para pararla. Nunca apaga el horno."),
     "menu": ("Menú de ajustes",
-             "Ocho mosaicos, cada uno con su línea de estado: {SET_TAB_SCREEN}, {SET_TAB_SOUND}, "
-             "{SET_TAB_THEME}, {MENU_TIME}, {MENU_BT}, {MENU_WIFI}, {SET_TAB_OVEN}, {SET_TAB_INFO}. Sin tocar "
-             "durante 10 s vuelve la pantalla principal. Pantalla: brillo, idioma y otras opciones de "
-             "visualización."),
+        "Cada mosaico abre una página e indica su estado. Todo se guarda automáticamente. Tras 10 segundos sin tocar, vuelve la pantalla principal. En {SET_TAB_SCREEN} se ajustan el brillo, la sensibilidad táctil y el idioma."),
     "sound": ("Sonido y tema",
-              "Sonido: volumen de cada sonido (fin del precalentamiento, toque, fin de cocción, arranque), cada "
-              "uno con prueba. Tema: color de acento de la pantalla, seis temas o un tono personalizado."),
+        "{SET_TAB_SOUND}: ajuste el volumen de cada sonido y toque ▶ para escucharlo. {SET_TAB_THEME}: elija uno de los seis colores, o el suyo en la barra de arcoíris."),
     "wifi": ("Wi-Fi",
-             "Buscar y conectar; se recuerdan hasta cinco redes. {WIFI_DISCONNECT} apaga el Wi-Fi, también tras "
-             "un reinicio: sin Home Assistant ni actualizaciones hasta volver a activarlo aquí."),
-    "time": ("Fecha, hora y reposo",
-             "Sin red, ajuste día, mes, año, hora y minuto y pulse {BTN_OK}; la fecha escrita en letras permite "
-             "comprobarla. Tras 60 s sin tocar, con el horno apagado y frío, la pantalla se atenúa y muestra un "
-             "reloj; un toque la despierta."),
+        "Toque una red para conectarse. El horno recuerda hasta cinco. {WIFI_DISCONNECT} apaga el Wi-Fi, incluso tras un reinicio: Home Assistant y las actualizaciones dejan de funcionar hasta que lo active de nuevo aquí."),
+    "time": ("Reloj y reposo",
+        "Con Wi-Fi, la hora se ajusta sola. Sin Wi-Fi, gire las ruedas y toque {BTN_OK}. Cuando el horno está apagado y frío, la pantalla se convierte en un reloj al cabo de un minuto. Tóquela para despertarla."),
     "remote": ("Control remoto",
-               "Una orden de Home Assistant, de un asistente de voz o de una IA despierta la pantalla y abre la "
-               "ventana «{ORDER_TITLE}»: el estado alcanzado y las órdenes anteriores, con un clic suave. Se "
-               "cierra sola tras 8 s, o al tocarla. Un asistente también puede dejar un recordatorio («Dar la vuelta al pollo» en 20 min): se confirma en esta ventana y luego aparece con el timbre hasta que se toca la pantalla."),
+        "Cuando Home Assistant o un asistente de voz envía una orden, la pantalla se enciende y la muestra en la ventana «{ORDER_TITLE}». Se cierra tras 8 segundos o al tocarla. Un asistente también puede dejarle un recordatorio, por ejemplo «Dar la vuelta al pollo»: suena hasta que toque la pantalla."),
     "info": ("Info y autoajuste PID",
-             "Info: curvas de los últimos 10 minutos, energía, ajustes de la regulación, últimos errores y "
-             "novedades de la versión. {REBOOT} (dos pulsaciones) reinicia la pantalla; una cocción en curso se "
-             "reanuda. «{AT_TITLE}» mide el horno (30 a 60 min) y ajusta la regulación por sí solo."),
+        "{SET_TAB_INFO} muestra los últimos 10 minutos en gráficos, la energía consumida y los detalles técnicos. «{AT_TITLE}», en la página {SET_TAB_OVEN}, mide su horno durante 30 a 60 minutos para que mantenga mejor la temperatura. Hágalo una vez, con el horno vacío."),
     "alert": ("Alerta del termostato",
-              "El termostato original del horno sigue mandando. Cuando corta el calor mientras el controlador lo "
-              "pide, la página «{ALERT_TITLE}» lo explica y se cierra sola tras 10 s; un icono queda en la barra "
-              "superior."),
-    "safety": ("Seguridad",
-               "El controlador conmuta resistencias conectadas a la red eléctrica: cableado solo por una persona "
-               "cualificada. El termostato original sigue en serie y al mando: la pantalla puede cortar el calor, "
-               "nunca calentar más allá. Tras un corte de luz de menos de 10 min, una cocción en curso se "
-               "reanuda."),
+        "Esta página se abre cuando la temperatura no sube como se espera, casi siempre porque el mando del horno está demasiado bajo. Se cierra tras 10 segundos, pero su icono permanece arriba hasta que el horno vuelve a calentar con normalidad."),
+    "trouble": ("Si algo va mal", [
+        ("El horno no calienta, o {ALERT_BLOCKED}", "Gire el mando del horno al máximo y cierre bien la puerta. Si nada cambia, puede que haya fallado un seguro o una resistencia: llame a un técnico."),
+        ("{BTN_START} se apaga enseguida", "Falta el sensor de temperatura del horno o está averiado. Hágalo revisar."),
+        ("Un modo de calor está tachado", "Su potencia es de 0 W. Vea {SET_TITLE} > {SET_TAB_OVEN}."),
+        ("Aparece arriba el icono de Wi-Fi", "Se ha perdido la conexión. La cocción continúa. Vea {SET_TITLE} > {MENU_WIFI}."),
+        ("No se encuentra la sonda", "Cárguela, acérquela y cierre su aplicación en el teléfono; después toque {BLE_BTN_SCAN}."),
+        ("La pantalla responde mal", "Limpie el cristal y séquese los dedos. Después aumente {SET_TOUCH} en {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("Se ha ido la luz", "Con Wi-Fi, la cocción se reanuda sola si el corte duró menos de 10 minutos. Si no, iníciela de nuevo."),
+        ("Nada funciona", "Al final de {SET_TAB_INFO}, toque dos veces {REBOOT}. {RESET_ALL} borra también sus ajustes, redes y sondas."),
+    ]),
 }
 
 T["pt"] = {
     "lang": "Português", "title": "Guia de utilização", "contents": "Índice",
-    "intro": "Ecrã tátil de comando do forno Gaggenau EB 838. Este guia apresenta cada ecrã e a sua função.",
-    "first": ('Primeira ligação', [
-        'Na primeira ligação à corrente, ou depois de uma reposição, o forno não conhece nenhuma rede Wi-Fi nem a hora. O ecrã guia-o em poucos passos:',
-        ('Ligação', 'Volte a ligar a corrente do forno. Após alguns segundos, o ecrã acende-se com o logótipo Gaggenau e um som.'),
-        ('Idioma', 'Toque no seu idioma. Pode ser alterado mais tarde em {SET_TITLE} > {SET_TAB_SCREEN}.'),
-        ('Wi-Fi (recomendado)', 'Para a hora automática, o Home Assistant e as atualizações. No telemóvel, ligue-se à rede Wi-Fi «GAGGENAU OVEN xxxx» (sem palavra-passe; xxxx é próprio do seu forno). A página de configuração abre-se sozinha (caso contrário, vá a http://192.168.4.1): escolha o idioma, o nome do forno e depois a sua rede e a palavra-passe. O forno liga-se, a rede «GAGGENAU OVEN» desaparece e a hora acerta-se sozinha: a página Data e hora fecha-se.'),
-        ('Sem Wi-Fi: data e hora', 'Na página Data e hora, acerte dia, mês, ano, hora e minuto rodando as rodas (a data por extenso permite verificar) e prima {BTN_OK}. Com {SETTIME_LATER} o ecrã mostra {SPLASH_NO_TIME}: o ecrã principal só aparece quando a hora é conhecida. O Wi-Fi também pode ser configurado mais tarde em {SET_TITLE} > {MENU_WIFI}.'),
-        ('Pronto', 'Aparece o ecrã principal: o forno pode ser usado. Para adicionar uma sonda Bluetooth, veja a secção Sonda Bluetooth.'),
+    "intro": "Ecrã tátil para o forno Gaggenau EB 838.",
+    "safety": ("A segurança primeiro", [
+        "O controlador comuta a tensão da rede. Só uma pessoa qualificada o pode ligar, com a corrente desligada.",
+        "O termóstato original do forno tem a última palavra: o ecrã pode cortar o aquecimento, mas nunca aquecer acima da temperatura marcada no botão do forno.",
+        "Sem temporizador, o forno aquece até tocar em {BTN_STOP}.",
+        "Não deixe o forno a funcionar sem vigilância. Antes de o ligar à distância, verifique se está vazio ou se só contém o seu prato.",
+        "O forno continua quente depois de se desligar: o ecrã mostra {STATE_COOLING} até arrefecer.",
     ]),
-    "main": ("Ecrã principal",
-             "O indicador mostra a temperatura do forno e a temperatura alvo. {BTN_START} inicia o "
-             "aquecimento: primeiro o pré-aquecimento, depois o temporizador conta quando o forno está quente."
-             " {BTN_STOP} para-o. Toque na temperatura alvo ou no temporizador para os alterar. Toque em "
-             "{MODE_CONVECTION}, {MODE_BOTTOM} ou {OVEN_GRILL} para escolher como o forno aquece; o ícone "
-             "move-se quando a sua resistência aquece. {MODE_FAN} não é um botão: a ventoinha roda sempre com "
-             "o forno. A linha sob o indicador mostra a sonda Bluetooth (toque para ver o detalhe). Os ícones "
-             "da barra superior, ou um deslize, abrem o menu."),
-    "setpoint": ("Temperatura alvo e temporizador",
-                 "Temperatura alvo: botões − / +, mantenha premido para avançar depressa. Aumentá-la durante a "
-                 "cozedura volta ao pré-aquecimento; o temporizador continua. Temporizador: rolos de horas e "
-                 "minutos ou atalhos, 0 = sem temporizador. No fim o forno desliga-se e toca."),
-    "elements": ("Resistências",
-             "O modo de aquecimento escolhe-se no ecrã principal: {MODE_CONVECTION}, sozinho ou com "
-             "{MODE_BOTTOM} ou {OVEN_GRILL} (um ou outro, mesmo relé). Fica sempre pelo menos um ligado. "
-             "Defina aqui a potência de cada resistência com − / + e o tempo mínimo dos relés; uma resistência"
-             " a 0 W está desligada."),
+    "first": ("Primeira utilização", [
+        "Da primeira vez, ou depois de uma reposição completa, o ecrã indica-lhe o que fazer:",
+        ("Corrente", "Ligue a corrente do forno. Aparece o logótipo da Gaggenau, com um som."),
+        ("Idioma", "Toque no seu idioma. Pode alterá-lo mais tarde em {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("Wi-Fi (recomendado)", "No telemóvel, ligue-se à rede «GAGGENAU OVEN xxxx» (sem palavra-passe). Abre-se uma página; se não abrir, vá a http://192.168.4.1. Escolha o idioma, o nome do forno e depois a sua rede e a palavra-passe. O forno liga-se à rede e acerta a hora."),
+        ("Sem Wi-Fi", "Rode as rodas para acertar a data e a hora e toque em {BTN_OK}. Com {SETTIME_LATER}, o ecrã fica à espera: toque nele quando quiser acertar a hora."),
+    ]),
+    "cook": ("Cozinhar um prato", [
+        "Cinco passos, a partir do ecrã principal:",
+        ("Botão do forno", "Rode o botão original do forno para o máximo e deixe-o assim. Se estiver abaixo da temperatura objetivo, corta o aquecimento."),
+        ("Modo de aquecimento", "Toque em {MODE_CONVECTION}, {MODE_BOTTOM} ou {OVEN_GRILL}. Uma moldura colorida indica que está ativo; {MODE_CONVECTION} pode combinar-se com um dos outros dois."),
+        ("Temperatura", "Toque na temperatura objetivo, por baixo do número grande, escolha outra e toque em {BTN_OK}."),
+        ("Tempo", "Toque no tempo, escolha a duração e toque em {BTN_OK}."),
+        ("Início", "Toque em {BTN_START}. O forno pré-aquece e apita quando está quente: ponha o prato no forno. O temporizador começa sozinho. No fim, o forno desliga-se e toca."),
+    ]),
+    "main": ("Ecrã principal", [
+        ("Temperatura", "Em grande, a do forno; em pequeno, a temperatura objetivo. Toque nela para a alterar."),
+        ("Estado e sonda", "O que o forno está a fazer. Por baixo, a sonda Bluetooth: toque nela para ver os detalhes."),
+        ("Modos de aquecimento", "O ícone mexe-se enquanto a resistência aquece. {MODE_BOTTOM} e {OVEN_GRILL} nunca funcionam ao mesmo tempo, e há sempre um modo ativo. {MODE_FAN} não é um botão: a ventoinha roda com o forno."),
+        ("Tempo", "O tempo até o forno ficar quente e, depois, o tempo restante. Toque nele para regular o temporizador."),
+        ("{BTN_START} / {BTN_STOP}", "Liga ou desliga o forno."),
+        ("Definições", "Toque na barra superior ou deslize para a esquerda."),
+    ]),
+    "setpoint": ("Temperatura e temporizador",
+        "Temperatura: toque em − ou + (mantenha premido para ir mais depressa), num valor já preparado, ou mova o cursor. Se a aumentar durante a cozedura, o forno volta a pré-aquecer e o temporizador continua. Temporizador: rode as rodas ou toque num tempo já preparado. Zero significa sem temporizador."),
+    "elements": ("Potência das resistências",
+        "Defina a potência de cada resistência, em watts, tal como indicada no seu forno. Faz-se uma única vez, na instalação. Uma resistência a 0 W está desligada e o seu botão aparece riscado no ecrã principal. A última linha é o tempo mínimo que um relé fica ligado ou desligado."),
     "probe": ("Sonda Bluetooth",
-              "Até três dispositivos Bluetooth: sondas de cozinha (K1, Inkbird / iBBQ, MEATER…) e sensores de "
-              "temperatura. Escolha um dispositivo na lista para o emparelhar; os desconhecidos são aprendidos "
-              "sozinhos. A página mostra as temperaturas da ponta e ambiente, a carga da bateria e a autonomia."),
-    "alarm": ("Alarme da ponta",
-              "Toque na temperatura grande da ponta para definir o alarme: «não abaixo de» e / ou «não acima "
-              "de». Fica ativo quando a ponta entra no intervalo e toca quando sai; toque no ecrã para o parar. "
-              "O alarme nunca atua no forno."),
+        "O forno liga-se a três dispositivos, no máximo: sondas de cozinha (K1, Inkbird, MEATER…) e sensores de temperatura. Toque em {BLE_BTN_SCAN} e depois no seu dispositivo, na lista. A página mostra a temperatura na ponta e à volta da sonda, e a autonomia da bateria."),
+    "alarm": ("Alarme da sonda",
+        "Na página da sonda, toque na temperatura grande da ponta. Defina um limite inferior ({ALARM_LO}), um superior ({ALARM_HI}) ou ambos. O alarme toca quando a ponta sai desse intervalo; toque no ecrã para o parar. Nunca desliga o forno."),
     "menu": ("Menu de definições",
-             "Oito mosaicos, cada um com a sua linha de estado: {SET_TAB_SCREEN}, {SET_TAB_SOUND}, "
-             "{SET_TAB_THEME}, {MENU_TIME}, {MENU_BT}, {MENU_WIFI}, {SET_TAB_OVEN}, {SET_TAB_INFO}. Sem toque "
-             "durante 10 s volta o ecrã principal. Ecrã: brilho, idioma e outras opções de visualização."),
+        "Cada mosaico abre uma página e indica o seu estado. Tudo é guardado automaticamente. Após 10 segundos sem tocar, volta o ecrã principal. Em {SET_TAB_SCREEN} regula-se o brilho, a sensibilidade tátil e o idioma."),
     "sound": ("Som e tema",
-              "Som: volume de cada som (fim do pré-aquecimento, toque, fim da cozedura, arranque), cada um com "
-              "teste. Tema: cor de destaque do ecrã, seis temas ou uma tonalidade personalizada."),
+        "{SET_TAB_SOUND}: regule o volume de cada som e toque em ▶ para o ouvir. {SET_TAB_THEME}: escolha uma das seis cores, ou a sua na barra arco-íris."),
     "wifi": ("Wi-Fi",
-             "Procurar e ligar; até cinco redes ficam memorizadas. {WIFI_DISCONNECT} desliga o Wi-Fi, mesmo após "
-             "um reinício: sem Home Assistant nem atualizações até ser reativado aqui."),
-    "time": ("Data, hora e repouso",
-             "Sem rede, acerte dia, mês, ano, hora e minuto e prima {BTN_OK}; a data por extenso permite "
-             "verificar. Após 60 s sem toque, com o forno desligado e frio, o ecrã escurece e mostra um relógio; "
-             "um toque acorda-o."),
+        "Toque numa rede para se ligar. O forno memoriza até cinco. {WIFI_DISCONNECT} desliga o Wi-Fi, mesmo após um reinício: o Home Assistant e as atualizações deixam de funcionar até o voltar a ligar aqui."),
+    "time": ("Relógio e repouso",
+        "Com Wi-Fi, a hora acerta-se sozinha. Sem Wi-Fi, rode as rodas e toque em {BTN_OK}. Quando o forno está desligado e frio, o ecrã transforma-se num relógio ao fim de um minuto. Toque nele para o acordar."),
     "remote": ("Controlo remoto",
-               "Uma ordem do Home Assistant, de um assistente de voz ou de uma IA acorda o ecrã e abre a janela "
-               "«{ORDER_TITLE}»: o estado obtido e as ordens anteriores, com um clique suave. Fecha-se sozinha "
-               "após 8 s, ou ao toque. Um assistente também pode deixar um lembrete («Virar o frango» daqui a 20 min): é confirmado nesta janela e depois mostrado com o toque sonoro até se tocar no ecrã."),
+        "Quando o Home Assistant ou um assistente de voz envia uma ordem, o ecrã acende-se e mostra-a na janela «{ORDER_TITLE}». Fecha-se após 8 segundos ou quando lhe toca. Um assistente também lhe pode deixar um lembrete, por exemplo «Virar o frango»: toca até que toque no ecrã."),
     "info": ("Info e autoajuste PID",
-             "Info: curvas dos últimos 10 minutos, energia, definições da regulação, últimos erros e novidades "
-             "da versão. {REBOOT} (dois toques) reinicia o ecrã; uma cozedura em curso é retomada. "
-             "«{AT_TITLE}» mede o forno (30 a 60 min) e ajusta a regulação sozinho."),
+        "{SET_TAB_INFO} mostra os últimos 10 minutos em gráficos, a energia consumida e os detalhes técnicos. «{AT_TITLE}», na página {SET_TAB_OVEN}, mede o seu forno durante 30 a 60 minutos para que mantenha melhor a temperatura. Faça-o uma vez, com o forno vazio."),
     "alert": ("Alerta do termóstato",
-              "O termóstato original do forno continua a mandar. Quando corta o aquecimento enquanto o "
-              "controlador o pede, a página «{ALERT_TITLE}» explica-o e fecha-se sozinha após 10 s; um ícone "
-              "fica na barra superior."),
-    "safety": ("Segurança",
-               "O controlador comuta resistências ligadas à rede elétrica: ligação apenas por uma pessoa "
-               "qualificada. O termóstato original continua em série e no comando: o ecrã pode cortar o "
-               "aquecimento, nunca aquecer além dele. Após um corte de energia inferior a 10 min, uma cozedura em "
-               "curso é retomada."),
+        "Esta página abre-se quando a temperatura não sobe como esperado, quase sempre porque o botão do forno está demasiado baixo. Fecha-se após 10 segundos, mas o ícone fica em cima até o forno voltar a aquecer normalmente."),
+    "trouble": ("Se algo correr mal", [
+        ("O forno não aquece, ou {ALERT_BLOCKED}", "Rode o botão do forno para o máximo e feche bem a porta. Se nada mudar, uma proteção ou uma resistência pode estar avariada: chame um técnico."),
+        ("{BTN_START} apaga-se logo", "O sensor de temperatura do forno falta ou está avariado. Mande-o verificar."),
+        ("Um modo de aquecimento está riscado", "A sua potência é de 0 W. Veja {SET_TITLE} > {SET_TAB_OVEN}."),
+        ("O ícone de Wi-Fi aparece em cima", "Perdeu-se a ligação. A cozedura continua. Veja {SET_TITLE} > {MENU_WIFI}."),
+        ("A sonda não é encontrada", "Carregue-a, aproxime-a e feche a aplicação dela no telemóvel; depois toque em {BLE_BTN_SCAN}."),
+        ("O ecrã responde mal", "Limpe o vidro e seque os dedos. Depois aumente {SET_TOUCH} em {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("Faltou a luz", "Com Wi-Fi, a cozedura recomeça sozinha se o corte durou menos de 10 minutos. Caso contrário, inicie-a de novo."),
+        ("Nada resulta", "No fundo de {SET_TAB_INFO}, toque duas vezes em {REBOOT}. {RESET_ALL} apaga também as suas definições, redes e sondas."),
+    ]),
 }
 
 T["it"] = {
     "lang": "Italiano", "title": "Guida all'uso", "contents": "Indice",
-    "intro": "Schermo tattile di comando del forno Gaggenau EB 838. Questa guida presenta ogni schermata e la "
-             "sua funzione.",
-    "first": ('Prima accensione', [
-        "Alla prima accensione, o dopo un ripristino, il forno non conosce né una rete Wi-Fi né l'ora. Lo schermo vi guida in pochi passi:",
-        ('Accensione', 'Ridate corrente al forno. Dopo alcuni secondi lo schermo si accende con il logo Gaggenau e un suono.'),
-        ('Lingua', 'Toccate la vostra lingua. Si può cambiare più tardi in {SET_TITLE} > {SET_TAB_SCREEN}.'),
-        ('Wi-Fi (consigliato)', "Per l'ora automatica, Home Assistant e gli aggiornamenti. Con lo smartphone collegatevi alla rete Wi-Fi «GAGGENAU OVEN xxxx» (senza password; xxxx è proprio del vostro forno). La pagina di configurazione si apre da sola (altrimenti andate su http://192.168.4.1): scegliete la lingua, il nome del forno, poi la vostra rete e la sua password. Il forno si connette, la rete «GAGGENAU OVEN» scompare e l'ora si imposta da sola: la pagina Data e ora si chiude."),
-        ('Senza Wi-Fi: data e ora', "Nella pagina Data e ora impostate giorno, mese, anno, ora e minuti facendo scorrere le rotelle (la data scritta per esteso permette di verificare), poi premete {BTN_OK}. Con {SETTIME_LATER} lo schermo mostra {SPLASH_NO_TIME}: la schermata principale compare solo quando l'ora è nota. Il Wi-Fi si può configurare anche più tardi in {SET_TITLE} > {MENU_WIFI}."),
-        ('Pronto', "Compare la schermata principale: il forno è pronto all'uso. Per aggiungere una sonda Bluetooth, vedere la sezione Sonda Bluetooth."),
+    "intro": "Schermo tattile per il forno Gaggenau EB 838.",
+    "safety": ("Prima di tutto la sicurezza", [
+        "Il dispositivo comanda la tensione di rete. Solo una persona qualificata può collegarlo, a corrente staccata.",
+        "Il termostato originale del forno ha l'ultima parola: lo schermo può spegnere il calore, ma mai scaldare oltre la temperatura impostata con la manopola del forno.",
+        "Senza timer, il forno scalda finché non toccate {BTN_STOP}.",
+        "Non lasciate il forno acceso incustodito. Prima di avviarlo a distanza, controllate che sia vuoto o che contenga solo il vostro piatto.",
+        "Il forno resta caldo dopo lo spegnimento: lo schermo mostra {STATE_COOLING} finché non si è raffreddato.",
     ]),
-    "main": ("Schermata principale",
-             "L'indicatore mostra la temperatura del forno e quella impostata. {BTN_START} avvia il "
-             "riscaldamento: prima il preriscaldamento, poi il timer conta quando il forno è caldo. {BTN_STOP}"
-             " lo ferma. Toccate la temperatura impostata o il timer per modificarli. Toccate "
-             "{MODE_CONVECTION}, {MODE_BOTTOM} o {OVEN_GRILL} per scegliere come scalda il forno; l'icona si "
-             "muove quando la sua resistenza scalda. {MODE_FAN} non è un pulsante: la ventola gira sempre con "
-             "il forno. La riga sotto l'indicatore mostra la sonda Bluetooth (toccatela per i dettagli). Le "
-             "icone della barra in alto, o uno scorrimento, aprono il menu."),
+    "first": ("Prima accensione", [
+        "La prima volta, o dopo un ripristino completo, lo schermo vi guida:",
+        ("Corrente", "Date corrente al forno. Compare il logo Gaggenau, con un suono."),
+        ("Lingua", "Toccate la vostra lingua. Potrete cambiarla in {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("Wi-Fi (consigliato)", "Con lo smartphone collegatevi alla rete «GAGGENAU OVEN xxxx» (senza password). Si apre una pagina; altrimenti andate su http://192.168.4.1. Scegliete la lingua, il nome del forno, poi la vostra rete e la sua password. Il forno si collega e regola l'ora."),
+        ("Senza Wi-Fi", "Girate le rotelle per impostare la data e l'ora, poi toccate {BTN_OK}. Con {SETTIME_LATER} lo schermo aspetta: toccatelo quando volete impostare l'ora."),
+    ]),
+    "cook": ("Cuocere un piatto", [
+        "Cinque passi, dalla schermata principale:",
+        ("Manopola del forno", "Girate la manopola originale del forno al massimo e lasciatela così. Se è più bassa della temperatura impostata, spegne il calore."),
+        ("Modo di cottura", "Toccate {MODE_CONVECTION}, {MODE_BOTTOM} o {OVEN_GRILL}. Una cornice colorata indica che è attivo; {MODE_CONVECTION} si può combinare con uno degli altri due."),
+        ("Temperatura", "Toccate la temperatura impostata, sotto il numero grande, sceglietene un'altra e toccate {BTN_OK}."),
+        ("Tempo", "Toccate il tempo, scegliete la durata e toccate {BTN_OK}."),
+        ("Avvio", "Toccate {BTN_START}. Il forno si preriscalda ed emette un segnale quando è caldo: infornate il piatto. Il timer parte da solo. Alla fine il forno si spegne e suona."),
+    ]),
+    "main": ("Schermata principale", [
+        ("Temperatura", "In grande, quella del forno; in piccolo, quella impostata. Toccate quest'ultima per cambiarla."),
+        ("Stato e sonda", "Che cosa sta facendo il forno. Sotto, la sonda Bluetooth: toccatela per i dettagli."),
+        ("Modi di cottura", "L'icona si muove mentre la sua resistenza scalda. {MODE_BOTTOM} e {OVEN_GRILL} non funzionano mai insieme, e un modo resta sempre attivo. {MODE_FAN} non è un pulsante: la ventola gira con il forno."),
+        ("Tempo", "Il tempo che manca perché il forno sia caldo, poi il tempo restante. Toccatelo per regolare il timer."),
+        ("{BTN_START} / {BTN_STOP}", "Accende o spegne il forno."),
+        ("Impostazioni", "Toccate la barra in alto o scorrete verso sinistra."),
+    ]),
     "setpoint": ("Temperatura e timer",
-                 "Temperatura: tasti − / +, tenete premuto per scorrere. Alzarla in cottura torna al "
-                 "preriscaldamento; il timer continua. Timer: rulli di ore e minuti o scelte rapide, 0 = senza "
-                 "timer. Alla fine il forno si spegne e suona."),
-    "elements": ("Resistenze",
-             "Il modo di riscaldamento si sceglie nella schermata principale: {MODE_CONVECTION}, da solo o con"
-             " {MODE_BOTTOM} o {OVEN_GRILL} (uno o l'altro, stesso relè). Ne resta sempre almeno uno. "
-             "Impostate qui la potenza di ogni resistenza con − / + e il tempo minimo dei relè; una resistenza"
-             " a 0 W è spenta."),
+        "Temperatura: toccate − o + (tenete premuto per andare più veloce), un valore già pronto, oppure spostate il cursore. Se la alzate durante la cottura, il forno si preriscalda di nuovo e il timer continua. Timer: girate le rotelle o toccate un tempo già pronto. Zero significa senza timer."),
+    "elements": ("Potenza delle resistenze",
+        "Impostate la potenza di ogni resistenza, in watt, come indicata sul vostro forno. Si fa una sola volta, all'installazione. Una resistenza a 0 W è spenta e il suo pulsante appare barrato nella schermata principale. L'ultima riga è il tempo minimo in cui un relè resta acceso o spento."),
     "probe": ("Sonda Bluetooth",
-              "Fino a tre dispositivi Bluetooth: sonde da cucina (K1, Inkbird / iBBQ, MEATER…) e sensori di "
-              "temperatura. Scegliete un dispositivo nell'elenco per associarlo; quelli sconosciuti vengono "
-              "appresi da soli. La pagina mostra le temperature di punta e ambiente, la carica della batteria e "
-              "la sua autonomia."),
-    "alarm": ("Allarme della punta",
-              "Toccate la grande temperatura di punta per impostare l'allarme: «non sotto» e / o «non sopra». Si "
-              "arma quando la punta entra nell'intervallo e suona quando ne esce; toccate lo schermo per "
-              "fermarlo. L'allarme non agisce mai sul forno."),
-    "menu": ("Menu impostazioni",
-             "Otto riquadri, ciascuno con la sua riga di stato: {SET_TAB_SCREEN}, {SET_TAB_SOUND}, "
-             "{SET_TAB_THEME}, {MENU_TIME}, {MENU_BT}, {MENU_WIFI}, {SET_TAB_OVEN}, {SET_TAB_INFO}. Senza "
-             "tocchi per 10 s torna la schermata principale. Schermo: luminosità, lingua e altre opzioni di "
-             "visualizzazione."),
+        "Il forno si collega a un massimo di tre dispositivi: sonde da cucina (K1, Inkbird, MEATER…) e sensori di temperatura. Toccate {BLE_BTN_SCAN}, poi il vostro dispositivo nell'elenco. La pagina mostra la temperatura alla punta e intorno alla sonda, e l'autonomia della batteria."),
+    "alarm": ("Allarme della sonda",
+        "Nella pagina della sonda, toccate la grande temperatura della punta. Impostate un limite inferiore ({ALARM_LO}), uno superiore ({ALARM_HI}) o entrambi. L'allarme suona quando la punta esce da questo intervallo; toccate lo schermo per fermarlo. Non spegne mai il forno."),
+    "menu": ("Menu delle impostazioni",
+        "Ogni riquadro apre una pagina e ne indica lo stato. Tutto viene salvato automaticamente. Dopo 10 secondi senza tocchi torna la schermata principale. In {SET_TAB_SCREEN} si regolano la luminosità, la sensibilità tattile e la lingua."),
     "sound": ("Suono e tema",
-              "Suono: volume di ogni suono (fine preriscaldamento, tocco, fine cottura, avvio), ciascuno con una "
-              "prova. Tema: colore d'accento dello schermo, sei temi o una tinta personalizzata."),
+        "{SET_TAB_SOUND}: regolate il volume di ogni suono e toccate ▶ per ascoltarlo. {SET_TAB_THEME}: scegliete uno dei sei colori, o il vostro sulla barra arcobaleno."),
     "wifi": ("Wi-Fi",
-             "Cerca e collega; si ricordano fino a cinque reti. {WIFI_DISCONNECT} spegne il Wi-Fi, anche dopo un "
-             "riavvio: niente Home Assistant né aggiornamenti finché non viene riattivato qui."),
-    "time": ("Data, ora e riposo",
-             "Senza rete impostate giorno, mese, anno, ora e minuto e premete {BTN_OK}; la data scritta per "
-             "esteso permette di controllarla. Dopo 60 s senza tocchi, forno spento e freddo, lo schermo si "
-             "oscura e mostra un orologio; un tocco lo riattiva."),
+        "Toccate una rete per collegarvi. Il forno ne ricorda fino a cinque. {WIFI_DISCONNECT} spegne il Wi-Fi, anche dopo un riavvio: Home Assistant e gli aggiornamenti non funzionano finché non lo riattivate qui."),
+    "time": ("Orologio e riposo",
+        "Con il Wi-Fi l'ora si regola da sola. Senza Wi-Fi girate le rotelle e toccate {BTN_OK}. Quando il forno è spento e freddo, dopo un minuto lo schermo diventa un orologio. Toccatelo per riattivarlo."),
     "remote": ("Comando remoto",
-               "Un ordine da Home Assistant, da un assistente vocale o da un'IA riattiva lo schermo e apre la "
-               "finestra «{ORDER_TITLE}»: lo stato raggiunto e gli ordini precedenti, con un clic leggero. Si "
-               "chiude da sola dopo 8 s, o al tocco. Un assistente può anche lasciare un promemoria («Girare il pollo» tra 20 min): viene confermato in questa finestra, poi mostrato con la suoneria finché non si tocca lo schermo."),
-    "info": ("Info e autotaratura PID",
-             "Info: curve degli ultimi 10 minuti, energia, impostazioni della regolazione, ultimi errori e novità "
-             "della versione. {REBOOT} (due pressioni) riavvia lo schermo; una cottura in corso riprende. "
-             "«{AT_TITLE}» misura il forno (da 30 a 60 min) e regola da solo la regolazione."),
+        "Quando Home Assistant o un assistente vocale invia un ordine, lo schermo si accende e lo mostra nella finestra «{ORDER_TITLE}». Si chiude dopo 8 secondi, o quando la toccate. Un assistente può anche lasciarvi un promemoria, per esempio «Girare il pollo»: suona finché non toccate lo schermo."),
+    "info": ("Info e autotuning PID",
+        "{SET_TAB_INFO} mostra gli ultimi 10 minuti in grafici, l'energia consumata e i dettagli tecnici. «{AT_TITLE}», nella pagina {SET_TAB_OVEN}, misura il forno per 30-60 minuti perché mantenga meglio la temperatura. Da fare una volta, a forno vuoto."),
     "alert": ("Allarme del termostato",
-              "Il termostato originale del forno resta al comando. Quando interrompe il calore mentre il "
-              "controllore lo chiede, la pagina «{ALERT_TITLE}» lo spiega e si chiude da sola dopo 10 s; "
-              "un'icona resta nella barra in alto."),
-    "safety": ("Sicurezza",
-               "Il controllore comanda resistenze collegate alla rete elettrica: cablaggio solo da parte di una "
-               "persona qualificata. Il termostato originale resta in serie e al comando: lo schermo può "
-               "spegnere il calore, mai scaldare oltre. Dopo un'interruzione di corrente inferiore a 10 min, una "
-               "cottura in corso riprende."),
+        "Questa pagina si apre quando la temperatura non sale come previsto, quasi sempre perché la manopola del forno è troppo bassa. Si chiude dopo 10 secondi, ma la sua icona resta in alto finché il forno non torna a scaldare normalmente."),
+    "trouble": ("Se qualcosa non va", [
+        ("Il forno non scalda, o {ALERT_BLOCKED}", "Girate la manopola del forno al massimo e chiudete bene la porta. Se non cambia nulla, una sicurezza o una resistenza può essere guasta: chiamate un tecnico."),
+        ("{BTN_START} si spegne subito", "Il sensore di temperatura del forno manca o è guasto. Fatelo controllare."),
+        ("Un modo di cottura è barrato", "La sua potenza è a 0 W. Vedete {SET_TITLE} > {SET_TAB_OVEN}."),
+        ("In alto compare l'icona del Wi-Fi", "Il collegamento è caduto. La cottura continua. Vedete {SET_TITLE} > {MENU_WIFI}."),
+        ("La sonda non si trova", "Caricatela, avvicinatela e chiudete la sua app sullo smartphone, poi toccate {BLE_BTN_SCAN}."),
+        ("Lo schermo risponde male", "Pulite il vetro e asciugatevi le dita. Poi aumentate {SET_TOUCH} in {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("È mancata la corrente", "Con il Wi-Fi la cottura riprende da sola se l'interruzione è durata meno di 10 minuti. Altrimenti riavviatela."),
+        ("Niente funziona", "In fondo a {SET_TAB_INFO}, toccate due volte {REBOOT}. {RESET_ALL} cancella anche le impostazioni, le reti e le sonde."),
+    ]),
 }
 
 T["hr"] = {
     "lang": "Hrvatski", "title": "Upute za uporabu", "contents": "Sadržaj",
-    "intro": "Zaslon osjetljiv na dodir za upravljanje pećnicom Gaggenau EB 838. Ove upute prikazuju svaki "
-             "zaslon i njegovu namjenu.",
-    "first": ('Prvo uključivanje', [
-        'Pri prvom uključivanju, ili nakon vraćanja na tvorničke postavke, pećnica ne poznaje ni Wi-Fi mrežu ni vrijeme. Zaslon vas vodi u nekoliko koraka:',
-        ('Uključivanje', 'Ponovno uključite napajanje pećnice. Nakon nekoliko sekundi zaslon se pali s logotipom Gaggenau i zvukom.'),
-        ('Jezik', 'Dodirnite svoj jezik. Kasnije se mijenja u {SET_TITLE} > {SET_TAB_SCREEN}.'),
-        ('Wi-Fi (preporučeno)', 'Za automatsko vrijeme, Home Assistant i ažuriranja. Mobitelom se spojite na Wi-Fi mrežu „GAGGENAU OVEN xxxx” (bez lozinke; xxxx je svojstven vašoj pećnici). Stranica za postavljanje otvara se sama (inače idite na http://192.168.4.1): odaberite jezik, naziv pećnice, zatim svoju mrežu i njezinu lozinku. Pećnica se spaja, mreža „GAGGENAU OVEN” nestaje i vrijeme se postavlja samo: stranica Datum i vrijeme se zatvara.'),
-        ('Bez Wi-Fija: datum i vrijeme', 'Na stranici Datum i vrijeme okretanjem kotačića namjestite dan, mjesec, godinu, sat i minutu (datum ispisan riječima služi za provjeru), zatim pritisnite {BTN_OK}. Uz {SETTIME_LATER} zaslon prikazuje {SPLASH_NO_TIME}: glavni zaslon pojavljuje se tek kad je vrijeme poznato. Wi-Fi se može postaviti i kasnije u {SET_TITLE} > {MENU_WIFI}.'),
-        ('Spremno', 'Pojavljuje se glavni zaslon: pećnica je spremna za upotrebu. Za dodavanje Bluetooth sonde pogledajte odjeljak Bluetooth sonda.'),
+    "intro": "Zaslon osjetljiv na dodir za pećnicu Gaggenau EB 838.",
+    "safety": ("Sigurnost na prvom mjestu", [
+        "Upravljač uključuje i isključuje mrežni napon. Smije ga spojiti samo stručna osoba, uz isključenu struju.",
+        "Izvorni termostat pećnice ima zadnju riječ: zaslon može isključiti grijanje, ali nikad grijati iznad temperature postavljene gumbom pećnice.",
+        "Bez timera pećnica grije dok ne dodirnete {BTN_STOP}.",
+        "Ne ostavljajte uključenu pećnicu bez nadzora. Prije pokretanja na daljinu provjerite je li prazna ili je u njoj samo vaše jelo.",
+        "Pećnica ostaje vruća i nakon isključivanja: zaslon prikazuje {STATE_COOLING} dok se ne ohladi.",
     ]),
-    "main": ("Glavni zaslon",
-             "Pokazivač prikazuje temperaturu pećnice i zadanu temperaturu. {BTN_START} pokreće grijanje: prvo"
-             " predgrijavanje, zatim mjerač vremena odbrojava kad je pećnica vruća. {BTN_STOP} ga zaustavlja. "
-             "Dodirnite zadanu temperaturu ili mjerač vremena da ih promijenite. Dodirnite {MODE_CONVECTION}, "
-             "{MODE_BOTTOM} ili {OVEN_GRILL} da odaberete način grijanja; ikona se pomiče dok njezin grijač "
-             "grije. {MODE_FAN} nije tipka: ventilator se uvijek vrti s pećnicom. Redak ispod pokazivača "
-             "prikazuje Bluetooth sondu (dodirnite za pojedinosti). Ikone gornje trake ili povlačenje otvaraju"
-             " izbornik."),
-    "setpoint": ("Zadana temperatura i mjerač vremena",
-                 "Zadana temperatura: tipke − / +, držite za brzo pomicanje. Povećanje tijekom pečenja vraća na "
-                 "predgrijavanje; mjerač vremena nastavlja. Mjerač vremena: valjci sati i minuta ili brzi izbor, "
-                 "0 = bez mjerača. Na kraju se pećnica gasi i zvoni."),
-    "elements": ("Grijači",
-             "Način grijanja bira se na glavnom zaslonu: {MODE_CONVECTION}, samostalno ili uz {MODE_BOTTOM} "
-             "ili {OVEN_GRILL} (jedno ili drugo, isti relej). Uvijek ostaje barem jedan. Ovdje namjestite "
-             "snagu svakog grijača tipkama − / + i najkraće vrijeme releja; grijač na 0 W je isključen."),
+    "first": ("Prvo uključivanje", [
+        "Prvi put, ili nakon potpunog resetiranja, zaslon vas vodi:",
+        ("Struja", "Uključite struju pećnice. Pojavljuje se logotip Gaggenau, uz zvuk."),
+        ("Jezik", "Dodirnite svoj jezik. Kasnije ga možete promijeniti u {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("Wi-Fi (preporučeno)", "Mobitelom se spojite na mrežu „GAGGENAU OVEN xxxx” (bez lozinke). Stranica se otvara sama; ako se ne otvori, idite na http://192.168.4.1. Odaberite jezik, naziv pećnice, zatim svoju mrežu i njezinu lozinku. Pećnica se spaja i namješta sat."),
+        ("Bez Wi-Fija", "Okretanjem kotačića namjestite datum i vrijeme, zatim dodirnite {BTN_OK}. Uz {SETTIME_LATER} zaslon čeka: dodirnite ga kad želite namjestiti vrijeme."),
+    ]),
+    "cook": ("Pečenje jela", [
+        "Pet koraka s glavnog zaslona:",
+        ("Gumb pećnice", "Okrenite izvorni gumb pećnice na maksimum i ostavite ga tako. Ako je postavljen niže od zadane temperature, prekida grijanje."),
+        ("Način grijanja", "Dodirnite {MODE_CONVECTION}, {MODE_BOTTOM} ili {OVEN_GRILL}. Obojeni okvir znači da je način uključen; {MODE_CONVECTION} se može kombinirati s jednim od druga dva."),
+        ("Temperatura", "Dodirnite zadanu temperaturu ispod velikog broja, odaberite novu i dodirnite {BTN_OK}."),
+        ("Vrijeme", "Dodirnite vrijeme, odaberite trajanje pečenja i dodirnite {BTN_OK}."),
+        ("Početak", "Dodirnite {BTN_START}. Pećnica se predgrijava i oglasi se kad je vruća: stavite jelo unutra. Timer kreće sam. Na kraju se pećnica isključuje i zvoni."),
+    ]),
+    "main": ("Glavni zaslon", [
+        ("Temperatura", "Veliki broj je pećnica sada, mali je zadana temperatura. Dodirnite je da je promijenite."),
+        ("Stanje i sonda", "Što pećnica upravo radi. Ispod je Bluetooth sonda: dodirnite je za pojedinosti."),
+        ("Načini grijanja", "Ikona se pomiče dok njezin grijač grije. {MODE_BOTTOM} i {OVEN_GRILL} nikad ne rade zajedno, a jedan način uvijek ostaje uključen. {MODE_FAN} nije tipka: ventilator se vrti zajedno s pećnicom."),
+        ("Vrijeme", "Vrijeme dok se pećnica ne zagrije, a zatim preostalo vrijeme. Dodirnite ga da namjestite timer."),
+        ("{BTN_START} / {BTN_STOP}", "Uključuje ili isključuje pećnicu."),
+        ("Postavke", "Dodirnite gornju traku ili povucite prstom ulijevo."),
+    ]),
+    "setpoint": ("Temperatura i timer",
+        "Temperatura: dodirnite − ili + (držite za brže mijenjanje), ponuđenu vrijednost ili pomaknite klizač. Ako je povećate tijekom pečenja, pećnica se ponovno predgrijava, a timer radi dalje. Timer: okrenite kotačiće ili dodirnite ponuđeno vrijeme. Nula znači bez timera."),
+    "elements": ("Snaga grijača",
+        "Namjestite snagu svakog grijača u vatima, kako je navedena na vašoj pećnici. To se radi samo jednom, pri ugradnji. Grijač na 0 W je isključen, a njegova je tipka na glavnom zaslonu precrtana. Zadnji redak je najkraće vrijeme koliko relej ostaje uključen ili isključen."),
     "probe": ("Bluetooth sonda",
-              "Do tri Bluetooth uređaja: sonde za pečenje (K1, Inkbird / iBBQ, MEATER…) i senzori temperature. "
-              "Odaberite uređaj na popisu da ga uparite; nepoznati uređaji uče se sami. Stranica prikazuje "
-              "temperature vrha i okoline, napunjenost baterije i njezino trajanje."),
-    "alarm": ("Alarm vrha",
-              "Dodirnite veliku temperaturu vrha da namjestite alarm: „ne ispod” i / ili „ne iznad”. Uključuje "
-              "se kad vrh uđe u raspon i zvoni kad iz njega izađe; dodirnite zaslon da ga zaustavite. Alarm nikad "
-              "ne djeluje na pećnicu."),
+        "Pećnica se spaja s najviše tri uređaja: sondama za pečenje (K1, Inkbird, MEATER…) i senzorima temperature. Dodirnite {BLE_BTN_SCAN}, zatim svoj uređaj na popisu. Stranica prikazuje temperaturu na vrhu i oko sonde te koliko će baterija još trajati."),
+    "alarm": ("Alarm sonde",
+        "Na stranici sonde dodirnite veliku temperaturu vrha. Namjestite donju granicu ({ALARM_LO}), gornju granicu ({ALARM_HI}) ili obje. Alarm zvoni kad vrh izađe iz tog raspona; dodirnite zaslon da ga zaustavite. Alarm nikad ne isključuje pećnicu."),
     "menu": ("Izbornik postavki",
-             "Osam pločica, svaka sa svojim retkom stanja: {SET_TAB_SCREEN}, {SET_TAB_SOUND}, {SET_TAB_THEME},"
-             " {MENU_TIME}, {MENU_BT}, {MENU_WIFI}, {SET_TAB_OVEN}, {SET_TAB_INFO}. Bez dodira 10 s vraća se "
-             "glavni zaslon. Zaslon: svjetlina, jezik i ostale postavke prikaza."),
+        "Svaka pločica otvara stranicu i prikazuje njezino stanje. Sve se sprema automatski. Nakon 10 sekundi bez dodira vraća se glavni zaslon. U {SET_TAB_SCREEN} namještaju se svjetlina, osjetljivost dodira i jezik."),
     "sound": ("Zvuk i tema",
-              "Zvuk: glasnoća svakog zvuka (kraj predgrijavanja, dodir, kraj pečenja, pokretanje), svaki s "
-              "probom. Tema: istaknuta boja zaslona, šest tema ili vlastita nijansa."),
+        "{SET_TAB_SOUND}: namjestite glasnoću svakog zvuka i dodirnite ▶ da ga čujete. {SET_TAB_THEME}: odaberite jednu od šest boja ili vlastitu na duginoj traci."),
     "wifi": ("Wi-Fi",
-             "Pretraživanje i spajanje; pamti se do pet mreža. {WIFI_DISCONNECT} isključuje Wi-Fi, i nakon "
-             "ponovnog pokretanja: nema Home Assistanta ni ažuriranja dok se ovdje ponovno ne uključi."),
-    "time": ("Datum, vrijeme i mirovanje",
-             "Bez mreže namjestite dan, mjesec, godinu, sat i minutu pa pritisnite {BTN_OK}; datum ispisan "
-             "riječima služi za provjeru. Nakon 60 s bez dodira, kad je pećnica isključena i ohlađena, zaslon se "
-             "zatamni i prikazuje sat; dodir ga budi."),
+        "Dodirnite mrežu da se spojite. Pećnica ih pamti najviše pet. {WIFI_DISCONNECT} isključuje Wi-Fi, i nakon ponovnog pokretanja: Home Assistant i ažuriranja ne rade dok ga ovdje ponovno ne uključite."),
+    "time": ("Sat i mirovanje",
+        "Uz Wi-Fi sat se namješta sam. Bez Wi-Fija okrenite kotačiće i dodirnite {BTN_OK}. Kad je pećnica isključena i hladna, zaslon nakon jedne minute postaje sat. Dodirnite ga da ga probudite."),
     "remote": ("Daljinsko upravljanje",
-               "Naredba iz Home Assistanta, glasovnog asistenta ili umjetne inteligencije budi zaslon i otvara "
-               "prozor „{ORDER_TITLE}”: postignuto stanje i prethodne naredbe, uz tihi klik. Zatvara se sam "
-               "nakon 8 s ili na dodir. Asistent može ostaviti i podsjetnik („Okrenuti piletinu” za 20 min): potvrđuje se u ovom prozoru, a zatim prikazuje uz zvono dok se ne dodirne zaslon."),
-    "info": ("Info i automatsko podešavanje PID-a",
-             "Info: krivulje zadnjih 10 minuta, energija, postavke regulacije, zadnje pogreške i novosti verzije. "
-             "{REBOOT} (dva pritiska) ponovno pokreće zaslon; pečenje u tijeku se nastavlja. „{AT_TITLE}” mjeri "
-             "pećnicu (30 do 60 min) i sam podešava regulaciju."),
+        "Kad Home Assistant ili glasovni asistent pošalje naredbu, zaslon se uključi i prikaže je u prozoru „{ORDER_TITLE}”. Prozor se zatvara nakon 8 sekundi ili kad ga dodirnete. Asistent vam može ostaviti i podsjetnik, na primjer „Okrenuti piletinu”: zvoni dok ne dodirnete zaslon."),
+    "info": ("Info i PID podešavanje",
+        "{SET_TAB_INFO} prikazuje zadnjih 10 minuta na grafikonima, potrošenu energiju i tehničke pojedinosti. „{AT_TITLE}”, na stranici {SET_TAB_OVEN}, mjeri pećnicu 30 do 60 minuta kako bi bolje održavala temperaturu. Učinite to jednom, s praznom pećnicom."),
     "alert": ("Upozorenje termostata",
-              "Izvorni termostat pećnice ostaje glavni. Kad isključi grijanje dok ga upravljač traži, stranica "
-              "„{ALERT_TITLE}” to objašnjava i sama se zatvara nakon 10 s; ikona ostaje u gornjoj traci."),
-    "safety": ("Sigurnost",
-               "Upravljač uključuje grijače spojene na električnu mrežu: spajanje samo stručna osoba. Izvorni "
-               "termostat ostaje u seriji i glavni: zaslon može isključiti grijanje, nikad grijati iznad njega. "
-               "Nakon nestanka struje kraćeg od 10 min pečenje u tijeku se nastavlja."),
+        "Ova se stranica otvara kad temperatura ne raste kako se očekuje, najčešće zato što je gumb pećnice postavljen prenisko. Zatvara se nakon 10 sekundi, ali njezina ikona ostaje na vrhu dok pećnica ponovno ne grije normalno."),
+    "trouble": ("Ako nešto nije u redu", [
+        ("Pećnica ne grije ili piše {ALERT_BLOCKED}", "Okrenite gumb pećnice na maksimum i dobro zatvorite vrata. Ako se ništa ne promijeni, možda je u kvaru osigurač ili grijač: pozovite servisera."),
+        ("{BTN_START} se odmah isključi", "Senzor temperature pećnice nedostaje ili je u kvaru. Dajte ga provjeriti."),
+        ("Način grijanja je precrtan", "Snaga mu je 0 W. Pogledajte {SET_TITLE} > {SET_TAB_OVEN}."),
+        ("Na vrhu se pojavila ikona Wi-Fi", "Veza je prekinuta. Pečenje se nastavlja. Pogledajte {SET_TITLE} > {MENU_WIFI}."),
+        ("Sonda nije pronađena", "Napunite je, približite je i zatvorite njezinu aplikaciju na mobitelu, zatim dodirnite {BLE_BTN_SCAN}."),
+        ("Zaslon loše reagira", "Obrišite staklo i osušite prste. Zatim povećajte {SET_TOUCH} u {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("Nestalo je struje", "Uz Wi-Fi se pečenje samo nastavlja ako je prekid trajao kraće od 10 minuta. Inače ga pokrenite ponovno."),
+        ("Ništa ne pomaže", "Na dnu stranice {SET_TAB_INFO} dvaput dodirnite {REBOOT}. {RESET_ALL} briše i vaše postavke, mreže i sonde."),
+    ]),
 }
 
 T["uk"] = {
     "lang": "Українська", "title": "Посібник користувача", "contents": "Зміст",
-    "intro": "Сенсорний екран керування духовкою Gaggenau EB 838. Посібник показує кожен екран і його "
-             "призначення.",
-    "first": ('Перше ввімкнення', [
-        'Під час першого ввімкнення або після скидання налаштувань духовка не знає ні мережі Wi-Fi, ні часу. Екран проведе вас кількома кроками:',
-        ('Ввімкнення', 'Знову подайте живлення на духовку. За кілька секунд екран засвітиться з логотипом Gaggenau і звуком.'),
-        ('Мова', 'Торкніться своєї мови. Її можна змінити пізніше в {SET_TITLE} > {SET_TAB_SCREEN}.'),
-        ('Wi-Fi (рекомендовано)', "Для автоматичного часу, Home Assistant та оновлень. На телефоні під'єднайтеся до мережі Wi-Fi «GAGGENAU OVEN xxxx» (без пароля; xxxx — власний код вашої духовки). Сторінка налаштування відкриється сама (інакше перейдіть на http://192.168.4.1): виберіть мову, назву духовки, потім свою мережу та її пароль. Духовка під'єднається, мережа «GAGGENAU OVEN» зникне, а час встановиться сам: сторінка дати й часу закриється."),
-        ('Без Wi-Fi: дата й час', "На сторінці дати й часу встановіть, прокручуючи коліщата, день, місяць, рік, години та хвилини (дата словами допомагає перевірити), потім натисніть {BTN_OK}. Після {SETTIME_LATER} екран показує {SPLASH_NO_TIME}: головний екран з'являється лише тоді, коли час відомий. Wi-Fi можна налаштувати й пізніше в {SET_TITLE} > {MENU_WIFI}."),
-        ('Готово', "З'являється головний екран: духовкою можна користуватися. Щоб додати Bluetooth-зонд, див. розділ про Bluetooth-зонд."),
+    "intro": "Сенсорний екран для духовки Gaggenau EB 838.",
+    "safety": ("Насамперед безпека", [
+        "Контролер комутує напругу електромережі. Під'єднувати його може лише кваліфікований фахівець за вимкненого живлення.",
+        "Останнє слово за штатним термостатом духовки: екран може вимкнути нагрів, але ніколи не нагріє її вище за температуру, виставлену ручкою духовки.",
+        "Без таймера духовка гріє, доки ви не торкнетеся {BTN_STOP}.",
+        "Не залишайте ввімкнену духовку без нагляду. Перш ніж вмикати її дистанційно, переконайтеся, що вона порожня або що в ній лише ваша страва.",
+        "Після вимкнення духовка ще гаряча: екран показує {STATE_COOLING}, доки вона не охолоне.",
     ]),
-    "main": ("Головний екран",
-             "Шкала показує температуру духовки й задану температуру. {BTN_START} вмикає нагрів: спершу "
-             "розігрів, потім таймер відлічує, коли духовка гаряча. {BTN_STOP} зупиняє його. Торкніться "
-             "заданої температури або таймера, щоб змінити їх. Торкніться {MODE_CONVECTION}, {MODE_BOTTOM} або"
-             " {OVEN_GRILL}, щоб вибрати спосіб нагріву; значок рухається, коли його елемент гріє. {MODE_FAN} "
-             "— не кнопка: вентилятор завжди працює разом із духовкою. Рядок під шкалою показує Bluetooth-щуп "
-             "(торкніться для подробиць). Значки верхньої панелі або змах відкривають меню."),
-    "setpoint": ("Задана температура й таймер",
-                 "Задана температура: кнопки − / +, утримуйте для швидкої зміни. Підвищення під час готування "
-                 "повертає до розігріву; таймер продовжує. Таймер: барабани годин і хвилин або швидкий вибір, "
-                 "0 = без таймера. Наприкінці духовка вимикається й дзвонить."),
-    "elements": ("Нагрівальні елементи",
-             "Спосіб нагріву вибирають на головному екрані: {MODE_CONVECTION}, окремо або разом із "
-             "{MODE_BOTTOM} чи {OVEN_GRILL} (одне з двох, одне реле). Щонайменше один завжди ввімкнений. Тут "
-             "задайте потужність кожного елемента кнопками − / + і мінімальний час реле; елемент на 0 Вт "
-             "вимкнено."),
-    "probe": ("Bluetooth-щуп",
-              "До трьох пристроїв Bluetooth: кулінарні щупи (K1, Inkbird / iBBQ, MEATER…) і датчики "
-              "температури. Виберіть пристрій у списку, щоб під'єднати його; невідомі пристрої вивчаються "
-              "самостійно. Сторінка показує температуру кінчика й довкілля, заряд батареї та час роботи."),
-    "alarm": ("Сигнал кінчика",
-              "Торкніться великої температури кінчика, щоб налаштувати сигнал: «не нижче» та / або «не вище». "
-              "Він вмикається, коли кінчик потрапляє в діапазон, і дзвонить, коли виходить з нього; торкніться "
-              "екрана, щоб зупинити. Сигнал ніколи не впливає на духовку."),
+    "first": ("Перше ввімкнення", [
+        "Уперше або після повного скидання екран підкаже вам, що робити:",
+        ("Живлення", "Увімкніть живлення духовки. З'явиться логотип Gaggenau і пролунає звук."),
+        ("Мова", "Торкніться своєї мови. Згодом її можна змінити в {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("Wi-Fi (рекомендовано)", "На телефоні під'єднайтеся до мережі «GAGGENAU OVEN xxxx» (без пароля). Сторінка відкриється сама; якщо ні, перейдіть на http://192.168.4.1. Виберіть мову, назву духовки, а потім свою мережу та її пароль. Духовка під'єднається й сама встановить час."),
+        ("Без Wi-Fi", "Прокрутіть коліщата, щоб встановити дату й час, і торкніться {BTN_OK}. Якщо вибрати {SETTIME_LATER}, екран чекатиме: торкніться його, коли захочете встановити час."),
+    ]),
+    "cook": ("Як приготувати страву", [
+        "П'ять кроків на головному екрані:",
+        ("Ручка духовки", "Поверніть штатну ручку духовки на максимум і залиште її так. Якщо вона виставлена нижче за задану температуру, вона вимикає нагрів."),
+        ("Спосіб нагріву", "Торкніться {MODE_CONVECTION}, {MODE_BOTTOM} або {OVEN_GRILL}. Кольорова рамка означає, що спосіб увімкнено; {MODE_CONVECTION} можна поєднати з одним із двох інших."),
+        ("Температура", "Торкніться заданої температури під великим числом, виберіть іншу й торкніться {BTN_OK}."),
+        ("Час", "Торкніться часу, виберіть тривалість готування й торкніться {BTN_OK}."),
+        ("Старт", "Торкніться {BTN_START}. Духовка розігріється й подасть сигнал, коли буде гаряча: поставте страву. Таймер запуститься сам. Наприкінці духовка вимкнеться й подзвонить."),
+    ]),
+    "main": ("Головний екран", [
+        ("Температура", "Велике число — температура духовки, мале — задана. Торкніться заданої, щоб змінити її."),
+        ("Стан і зонд", "Що зараз робить духовка. Нижче — Bluetooth-зонд: торкніться його, щоб побачити подробиці."),
+        ("Способи нагріву", "Значок рухається, поки гріє його нагрівач. {MODE_BOTTOM} і {OVEN_GRILL} ніколи не працюють разом, а один спосіб завжди ввімкнений. {MODE_FAN} — не кнопка: вентилятор працює разом із духовкою."),
+        ("Час", "Скільки лишилося до розігріву, а потім — до кінця готування. Торкніться, щоб налаштувати таймер."),
+        ("{BTN_START} / {BTN_STOP}", "Вмикає або вимикає духовку."),
+        ("Налаштування", "Торкніться верхньої панелі або проведіть пальцем ліворуч."),
+    ]),
+    "setpoint": ("Температура й таймер",
+        "Температура: торкніться − або + (утримуйте, щоб змінювати швидше), готового значення або пересуньте повзунок. Якщо підвищити її під час готування, духовка знову розігріється, а таймер працюватиме далі. Таймер: прокрутіть коліщата або торкніться готового часу. Нуль означає без таймера."),
+    "elements": ("Потужність нагрівачів",
+        "Задайте потужність кожного нагрівача у ватах, як зазначено на вашій духовці. Це роблять один раз, під час встановлення. Нагрівач на 0 Вт вимкнений, а його кнопка на головному екрані перекреслена. Останній рядок — найменший час, протягом якого реле лишається ввімкненим або вимкненим."),
+    "probe": ("Bluetooth-зонд",
+        "Духовка під'єднується щонайбільше до трьох пристроїв: кулінарних зондів (K1, Inkbird, MEATER…) і датчиків температури. Торкніться {BLE_BTN_SCAN}, а потім свого пристрою в списку. Сторінка показує температуру на кінчику й навколо зонда та на скільки вистачить батареї."),
+    "alarm": ("Сигнал зонда",
+        "На сторінці зонда торкніться великої температури кінчика. Задайте нижню межу ({ALARM_LO}), верхню межу ({ALARM_HI}) або обидві. Сигнал дзвонить, коли температура кінчика виходить за ці межі; торкніться екрана, щоб зупинити його. Духовку він ніколи не вимикає."),
     "menu": ("Меню налаштувань",
-             "Вісім плиток, кожна з рядком стану: {SET_TAB_SCREEN}, {SET_TAB_SOUND}, {SET_TAB_THEME}, "
-             "{MENU_TIME}, {MENU_BT}, {MENU_WIFI}, {SET_TAB_OVEN}, {SET_TAB_INFO}. Без дотику протягом 10 с "
-             "повертається головний екран. Екран: яскравість, мова та інші параметри відображення."),
+        "Кожна плитка відкриває сторінку й показує її стан. Усе зберігається автоматично. Через 10 секунд без дотику повертається головний екран. У {SET_TAB_SCREEN} налаштовують яскравість, чутливість дотику й мову."),
     "sound": ("Звук і тема",
-              "Звук: гучність кожного звуку (кінець розігріву, дотик, кінець готування, запуск), кожен із "
-              "перевіркою. Тема: акцентний колір екрана, шість тем або власний відтінок."),
+        "{SET_TAB_SOUND}: налаштуйте гучність кожного звуку й торкніться ▶, щоб почути його. {SET_TAB_THEME}: виберіть один із шести кольорів або власний на райдужній смузі."),
     "wifi": ("Wi-Fi",
-             "Пошук і під'єднання; запам'ятовується до п'яти мереж. {WIFI_DISCONNECT} вимикає Wi-Fi, навіть "
-             "після перезапуску: без Home Assistant і оновлень, доки його тут знову не ввімкнуть."),
-    "time": ("Дата, час і сон",
-             "Без мережі встановіть день, місяць, рік, годину й хвилину та натисніть {BTN_OK}; дата словами "
-             "допомагає перевірити. Через 60 с без дотику, коли духовку вимкнено й охолоджено, екран тьмяніє й "
-             "показує годинник; дотик пробуджує його."),
+        "Торкніться мережі, щоб під'єднатися. Духовка запам'ятовує до п'яти мереж. {WIFI_DISCONNECT} вимикає Wi-Fi, навіть після перезапуску: Home Assistant і оновлення не працюватимуть, доки ви знову не ввімкнете його тут."),
+    "time": ("Годинник і сон",
+        "Із Wi-Fi час встановлюється сам. Без Wi-Fi прокрутіть коліщата й торкніться {BTN_OK}. Коли духовка вимкнена й холодна, екран за хвилину перетворюється на годинник. Торкніться його, щоб розбудити."),
     "remote": ("Дистанційне керування",
-               "Команда з Home Assistant, від голосового асистента або ШІ пробуджує екран і відкриває вікно "
-               "«{ORDER_TITLE}»: досягнутий стан і попередні команди, з тихим клацанням. Воно закривається "
-               "саме через 8 с або від дотику. Асистент також може залишити нагадування («Перевернути курку» через 20 хв): воно підтверджується в цьому вікні, а потім показується з дзвінком, доки не торкнутися екрана."),
-    "info": ("Інфо й автоналаштування ПІД",
-             "Інфо: графіки за останні 10 хвилин, енергія, параметри регулювання, останні помилки й новинки "
-             "версії. {REBOOT} (двічі натиснути) перезапускає екран; готування, що триває, продовжується. "
-             "«{AT_TITLE}» вимірює духовку (30–60 хв) і саме налаштовує регулювання."),
+        "Коли Home Assistant або голосовий асистент надсилає команду, екран вмикається й показує її у вікні «{ORDER_TITLE}». Воно закривається через 8 секунд або від дотику. Асистент може також залишити вам нагадування, наприклад «Перевернути курку»: воно дзвонить, доки ви не торкнетеся екрана."),
+    "info": ("Інфо та PID-налаштування",
+        "{SET_TAB_INFO} показує останні 10 хвилин на графіках, спожиту енергію й технічні подробиці. «{AT_TITLE}» на сторінці {SET_TAB_OVEN} вимірює вашу духовку 30–60 хвилин, щоб вона краще тримала температуру. Зробіть це один раз, із порожньою духовкою."),
     "alert": ("Попередження термостата",
-              "Оригінальний термостат духовки залишається головним. Коли він вимикає нагрів, а контролер його "
-              "просить, сторінка «{ALERT_TITLE}» пояснює це й закривається сама через 10 с; значок лишається на "
-              "верхній панелі."),
-    "safety": ("Безпека",
-               "Контролер вмикає нагрівальні елементи від мережі: підключення лише кваліфікованим фахівцем. "
-               "Оригінальний термостат лишається послідовно й головним: екран може вимкнути нагрів, але ніколи "
-               "не гріти понад нього. Після вимкнення живлення до 10 хв готування, що триває, продовжується."),
+        "Ця сторінка відкривається, коли температура не зростає, як очікувалося, — найчастіше тому, що ручка духовки виставлена занизько. Вона закривається через 10 секунд, але її значок лишається вгорі, доки нагрів не стане нормальним."),
+    "trouble": ("Якщо щось не так", [
+        ("Духовка не гріє або {ALERT_BLOCKED}", "Поверніть ручку духовки на максимум і добре зачиніть дверцята. Якщо нічого не змінилося, можливо, несправний запобіжник або нагрівач: викличте майстра."),
+        ("{BTN_START} одразу вимикається", "Датчика температури духовки немає або він несправний. Нехай його перевірять."),
+        ("Спосіб нагріву перекреслено", "Його потужність — 0 Вт. Див. {SET_TITLE} > {SET_TAB_OVEN}."),
+        ("Угорі з'явився значок Wi-Fi", "Зв'язок втрачено. Готування триває. Див. {SET_TITLE} > {MENU_WIFI}."),
+        ("Зонд не знайдено", "Зарядіть його, піднесіть ближче й закрийте його застосунок на телефоні, а потім торкніться {BLE_BTN_SCAN}."),
+        ("Екран погано реагує", "Протріть скло й висушіть пальці. Потім збільште {SET_TOUCH} у {SET_TITLE} > {SET_TAB_SCREEN}."),
+        ("Зникло світло", "Із Wi-Fi готування продовжиться саме, якщо світла не було менше ніж 10 хвилин. Інакше запустіть його знову."),
+        ("Нічого не допомагає", "Унизу сторінки {SET_TAB_INFO} двічі торкніться {REBOOT}. {RESET_ALL} стирає також ваші налаштування, мережі й зонди."),
+    ]),
 }
-
-I18N_ORDER = ["fr", "en", "de", "als", "es", "pt", "it", "hr", "uk"]   # columns of firmware/core/i18n.h (LANG_*)
-ORDER = ["en", "als", "fr", "de", "es", "pt", "it", "hr", "uk"]        # order of the guide

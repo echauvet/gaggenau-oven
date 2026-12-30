@@ -40,17 +40,35 @@ SUBJECT = "User guide of the Gaggenau EB 838 oven touch-screen controller, in ni
 KEYWORDS = ("Gaggenau, EB 838, oven, touch screen, ESPHome, user guide, Bluetooth probe, Home Assistant, "
             "English, Elsässisch, Français, Deutsch, Español, Português, Italiano, Hrvatski, Українська")
 ACCENT = colors.HexColor("#D9570F")       # copper of the screen, darker to be read on white
+LINK = 'color="#1C1C1E" underline="1" ucolor="#B9B5AE" uwidth="0.5"'   # links in the text: discreet, a thin grey line
 COPPER = colors.HexColor("#FF8A2B")       # the same on black
 BLACK = colors.HexColor("#0B0B0C")
 INK = colors.HexColor("#1C1C1E")
 GREY = colors.HexColor("#77736D")         # warm grey, like brushed steel
 SILVER = colors.HexColor("#B9B5AE")       # secondary text on black
 HAIRLINE = colors.HexColor("#D8D4CD")
-BAND_H = 78 * mm                          # black band at the top of the first page of a language
+BAND_H = 66 * mm                          # black band at the top of the first page of a language
 NOTICE = "Independent project, not affiliated with or endorsed by Gaggenau."
 PAGE_W, PAGE_H = A4
 MARGIN = 20 * mm
+# Numbered marks on the main screen, in screen pixels (480x320), in the order of the "main" legend
+MARKS = [(20, 22), (13, 181), (222, 44), (458, 156), (30, 287), (312, 20)]
 SHOT_W = (PAGE_W - 2 * MARGIN - 8 * mm) / 2 - 3  # 3 = bezel; two screenshots side by side
+# Everything that names another chapter opens it: screen labels...
+LABEL_LINKS = {
+    "BTN_START": "cook", "BTN_STOP": "main", "MODE_FAN": "main", "MODE_CONVECTION": "elements",
+    "MODE_BOTTOM": "elements", "OVEN_GRILL": "elements", "STATE_COOLING": "main", "SET_TITLE": "menu",
+    "SET_TAB_SCREEN": "menu", "SET_TOUCH": "menu", "SET_TAB_SOUND": "sound", "SET_TAB_THEME": "sound",
+    "SET_TAB_OVEN": "elements", "SET_TAB_INFO": "info", "AT_TITLE": "info", "REBOOT": "info", "RESET_ALL": "info",
+    "MENU_WIFI": "wifi", "WIFI_DISCONNECT": "wifi", "BLE_BTN_SCAN": "probe", "ALARM_LO": "alarm", "ALARM_HI": "alarm",
+    "ALERT_BLOCKED": "alert", "ORDER_TITLE": "remote", "SETTIME_LATER": "time"}
+# ... and the titles of the steps, marks and troubleshooting lines, in their order (None: no chapter)
+TITLE_LINKS = {
+    "first": [None, "menu", "wifi", "time"],
+    "cook": ["alert", "elements", "setpoint", "setpoint", "main"],
+    "main": ["setpoint", "probe", "elements", "setpoint", "cook", "menu"],
+    "trouble": ["alert", "info", "elements", "wifi", "probe", "menu", "wifi", "info"]}
+ONE_SHOT_W = SHOT_W * 0.84                 # a screenshot alone, beside its text
 
 FONTS = Path("C:/Windows/Fonts")
 for name, file in (("Body", "segoeui.ttf"), ("Body-Bold", "seguisb.ttf"), ("Body-Italic", "segoeuii.ttf"),
@@ -64,6 +82,13 @@ ST = {
     "step": ParagraphStyle("step", fontName="Body", fontSize=9.3, leading=14, textColor=INK, spaceAfter=4,
                            leftIndent=8 * mm, bulletIndent=0, bulletFontName="Body-Light", bulletFontSize=14,
                            bulletColor=ACCENT),
+    "bullet": ParagraphStyle("bullet", fontName="Body", fontSize=9.3, leading=14, textColor=INK, spaceAfter=4,
+                             leftIndent=8 * mm, bulletIndent=1 * mm, bulletFontName="Body-Bold", bulletFontSize=9.3,
+                             bulletColor=ACCENT),
+    "legend": ParagraphStyle("legend", fontName="Body", fontSize=8.8, leading=12.4, textColor=INK, spaceAfter=3.5,
+                             leftIndent=6 * mm, bulletIndent=0, bulletFontName="Body-Bold", bulletFontSize=9.5,
+                             bulletColor=ACCENT),
+    "cell": ParagraphStyle("cell", fontName="Body", fontSize=8.8, leading=12, textColor=INK),
     "intro": ParagraphStyle("intro", fontName="Body", fontSize=9.5, leading=14, textColor=SILVER),
     "h1": ParagraphStyle("h1", fontName="Body-Light", fontSize=38, leading=46, textColor=colors.white),
     "h1sub": ParagraphStyle("h1sub", fontName="Body", fontSize=12, leading=16, textColor=COPPER, spaceAfter=10),
@@ -92,9 +117,37 @@ def i18n_labels() -> dict:
     return out
 
 
-def fill(text: str, labels: dict) -> str:
-    """Escapes for the Paragraph markup, then quotes the screen labels in bold."""
-    return re.sub(r"\{(\w+)\}", lambda m: f"<b>{escape(labels[m.group(1)])}</b>", escape(text))
+def fill(text: str, labels: dict, lang: str, section: str) -> str:
+    """Escapes for the Paragraph markup, then quotes the screen labels in bold; those explained in
+    another chapter are links, and so are the web addresses.
+    No line break before « : ; ! ? » after a space, inside quotes, nor between a number and its unit."""
+    text = re.sub(r" (?=[:;!?»])|(?<=«) ", "\u00a0", text)
+    text = re.sub(r"(?<=\d) (?=\w)", "\u00a0", text)
+    text = re.sub(r" (?=[>–—] )", "\u00a0", text)
+
+    def label(m):
+        quoted = f"<b>{escape(labels[m.group(1)])}</b>"
+        return link(quoted, lang, LABEL_LINKS.get(m.group(1)), section)
+    text = re.sub(r"\{(\w+)\}", label, escape(text))
+    return re.sub(r"http://[\d.]+\d", lambda m: f'<a href="{m.group(0)}" {LINK}>{m.group(0)}</a>', text)
+
+
+def link(markup: str, lang: str, target, section: str) -> str:
+    """Markup that opens the chapter target, unchanged if there is none or if it is the current one."""
+    if target in (None, section):
+        return markup
+    return f'<a href="#{lang}_{target}" {LINK}>{markup}</a>'
+
+
+def titled(n: int, title: str, body: str, labels: dict, lang: str, section: str) -> str:
+    """« Title — text » of a step or of a mark; the title opens its chapter."""
+    return f"{title_link(n, title, labels, lang, section)} — {fill(body, labels, lang, section)}"
+
+
+def title_link(n: int, title: str, labels: dict, lang: str, section: str) -> str:
+    """Bold title number n; its labels are plain text here, the title is one link."""
+    plain = re.sub(r"\{(\w+)\}", lambda m: escape(labels[m.group(1)]), escape(title))
+    return link(f"<b>{plain}</b>", lang, TITLE_LINKS[section][n - 1], section)
 
 
 class Anchor(Flowable):
@@ -151,7 +204,7 @@ class Contents(Flowable):
 class ChapterList(Contents):
     """Every chapter of every language on one page, each line opens its chapter."""
 
-    ROW_H, HEAD_H = 4.35 * mm, 8 * mm
+    ROW_H, HEAD_H = 4.2 * mm, 8 * mm
 
     def wrap(self, avail_w, _avail_h):
         self.col_w = (avail_w - (self.COLS - 1) * self.GAP) / self.COLS
@@ -181,7 +234,7 @@ class ChapterList(Contents):
             c.setStrokeColor(colors.HexColor("#3A3A3D"))
             c.setLineWidth(0.5)
             c.line(x, y - 2 * mm, x + self.col_w, y - 2 * mm)
-            for n, (key, _shots) in enumerate(SECTIONS):
+            for n, (key, _kind, _shots) in enumerate(SECTIONS):
                 self.line(x, y - self.HEAD_H + 1.2 * mm - n * self.ROW_H, T[lang][key][0], f"{lang}_{key}", "Body", 8, SILVER)
 
 
@@ -298,16 +351,81 @@ def screenshot(path: Path, width: float) -> Table:
     return t
 
 
+class MarkedShot(Flowable):
+    """Main screen with the numbers of its legend."""
+
+    def __init__(self, path: Path, width: float, lang: str):
+        super().__init__()
+        self.shot = screenshot(path, width)
+        self.shot_w, self.lang = width, lang
+
+    def wrap(self, avail_w, avail_h):
+        self.width, self.height = self.shot.wrap(avail_w, avail_h)
+        return self.width, self.height
+
+    def draw(self):
+        c = self.canv
+        self.shot.drawOn(c, 0, 0)
+        k = self.shot_w / 480
+        for n, (x, y) in enumerate(MARKS, 1):
+            cx, cy = 1.5 + x * k, self.height - 1.5 - y * k
+            c.setFillColor(colors.white)
+            c.setStrokeColor(ACCENT)
+            c.setLineWidth(1.2)
+            c.circle(cx, cy, 2.3 * mm, stroke=1, fill=1)
+            c.setFillColor(ACCENT)
+            c.setFont("Body-Bold", 9)
+            c.drawCentredString(cx, cy - 3.1, str(n))
+            r = 3.5 * mm
+            c.linkRect("", f"{self.lang}_{TITLE_LINKS['main'][n - 1]}", (cx - r, cy - r, cx + r, cy + r),
+                       relative=1, thickness=0)
+
+
+def side_by_side(left, right, right_w=SHOT_W + 3) -> Table:
+    pair = Table([[left, right]], colWidths=[PAGE_W - 2 * MARGIN - right_w - 3 * mm, right_w + 3 * mm], hAlign="LEFT")
+    pair.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (0, 0), 5 * mm),
+                              ("RIGHTPADDING", (1, 0), (1, 0), 0), ("TOPPADDING", (0, 0), (-1, -1), 0),
+                              ("LEFTPADDING", (1, 0), (1, 0), 3 * mm), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+    return pair
+
+
+def section_body(key: str, kind: str, text, shots: list, lang: str, labels: dict, shot_dir: Path) -> list:
+    """Text and pictures of one section, by kind (see SECTIONS in guide_text.py)."""
+    if kind == "bullets":
+        return [Paragraph(fill(b, labels, lang, key), ST["bullet"], bulletText="•") for b in text]
+    if kind == "table":
+        rows = [[Paragraph(title_link(n, problem, labels, lang, key), ST["cell"]),
+                 Paragraph(fill(cure, labels, lang, key), ST["cell"])] for n, (problem, cure) in enumerate(text, 1)]
+        table = Table(rows, colWidths=[(PAGE_W - 2 * MARGIN) * w for w in (0.34, 0.66)])
+        table.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 5 * mm),
+                                   ("TOPPADDING", (0, 0), (-1, -1), 2.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                                   ("LINEABOVE", (0, 0), (-1, -1), 0.4, HAIRLINE), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+        return [table]
+    if kind == "legend":
+        if len(text) != len(MARKS):
+            sys.exit(f"[{lang}] legend: {len(text)} texts for {len(MARKS)} marks")
+        width = PAGE_W - 2 * MARGIN - 3
+        items = [Paragraph(titled(n, title, body, labels, lang, key), ST["legend"], bulletText=str(n))
+                 for n, (title, body) in enumerate(text, 1)]
+        half = (len(items) + 1) // 2
+        return [MarkedShot(shot_dir / f"{lang}_{shots[0]}.png", width * 0.88, lang), Spacer(1, 3 * mm),
+                side_by_side(items[:half], items[half:])]
+    if kind == "steps":   # lead, then numbered steps (bold title, text)
+        return [Paragraph(fill(text[0], labels, lang, key), ST["body"]),
+                *(Paragraph(titled(n, title, body, labels, lang, key), ST["step"], bulletText=f"{n}.")
+                  for n, (title, body) in enumerate(text[1:], 1)),
+                *shots_row(shots, lang, shot_dir)]
+    par = Paragraph(fill(text, labels, lang, key), ST["body"])
+    if len(shots) == 1:   # text on the left, its screenshot on the right
+        return [side_by_side(par, screenshot(shot_dir / f"{lang}_{shots[0]}.png", ONE_SHOT_W), ONE_SHOT_W + 3), Spacer(1, 2)]
+    return [par, *shots_row(shots, lang, shot_dir)]
+
+
 def shots_row(shots: list, lang: str, shot_dir: Path) -> list:
-    paths = [shot_dir / f"{lang}_{s}.png" for s in shots]
-    missing = [str(p) for p in paths if not p.exists()]
-    if missing:
-        sys.exit("missing screenshots: " + ", ".join(missing))
-    if not paths:
+    """Two screenshots side by side (none: nothing)."""
+    if not shots:
         return []
-    cells = [screenshot(p, SHOT_W) for p in paths]
-    if len(cells) == 1:
-        return [Spacer(1, 3), cells[0], Spacer(1, 4)]
+    cells = [screenshot(shot_dir / f"{lang}_{s}.png", SHOT_W) for s in shots]
     row = Table([cells], colWidths=[SHOT_W + 3 + 8 * mm, SHOT_W + 3], hAlign="LEFT")
     row.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                              ("VALIGN", (0, 0), (-1, -1), "TOP")]))
@@ -321,6 +439,10 @@ def recto():
 
 def story(shot_dir: Path, version: str, date: str, pages: dict) -> list:
     labels = i18n_labels()
+    missing = [f"{lang}_{shot}.png" for lang in ORDER for *_, shots in SECTIONS for shot in shots
+               if not (shot_dir / f"{lang}_{shot}.png").exists()]
+    if missing:
+        sys.exit("missing screenshots: " + ", ".join(missing))
     s = [Spacer(1, 22 * mm), Paragraph("Gaggenau Oven", ST["cover_t"]),
          HRFlowable(width=18 * mm, thickness=1.2, color=COPPER, hAlign="LEFT", spaceBefore=6 * mm, spaceAfter=14 * mm)]
     cover = shot_dir / f"{ORDER[0]}_main.png"
@@ -343,26 +465,11 @@ def story(shot_dir: Path, version: str, date: str, pages: dict) -> list:
                     rowHeights=[BAND_H - 24 * mm + 6 * mm],   # the frame starts 24 mm under the edge
                     style=[("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                            ("TOPPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP")])]
-        for key, shots in SECTIONS:
+        for key, kind, shots in SECTIONS:
             heading, text = t[key]
-            block = [Spacer(1, 3 * mm), Anchor(1, heading, f"{lang}_{key}"), Paragraph(escape(heading), ST["h2"])]
-            if isinstance(text, str) and len(shots) == 1:   # text on the left, its screenshot on the right
-                pair = Table([[Paragraph(fill(text, labels[lang]), ST["body"]), shots_row(shots, lang, shot_dir)[1]]],
-                             colWidths=[SHOT_W + 5 * mm, SHOT_W + 3 * mm + 3], hAlign="LEFT")
-                pair.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (0, 0), 5 * mm),
-                                          ("RIGHTPADDING", (1, 0), (1, 0), 0), ("TOPPADDING", (0, 0), (-1, -1), 0),
-                                          ("LEFTPADDING", (1, 0), (1, 0), 3 * mm), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
-                s.append(KeepTogether([*block, pair, Spacer(1, 4)]))
-                continue
-            if isinstance(text, str):
-                block.append(Paragraph(fill(text, labels[lang]), ST["body"]))
-            else:   # lead, then numbered steps (bold title, text)
-                block.append(Paragraph(fill(text[0], labels[lang]), ST["body"]))
-                for n, (title, body) in enumerate(text[1:], 1):
-                    block.append(Paragraph(f"<b>{escape(title)}</b> — {fill(body, labels[lang])}", ST["step"],
-                                           bulletText=f"{n}."))
-            block += shots_row(shots, lang, shot_dir)
-            s.append(KeepTogether(block))
+            s.append(KeepTogether([Spacer(1, 3 * mm), Anchor(1, heading, f"{lang}_{key}"),
+                                   Paragraph(escape(heading), ST["h2"]),
+                                   *section_body(key, kind, text, shots, lang, labels[lang], shot_dir)]))
     return s
 
 

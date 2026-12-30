@@ -43,7 +43,7 @@
   /* ---- Main screen: oven state, start button, time block ---- */ \
   X(S_STATE_OFF,        "ARRÊT",            "OFF", \
     "AUS", \
-    "ÜSS", \
+    "ÜS", \
     "APAGADO", \
     "DESLIGADO", \
     "SPENTO", \
@@ -75,7 +75,7 @@
     "ОХОЛОДЖЕННЯ") \
   X(S_BTN_START,        "DÉMARRER",         "START", \
     "STARTEN", \
-    "STARTE", \
+    "STÀRTE", \
     "INICIAR", \
     "INICIAR", \
     "AVVIA", \
@@ -99,7 +99,7 @@
     "ПІДТВЕРДИТИ") \
   X(S_TIME_READY_IN,    "PRÊT DANS",        "READY IN", \
     "BEREIT IN", \
-    "PARAT IN", \
+    "PÀRAT IN", \
     "LISTO EN", \
     "PRONTO EM", \
     "PRONTO TRA", \
@@ -123,7 +123,7 @@
     "ТРИВАЛІСТЬ") \
   X(S_TIME_DONE_SINCE,  "TERMINÉ DEPUIS",   "DONE FOR", \
     "FERTIG SEIT", \
-    "FERTI SITT", \
+    "FERTIG SITT", \
     "TERMINADO HACE", \
     "TERMINADO HÁ", \
     "FINITO DA", \
@@ -331,7 +331,7 @@
     "Версія %s на %s") \
   X(S_OTA_CONFIRM_TITLE, "NOUVEAU FIRMWARE", "NEW FIRMWARE", \
     "NEUE FIRMWARE", \
-    "NEJI FIRMWARE", \
+    "NEIJI FIRMWARE", \
     "NUEVO FIRMWARE", \
     "NOVO FIRMWARE", \
     "NUOVO FIRMWARE", \
@@ -347,7 +347,7 @@
     "Поточна: %s   %s") \
   X(S_FMT_OTA_NEW,      "Nouvelle : %s   %s", "New: %s   %s", \
     "Neu: %s   %s", \
-    "Nej: %s   %s", \
+    "Nei: %s   %s", \
     "Nueva: %s   %s", \
     "Nova: %s   %s", \
     "Nuova: %s   %s", \
@@ -387,7 +387,7 @@
     "ОНОВЛЕННЯ СКАСОВАНО") \
   X(S_OTA_DONE,         "TERMINÉ, REDÉMARRAGE",      "DONE, RESTARTING", \
     "FERTIG, NEUSTART", \
-    "FERTI, NEJ STARTE", \
+    "FERTIG, NEISTÀRT", \
     "LISTO, REINICIANDO", \
     "CONCLUÍDO, A REINICIAR", \
     "FATTO, RIAVVIO", \
@@ -501,7 +501,7 @@
     "%s%d год %02d") \
   X(S_FMT_TMR_REMAINING,  "Reste %s",             "%s left", \
     "Noch %s", \
-    "No %s", \
+    "Noch %s", \
     "Quedan %s", \
     "Faltam %s", \
     "Restano %s", \
@@ -519,7 +519,7 @@
   /* ---- Oven thermostat alert page ---- */ \
   X(S_ALERT_TITLE,      "Thermostat du four", "Oven thermostat", \
     "Ofenthermostat", \
-    "Thermostat vum Ofe", \
+    "Ofethermostat", \
     "Termostato del horno", \
     "Termóstato", \
     "Termostato", \
@@ -535,7 +535,7 @@
     "ІГНОРУВАТИ") \
   X(S_ALERT_BTN_STOP_OVEN, "ARRÊTER LE FOUR", "STOP THE OVEN", \
     "OFEN AUSSCHALTEN", \
-    "OFE ÜSSSCHÀLTE", \
+    "OFE ÜSSCHÀLTE", \
     "APAGAR EL HORNO", \
     "DESLIGAR O FORNO", \
     "SPEGNI IL FORNO", \
@@ -543,7 +543,7 @@
     "ВИМКНУТИ ДУХОВКУ") \
   X(S_ALERT_BLOCKED,    "CHAUFFE BLOQUÉE",    "HEATING BLOCKED", \
     "HEIZUNG BLOCKIERT", \
-    "HEIZUNG BLOCKIERT!", \
+    "HEIZUNG BLOCKIERT", \
     "CALOR BLOQUEADO", \
     "AQUECIMENTO BLOQUEADO", \
     "CALORE BLOCCATO", \
@@ -551,7 +551,7 @@
     "НАГРІВ ЗАБЛОКОВАНО") \
   X(S_ALERT_RESTORED,   "CHAUFFE RÉTABLIE",   "HEATING RESTORED", \
     "HEIZUNG WIEDER AKTIV", \
-    "HEIZUNG WIDDER GUET", \
+    "HEIZUNG WIDDER GÜET", \
     "CALOR RESTABLECIDO", \
     "AQUECIMENTO RETOMADO", \
     "CALORE RIPRISTINATO", \
@@ -582,7 +582,7 @@
     "%s\n\nWAS MACHE\nDr Knopf vum Ofe ufs Maximum drähje (mindeschtens iwwer %d °C). D'Heizung geht vun ellein widder àn un d'Wàrnung verschwindt.\n\nWENN'S WITTERSCHT GEHT\nLüeje, ob d'Dier züe isch. Sunscht isch villicht e Sicherung oder e Heizwiderstànd vum Ofe kàputt.\n\nWÀRUM\nDr Ofe het noch sini eigene Thermostat: wenn er nidriger iigstellt isch àls dr Bildschirm, stellt er d'Heizung àb.\n\nMESSWERT (3 MIN)\nHeizung %d %% vun dr Zitt àn, erwàrtet +%.1f °C, gmesse %+.1f °C. Temperatür %.1f °C, Sollwert %d °C.%s", \
     "%s\n\nQUÉ HACER\nGire el mando del horno al máximo (al menos por encima de %d °C). El calor vuelve solo y la alerta desaparece.\n\nSI CONTINÚA\nCompruebe que la puerta está cerrada. Si no, puede que haya fallado un seguro o una resistencia del horno.\n\nPOR QUÉ\nEl horno conserva su termostato original: si está más bajo que la pantalla, corta el calor.\n\nMEDIDAS (3 MIN)\nCalor activo el %d %% del tiempo, subida esperada +%.1f °C, medida %+.1f °C. Temperatura %.1f °C, consigna %d °C.%s", \
     "%s\n\nO QUE FAZER\nRode o botão do forno para o máximo (pelo menos acima de %d °C). O aquecimento recomeça sozinho e o alerta desaparece.\n\nSE CONTINUAR\nVerifique se a porta está fechada. Caso contrário, uma proteção ou uma resistência do forno pode estar avariada.\n\nPORQUÊ\nO forno mantém o termóstato original: se estiver mais baixo do que o ecrã, corta o aquecimento.\n\nMEDIÇÕES (3 MIN)\nAquecimento ligado %d %% do tempo, subida esperada +%.1f °C, medida %+.1f °C. Temperatura %.1f °C, objetivo %d °C.%s", \
-    "%s\n\nCOSA FARE\nRuoti la manopola del forno al massimo (almeno sopra %d °C). Il calore riprende da solo e l’allarme scompare.\n\nSE CONTINUA\nControlli che la porta sia chiusa. Altrimenti una sicurezza o una resistenza del forno può essere guasta.\n\nPERCHÉ\nIl forno conserva il suo termostato originale: se è più basso dello schermo, interrompe il calore.\n\nMISURE (3 MIN)\nCalore attivo il %d %% del tempo, salita attesa +%.1f °C, misurata %+.1f °C. Temperatura %.1f °C, impostazione %d °C.%s", \
+    "%s\n\nCOSA FARE\nGira la manopola del forno al massimo (almeno sopra %d °C). Il calore riprende da solo e l’allarme scompare.\n\nSE CONTINUA\nControlla che la porta sia chiusa. Altrimenti una sicurezza o una resistenza del forno può essere guasta.\n\nPERCHÉ\nIl forno conserva il suo termostato originale: se è più basso dello schermo, interrompe il calore.\n\nMISURE (3 MIN)\nCalore attivo il %d %% del tempo, salita attesa +%.1f °C, misurata %+.1f °C. Temperatura %.1f °C, impostazione %d °C.%s", \
     "%s\n\nŠTO UČINITI\nOkrenite gumb pećnice na maksimum (barem iznad %d °C). Grijanje se samo nastavlja i upozorenje nestaje.\n\nAKO SE NASTAVI\nProvjerite jesu li vrata zatvorena. Ako jesu, možda je u kvaru osigurač ili grijač pećnice.\n\nZAŠTO\nPećnica je zadržala izvorni termostat: ako je postavljen niže od zaslona, prekida grijanje.\n\nMJERENJA (3 MIN)\nGrijanje uključeno %d %% vremena, očekivani porast +%.1f °C, izmjereni %+.1f °C. Temperatura %.1f °C, zadano %d °C.%s", \
     "%s\n\nЩО РОБИТИ\nПоверніть ручку духовки на максимум (принаймні вище %d °C). Нагрів відновиться сам, і попередження зникне.\n\nЯКЩО НЕ МИНАЄ\nПеревірте, чи зачинені дверцята. Якщо так, можливо, несправний запобіжник або нагрівач духовки.\n\nЧОМУ\nДуховка має свій штатний термостат: якщо його виставлено нижче, ніж на екрані, він вимикає нагрів.\n\nВИМІРИ (3 ХВ)\nНагрів увімкнено %d %% часу, очікуване зростання +%.1f °C, виміряне %+.1f °C. Температура %.1f °C, задано %d °C.%s") \
   X(S_ALERT_SIM_NOTE, \
@@ -625,7 +625,7 @@
     "Смуга шуму") \
   X(S_AT_BTN_START,     "LANCER L'ESSAI",     "START TEST", \
     "TEST STARTEN", \
-    "TESCHT STARTE", \
+    "TESCHT STÀRTE", \
     "INICIAR PRUEBA", \
     "INICIAR TESTE", \
     "AVVIA PROVA", \
@@ -640,7 +640,7 @@
     "PREKINI TEST", \
     "СКАСУВАТИ ТЕСТ") \
   X(S_AT_BTN_FACTORY,   "GAINS D'USINE",      "FACTORY GAINS", \
-    "WERKSEINSTELLUNG", \
+    "WERKSWERTE", \
     "FABRIKWERTE", \
     "DE FÁBRICA", \
     "DE FÁBRICA", \
@@ -657,7 +657,7 @@
     "ТРИВАЄ") \
   X(S_AT_STATE_READY,   "PRÊT",               "READY", \
     "BEREIT", \
-    "PARAT", \
+    "PÀRAT", \
     "LISTO", \
     "PRONTO", \
     "PRONTO", \
@@ -665,7 +665,7 @@
     "ГОТОВО") \
   X(S_AT_STATE_OVEN_OFF, "FOUR ARRÊTÉ",       "OVEN OFF", \
     "OFEN AUS", \
-    "OFE ÜSS", \
+    "OFE ÜS", \
     "HORNO APAGADO", \
     "FORNO DESLIGADO", \
     "FORNO SPENTO", \
@@ -683,7 +683,7 @@
     " + Grill %d W", \
     " + Grill %d W", \
     " + grill %d W", \
-    " + grelhador %d W", \
+    " + grelha %d W", \
     " + grill %d W", \
     " + grill %d W", \
     " + гриль %d Вт") \
@@ -750,8 +750,8 @@
     "Reference power: %d W -> %d W (percentages computed at equal power).\n\n" \
     "The new gains are in use and saved. FACTORY GAINS goes back to the " \
     "original settings.\n\n%s\n%s", \
-    "BERICHT DER LETZTEN SELBSTABSTIMMUNG\nTest beendet in %d min %02d s, Sollwert %d °C, Testleistung %d %%, Rauschband %.1f °C.\nMessungen: Schwingungsperiode Pu = %.0f s, kritische Verstärkung Ku = %.3f.\n\nANPASSUNG DER BASISVERSTÄRKUNGEN (alt -> neu)\nKp: %.4f -> %.4f (%+.0f %%): Reaktion %s auf die Abweichung.\nKi: %.6f -> %.6f (%+.0f %%): bleibende Abweichungen %s ausgeglichen.\nKd: %.3f -> %.3f (%+.0f %%): Bremsen %s bei Annäherung an den Sollwert.\nReferenzleistung: %d W -> %d W (Prozente bei gleicher Leistung berechnet).\n\nDie neuen Verstärkungen sind aktiv und gespeichert. WERKSEINSTELLUNG stellt die ursprünglichen Werte wieder her.\n\n%s\n%s", \
-    "BERICHT VUN DR LETSCHTE SELBSCHTIISTELLUNG\nTescht fertig in %d min %02d s, Sollwert %d °C, Teschtleischtung %d %%, Rüschband %.1f °C.\nMessunge: Schwingungsperiod Pu = %.0f s, kritischi Verstärkung Ku = %.3f.\n\nÀNPASSUNG VUN DE GRUNDVERSTÄRKUNGE (àlt -> nej)\nKp: %.4f -> %.4f (%+.0f %%): Reaktion %s uf d'Àbwichung.\nKi: %.6f -> %.6f (%+.0f %%): bliiwendi Àbwichunge %s üsgegliche.\nKd: %.3f -> %.3f (%+.0f %%): Bremse %s, wenn dr Sollwert nooch isch.\nReferenzleischtung: %d W -> %d W (Prozent bi glicher Leischtung grechnet).\n\nD'neije Verstärkunge sin àktiv un gspeichert. FABRIKWERTE holt d'ursprüngliche Wert zruck.\n\n%s\n%s", \
+    "BERICHT DER LETZTEN SELBSTABSTIMMUNG\nTest beendet in %d min %02d s, Sollwert %d °C, Testleistung %d %%, Rauschband %.1f °C.\nMessungen: Schwingungsperiode Pu = %.0f s, kritische Verstärkung Ku = %.3f.\n\nANPASSUNG DER BASISVERSTÄRKUNGEN (alt -> neu)\nKp: %.4f -> %.4f (%+.0f %%): Reaktion %s auf die Abweichung.\nKi: %.6f -> %.6f (%+.0f %%): bleibende Abweichungen %s ausgeglichen.\nKd: %.3f -> %.3f (%+.0f %%): Bremsen %s bei Annäherung an den Sollwert.\nReferenzleistung: %d W -> %d W (Prozente bei gleicher Leistung berechnet).\n\nDie neuen Verstärkungen sind aktiv und gespeichert. WERKSWERTE stellt die ursprünglichen Werte wieder her.\n\n%s\n%s", \
+    "BERICHT VUN DR LETSCHTE SELBSCHTIISTELLUNG\nTescht fertig in %d min %02d s, Sollwert %d °C, Teschtleischtung %d %%, Rüschband %.1f °C.\nMessunge: Schwingungsperiod Pu = %.0f s, kritischi Verstärkung Ku = %.3f.\n\nÀNPASSUNG VUN DE GRUNDVERSTÄRKUNGE (àlt -> nei)\nKp: %.4f -> %.4f (%+.0f %%): Reaktion %s uf d'Àbwichung.\nKi: %.6f -> %.6f (%+.0f %%): bliiwendi Àbwichunge %s üsgegliche.\nKd: %.3f -> %.3f (%+.0f %%): Bremse %s, wenn dr Sollwert nooch isch.\nReferenzleischtung: %d W -> %d W (Prozent bi glicher Leischtung grechnet).\n\nD'neije Verstärkunge sin àktiv un gspeichert. FABRIKWERTE holt d'ursprüngliche Wert zruck.\n\n%s\n%s", \
     "INFORME DEL ÚLTIMO AUTOAJUSTE\nPrueba terminada en %d min %02d s, consigna %d °C, potencia de prueba %d %%, banda de ruido %.1f °C.\nMedidas: periodo de oscilación Pu = %.0f s, ganancia crítica Ku = %.3f.\n\nAJUSTE DE LAS GANANCIAS BASE (antes -> ahora)\nKp: %.4f -> %.4f (%+.0f %%): reacción %s al error.\nKi: %.6f -> %.6f (%+.0f %%): errores duraderos corregidos %s.\nKd: %.3f -> %.3f (%+.0f %%): frenado %s al acercarse a la consigna.\nPotencia de referencia: %d W -> %d W (porcentajes calculados a igual potencia).\n\nLas nuevas ganancias están en servicio y guardadas. DE FÁBRICA vuelve a los ajustes originales.\n\n%s\n%s", \
     "RELATÓRIO DO ÚLTIMO AUTOAJUSTE\nTeste concluído em %d min %02d s, objetivo %d °C, potência de teste %d %%, banda de ruído %.1f °C.\nMedições: período de oscilação Pu = %.0f s, ganho crítico Ku = %.3f.\n\nAJUSTE DOS GANHOS DE BASE (antes -> agora)\nKp: %.4f -> %.4f (%+.0f %%): reação %s ao erro.\nKi: %.6f -> %.6f (%+.0f %%): erros persistentes corrigidos %s.\nKd: %.3f -> %.3f (%+.0f %%): travagem %s ao aproximar-se do objetivo.\nPotência de referência: %d W -> %d W (percentagens calculadas a potência igual).\n\nOs novos ganhos estão em serviço e guardados. DE FÁBRICA repõe as definições originais.\n\n%s\n%s", \
     "RAPPORTO DELL’ULTIMO AUTOTUNING\nProva terminata in %d min %02d s, impostazione %d °C, potenza di prova %d %%, banda di rumore %.1f °C.\nMisure: periodo di oscillazione Pu = %.0f s, guadagno critico Ku = %.3f.\n\nREGOLAZIONE DEI GUADAGNI DI BASE (vecchi -> nuovi)\nKp: %.4f -> %.4f (%+.0f %%): reazione %s all’errore.\nKi: %.6f -> %.6f (%+.0f %%): errori persistenti corretti %s.\nKd: %.3f -> %.3f (%+.0f %%): frenata %s avvicinandosi all’impostazione.\nPotenza di riferimento: %d W -> %d W (percentuali calcolate a pari potenza).\n\nI nuovi guadagni sono in uso e salvati. DI FABBRICA torna alle impostazioni originali.\n\n%s\n%s", \
@@ -857,7 +857,7 @@
     "Do not open the door or change the target during the test. Cancelling or " \
     "stopping the oven leaves the gains unchanged.", \
     "TEST LÄUFT SEIT %u MIN %02u S\nTemperatur %.1f °C, Sollwert %d °C (Abweichung %+.1f °C).\nPhase: %s.\nLeistung in Betrieb: %s.\n\nDer PID ist ausgesetzt: Die Heizung wird ein- oder ausgeschaltet. Unter dem Sollwert minus %.1f °C erhält der Ofen %d %% von %d W, also %d W im Mittel (moduliertes Relais); über dem Sollwert plus %.1f °C, 0 %%. Die ermittelten Verstärkungen gelten für %d W. Die Temperatur schwingt daher um den Sollwert.\n\nHaben mehrere aufeinanderfolgende Schwingungen dieselbe Periode Pu und dieselbe Amplitude a, berechnet ESPHome die kritische Verstärkung Ku = 4 x %d %% / (pi x a). Die Verstärkungen folgen dann der Regel \"ohne Überschwingen\": Kp = 0,2 Ku, Ki = 0,4 Ku / Pu, Kd = 0,066 Ku x Pu, auf die Leistung in Betrieb umgerechnet, gespeichert, und der PID übernimmt wieder.\n\nWährend des Tests die Tür nicht öffnen und den Sollwert nicht ändern. Abbrechen oder Ausschalten des Ofens lässt die Verstärkungen unverändert.", \
-    "TESCHT LAUFT SITT %u MIN %02u S\nTemperatür %.1f °C, Sollwert %d °C (Àbwichung %+.1f °C).\nPhàs: %s.\nLeischtung im Betrieb: %s.\n\nDr PID isch uf d'Sitt gstellt: d'Heizung isch àn oder üss. Unter em Sollwert minus %.1f °C kriegt dr Ofe %d %% vun %d W, àlso %d W im Mittel (modulierts Relais); iwwer em Sollwert plus %.1f °C, 0 %%. D'Verstärkunge wäre fer %d W bstimmt. D'Temperatür schwingt drum um dr Sollwert.\n\nWenn e pààr Schwingunge hinterenànder d'glichi Period Pu un d'glichi Amplitüd a hàn, rechnet ESPHome d'kritischi Verstärkung Ku = 4 x %d %% / (pi x a). D'Verstärkunge folge noh dr Regel \"ohne Iwwerschwinge\": Kp = 0,2 Ku, Ki = 0,4 Ku / Pu, Kd = 0,066 Ku x Pu, uf d'Leischtung im Betrieb umgrechnet, gspeichert, un dr PID üewernimmt widder.\n\nWährend em Tescht d'Dier nit uffmache un dr Sollwert nit ändere. Àbbreche oder dr Ofe üssschàlte losst d'Verstärkunge wie sie sin.", \
+    "TESCHT LAUFT SITT %u MIN %02u S\nTemperatür %.1f °C, Sollwert %d °C (Àbwichung %+.1f °C).\nPhàs: %s.\nLeischtung im Betrieb: %s.\n\nDr PID isch uf d'Sitt gstellt: d'Heizung isch àn oder üs. Unter em Sollwert minus %.1f °C kriegt dr Ofe %d %% vun %d W, àlso %d W im Mittel (modulierts Relais); iwwer em Sollwert plus %.1f °C, 0 %%. D'Verstärkunge were fer %d W bstimmt. D'Temperatür schwingt drum um dr Sollwert.\n\nWenn e pààr Schwingunge hinterenànder d'glichi Period Pu un d'glichi Amplitüd a hàn, rechnet ESPHome d'kritischi Verstärkung Ku = 4 x %d %% / (pi x a). D'Verstärkunge folge noh dr Regel \"ohne Iwwerschwinge\": Kp = 0,2 Ku, Ki = 0,4 Ku / Pu, Kd = 0,066 Ku x Pu, uf d'Leischtung im Betrieb umgrechnet, gspeichert, un dr PID üewernimmt widder.\n\nWährend em Tescht d'Dier nit uffmache un dr Sollwert nit ändere. Àbbreche oder dr Ofe üsschàlte losst d'Verstärkunge wie sie sin.", \
     "PRUEBA EN CURSO DESDE HACE %u MIN %02u S\nTemperatura %.1f °C, consigna %d °C (error %+.1f °C).\nFase: %s.\nPotencia en servicio: %s.\n\nEl PID queda en pausa: el calor se conmuta en todo o nada. Por debajo de la consigna menos %.1f °C, el horno recibe el %d %% de %d W, es decir %d W de media (relé modulado); por encima de la consigna más %.1f °C, 0 %%. Las ganancias obtenidas se fijarán para %d W. La temperatura oscila así alrededor de la consigna.\n\nCuando varias oscilaciones seguidas tienen el mismo periodo Pu y la misma amplitud a, ESPHome calcula la ganancia crítica Ku = 4 x %d %% / (pi x a). Las ganancias siguen entonces la regla \"sin sobreimpulso\": Kp = 0,2 Ku, Ki = 0,4 Ku / Pu, Kd = 0,066 Ku x Pu, ajustadas a la potencia en servicio, guardadas, y el PID retoma el control.\n\nNo abrir la puerta ni cambiar la consigna durante la prueba. Cancelar o apagar el horno deja las ganancias sin cambios.", \
     "TESTE EM CURSO HÁ %u MIN %02u S\nTemperatura %.1f °C, objetivo %d °C (erro %+.1f °C).\nFase: %s.\nPotência em serviço: %s.\n\nO PID fica em pausa: o aquecimento é ligado ou desligado. Abaixo do objetivo menos %.1f °C, o forno recebe %d %% de %d W, ou seja %d W em média (relé modulado); acima do objetivo mais %.1f °C, 0 %%. Os ganhos obtidos serão definidos para %d W. A temperatura oscila assim em torno do objetivo.\n\nQuando várias oscilações seguidas têm o mesmo período Pu e a mesma amplitude a, o ESPHome calcula o ganho crítico Ku = 4 x %d %% / (pi x a). Os ganhos seguem então a regra \"sem ultrapassagem\": Kp = 0,2 Ku, Ki = 0,4 Ku / Pu, Kd = 0,066 Ku x Pu, ajustados à potência em serviço, guardados, e o PID retoma o controlo.\n\nNão abrir a porta nem alterar o objetivo durante o teste. Cancelar ou desligar o forno mantém os ganhos inalterados.", \
     "PROVA IN CORSO DA %u MIN %02u S\nTemperatura %.1f °C, impostazione %d °C (errore %+.1f °C).\nFase: %s.\nPotenza in uso: %s.\n\nIl PID è messo da parte: il riscaldamento è acceso o spento. Sotto l’impostazione meno %.1f °C, il forno riceve il %d %% di %d W, cioè %d W in media (relè modulato); sopra l’impostazione più %.1f °C, 0 %%. I guadagni ottenuti saranno fissati per %d W. La temperatura oscilla quindi attorno all’impostazione.\n\nQuando più oscillazioni successive hanno lo stesso periodo Pu e la stessa ampiezza a, ESPHome calcola il guadagno critico Ku = 4 x %d %% / (pi x a). I guadagni seguono allora la regola \"senza sovraelongazione\": Kp = 0,2 Ku, Ki = 0,4 Ku / Pu, Kd = 0,066 Ku x Pu, riportati alla potenza in uso, salvati, e il PID riprende il controllo.\n\nNon aprire la porta né cambiare l’impostazione durante la prova. Annullare o spegnere il forno lascia i guadagni invariati.", \
@@ -921,7 +921,7 @@
     "Typical duration: 30 to 60 min. Door closed, oven empty or with its usual " \
     "load.", \
     "%s\n%s\n\nRELAISMETHODE (Astrom-Hagglund)\nBeim Start wird der PID ausgesetzt und die Heizung ein- oder ausgeschaltet: Testleistung unter dem Sollwert, 0 %% darüber, mit einem Rauschband, um kleine Schwankungen der Sonde zu ignorieren. Die Temperatur schwingt dann gleichmäßig um den Sollwert.\n\nNach mehreren stabilen Zyklen ergeben die Periode Pu und die Amplitude a der Schwingungen die kritische Verstärkung Ku = 4 x Leistung / (pi x a). Daraus werden die Verstärkungen abgeleitet (Regel \"ohne Überschwingen\": Kp = 0,2 Ku, Ki = 0,4 Ku / Pu, Kd = 0,066 Ku x Pu), an die Leistung in Betrieb angepasst und gespeichert.\n\nTestleistung: höher bedeutet größere Schwingungen und einen kürzeren Test. Rauschband: erhöhen, wenn die Sonde verrauscht ist.\nTypische Dauer: 30 bis 60 min. Tür geschlossen, Ofen leer oder mit der üblichen Beladung.", \
-    "%s\n%s\n\nRELAISMETHOD (Astrom-Hagglund)\nBim Stàrt wird dr PID uf d'Sitt gstellt un d'Heizung isch àn oder üss: Teschtleischtung unter em Sollwert, 0 %% driwwer, mit eme Rüschband, fer d'kleine Schwànkunge vun dr Sond nit z'bàchte. D'Temperatür schwingt noh reglmässig um dr Sollwert.\n\nNoh e pààr ruehige Zyklüs gänn d'Period Pu un d'Amplitüd a vun de Schwingunge d'kritischi Verstärkung Ku = 4 x Leischtung / (pi x a). Drüs wäre d'Verstärkunge àbgleitet (Regel \"ohne Iwwerschwinge\": Kp = 0,2 Ku, Ki = 0,4 Ku / Pu, Kd = 0,066 Ku x Pu), àn d'Leischtung im Betrieb àngepàsst un gspeichert.\n\nTeschtleischtung: meh heißt greßeri Schwingunge un e kürzerer Tescht. Rüschband: greßer mache, wenn d'Sond rüscht.\nNormàli Dür: 30 bis 60 min. Dier züe, Ofe leer oder mit dr gwohnte Làdung.", \
+    "%s\n%s\n\nRELAISMETHOD (Astrom-Hagglund)\nBim Stàrt wird dr PID uf d'Sitt gstellt un d'Heizung isch àn oder üs: Teschtleischtung unter em Sollwert, 0 %% driwwer, mit eme Rüschband, fer d'kleine Schwànkunge vun dr Sond nit z'bàchte. D'Temperatür schwingt noh reglmässig um dr Sollwert.\n\nNoh e pààr ruehige Zyklüs gänn d'Period Pu un d'Amplitüd a vun de Schwingunge d'kritischi Verstärkung Ku = 4 x Leischtung / (pi x a). Drüs were d'Verstärkunge àbgleitet (Regel \"ohne Iwwerschwinge\": Kp = 0,2 Ku, Ki = 0,4 Ku / Pu, Kd = 0,066 Ku x Pu), àn d'Leischtung im Betrieb àngepàsst un gspeichert.\n\nTeschtleischtung: meh heißt greßeri Schwingunge un e kürzerer Tescht. Rüschband: greßer mache, wenn d'Sond rüscht.\nNormàli Dür: 30 bis 60 min. Dier züe, Ofe leer oder mit dr gwohnte Làdung.", \
     "%s\n%s\n\nMÉTODO DEL RELÉ (Astrom-Hagglund)\nAl iniciar, el PID queda en pausa y el calor pasa a todo o nada: potencia de prueba por debajo de la consigna, 0 %% por encima, con una banda de ruido para ignorar las pequeñas fluctuaciones de la sonda. La temperatura oscila entonces con regularidad alrededor de la consigna.\n\nTras varios ciclos estables, el periodo Pu y la amplitud a de las oscilaciones dan la ganancia crítica Ku = 4 x potencia / (pi x a). Las ganancias se deducen de ella (regla \"sin sobreimpulso\": Kp = 0,2 Ku, Ki = 0,4 Ku / Pu, Kd = 0,066 Ku x Pu), adaptadas a la potencia en servicio y guardadas.\n\nPotencia de prueba: más alta, oscilaciones más amplias y prueba más corta. Banda de ruido: aumentarla si la sonda tiene ruido.\nDuración típica: 30 a 60 min. Puerta cerrada, horno vacío o con la carga habitual.", \
     "%s\n%s\n\nMÉTODO DO RELÉ (Astrom-Hagglund)\nAo iniciar, o PID fica em pausa e o aquecimento passa a ligado/desligado: potência de teste abaixo do objetivo, 0 %% acima, com uma banda de ruído para ignorar as pequenas flutuações da sonda. A temperatura oscila então regularmente em torno do objetivo.\n\nApós vários ciclos estáveis, o período Pu e a amplitude a das oscilações dão o ganho crítico Ku = 4 x potência / (pi x a). Os ganhos são deduzidos dele (regra \"sem ultrapassagem\": Kp = 0,2 Ku, Ki = 0,4 Ku / Pu, Kd = 0,066 Ku x Pu), adaptados à potência em serviço e guardados.\n\nPotência de teste: mais alta, oscilações maiores e teste mais curto. Banda de ruído: aumentar se a sonda tiver ruído.\nDuração típica: 30 a 60 min. Porta fechada, forno vazio ou com a carga habitual.", \
     "%s\n%s\n\nMETODO DEL RELÈ (Astrom-Hagglund)\nAll’avvio, il PID è messo da parte e il riscaldamento diventa acceso/spento: potenza di prova sotto l’impostazione, 0 %% sopra, con una banda di rumore per ignorare le piccole fluttuazioni della sonda. La temperatura oscilla allora regolarmente attorno all’impostazione.\n\nDopo diversi cicli stabili, il periodo Pu e l’ampiezza a delle oscillazioni danno il guadagno critico Ku = 4 x potenza / (pi x a). I guadagni ne sono dedotti (regola \"senza sovraelongazione\": Kp = 0,2 Ku, Ki = 0,4 Ku / Pu, Kd = 0,066 Ku x Pu), adattati alla potenza in uso e salvati.\n\nPotenza di prova: più alta, oscillazioni più ampie e prova più breve. Banda di rumore: aumentarla se la sonda è rumorosa.\nDurata tipica: da 30 a 60 min. Porta chiusa, forno vuoto o con il carico abituale.", \
@@ -955,7 +955,7 @@
     "Oven off: START TEST starts the oven at the current " \
     "target, and the test begins with preheating.", \
     "Ofen aus: TEST STARTEN schaltet den Ofen mit dem aktuellen Sollwert ein, und der Test beginnt mit dem Vorheizen.", \
-    "Ofe üss: TESCHT STARTE schàltet dr Ofe mit em jetzige Sollwert in, un dr Tescht fàngt mit em Vorheize à.", \
+    "Ofe üs: TESCHT STÀRTE schàltet dr Ofe mit em jetzige Sollwert in, un dr Tescht fàngt mit em Vorheize à.", \
     "Horno apagado: INICIAR PRUEBA enciende el horno a la consigna actual, y la prueba empieza por el precalentamiento.", \
     "Forno desligado: INICIAR TESTE liga o forno no objetivo atual, e o teste começa pelo pré-aquecimento.", \
     "Forno spento: AVVIA PROVA accende il forno all’impostazione attuale, e la prova inizia con il preriscaldamento.", \
@@ -1029,7 +1029,7 @@
     "Зонд") \
   X(S_SET_SAVED_NOTE,   "Réglages enregistrés automatiquement", "Settings saved automatically", \
     "Einstellungen werden automatisch gespeichert", \
-    "Istellunge wäre automàtisch gspeichert", \
+    "Istellunge were automàtisch gspeichert", \
     "Ajustes guardados automáticamente", \
     "Definições guardadas automaticamente", \
     "Impostazioni salvate automaticamente", \
@@ -1105,7 +1105,7 @@
     "Запуск") \
   X(S_SND_SAVED_NOTE,   "Volumes enregistrés automatiquement", "Volumes saved automatically", \
     "Lautstärken werden automatisch gespeichert", \
-    "Lütstärke wäre automàtisch gspeichert", \
+    "Lütstärke were automàtisch gspeichert", \
     "Volúmenes guardados automáticamente", \
     "Volumes guardados automaticamente", \
     "Volumi salvati automaticamente", \
@@ -1315,7 +1315,7 @@
     "Wi-Fi\nSignal\nAdresse IP\nMAC\nHome Assist.\nEn marche\nRedémarrage\nSonde\nÉcran", \
     "Wi-Fi\nSignal\nIP address\nMAC\nHome Assist.\nUptime\nLast reboot\nProbe\nDisplay", \
     "Wi-Fi\nSignal\nIP-Adresse\nMAC\nHome Assist.\nLaufzeit\nNeustart\nSonde\nAnzeige", \
-    "Wi-Fi\nSignal\nIP-Àdress\nMAC\nHome Assist.\nLaufzitt\nNeijstàrt\nSond\nBildschirm", \
+    "Wi-Fi\nSignal\nIP-Àdress\nMAC\nHome Assist.\nLaufzitt\nNeistàrt\nSond\nBildschirm", \
     "Wi-Fi\nSeñal\nDirección IP\nMAC\nHome Assist.\nEncendido\nReinicio\nSonda\nPantalla", \
     "Wi-Fi\nSinal\nEndereço IP\nMAC\nHome Assist.\nLigado há\nReinício\nSonda\nEcrã", \
     "Wi-Fi\nSegnale\nIndirizzo IP\nMAC\nHome Assist.\nAcceso da\nRiavvio\nSonda\nSchermo", \
@@ -1882,7 +1882,7 @@
     "ПОП") \
   X(S_INFO_CHANGES,     "NOUVEAUTÉS DE CETTE VERSION", "WHAT'S NEW IN THIS VERSION", \
     "NEU IN DIESER VERSION", \
-    "NEJ IN DÄRE VERSION", \
+    "NEI IN DÄRE VERSION", \
     "NOVEDADES DE ESTA VERSIÓN", \
     "NOVIDADES DESTA VERSÃO", \
     "NOVITÀ DI QUESTA VERSIONE", \
@@ -1924,7 +1924,7 @@
     "СКИДАННЯ") \
   X(S_REBOOT,           "REDÉMARRER",             "RESTART", \
     "NEU STARTEN", \
-    "NEJ STÀRTE", \
+    "NEI STÀRTE", \
     "REINICIAR", \
     "REINICIAR", \
     "RIAVVIA", \
@@ -1932,7 +1932,7 @@
     "ПЕРЕЗАПУСТИТИ") \
   X(S_REBOOT_CONFIRM,   "APPUYER POUR REDÉMARRER", "PRESS TO RESTART", \
     "ZUM NEUSTART DRÜCKEN", \
-    "DRUCKE ZUEM NEJ STÀRTE", \
+    "DRUCKE ZUEM NEI STÀRTE", \
     "PULSAR PARA REINICIAR", \
     "TOCAR PARA REINICIAR", \
     "PREMI PER RIAVVIARE", \
@@ -1940,7 +1940,7 @@
     "НАТИСНІТЬ ДЛЯ ПЕРЕЗАПУСКУ") \
   X(S_REBOOT_RUNNING,   "REDÉMARRAGE",            "RESTARTING", \
     "NEUSTART", \
-    "NEJSTÀRT", \
+    "NEISTÀRT", \
     "REINICIANDO", \
     "A REINICIAR", \
     "RIAVVIO IN CORSO", \
@@ -1949,7 +1949,7 @@
   \
   /* ---- Wi-Fi pages (networks, password) ---- */ \
   X(S_WIFI_TITLE,     "Réseau Wi-Fi", "Wi-Fi network", \
-    "WLAN-Netzwerk", \
+    "Wi-Fi-Netzwerk", \
     "Wi-Fi-Netz", \
     "Red Wi-Fi", \
     "Rede Wi-Fi", \
@@ -1966,7 +1966,7 @@
     "МЕРЕЖІ ПОРУЧ") \
   X(S_WIFI_REFRESH,   "ACTUALISER", "REFRESH", \
     "AKTUALISIEREN", \
-    "NEJ LÀDE", \
+    "NEI LÀDE", \
     "ACTUALIZAR", \
     "ATUALIZAR", \
     "AGGIORNA", \
@@ -2037,8 +2037,8 @@
     "Povezivanje s %s nije uspjelo", \
     "Не вдалося підключитися до %s") \
   X(S_WIFI_OFF,       "Wi-Fi coupé", "Wi-Fi off", \
-    "WLAN aus", \
-    "Wi-Fi üss", \
+    "Wi-Fi aus", \
+    "Wi-Fi üs", \
     "Wi-Fi apagado", \
     "Wi-Fi desligado", \
     "Wi-Fi spento", \
@@ -2046,7 +2046,7 @@
     "Wi-Fi вимкнено") \
   X(S_WIFI_OFF_NOTE,  "Aucun réseau, même après un redémarrage", "No network, even after a restart", \
     "Kein Netzwerk, auch nach einem Neustart", \
-    "Kenn Netz, au noh eme Neijstàrt", \
+    "Kenn Netz, au noh eme Neistàrt", \
     "Sin red, incluso tras reiniciar", \
     "Sem rede, mesmo após reiniciar", \
     "Nessuna rete, anche dopo un riavvio", \
@@ -2124,7 +2124,7 @@
     "FECHA Y HORA", \
     "DATA E HORA", \
     "DATA E ORA", \
-    "DATUM I VRIJEME", \
+    "DATUM I SAT", \
     "ДАТА І ЧАС") \
   X(S_SETTIME_NOTE,   "Heure non reçue du réseau", "No time received from the network", \
     "Keine Uhrzeit vom Netzwerk erhalten", \
@@ -2216,7 +2216,7 @@
     "Vrijeme nije postavljeno  -  dodirnite zaslon za postavljanje", \
     "Час не встановлено  -  торкніться екрана, щоб налаштувати") \
   X(S_BOOT_WIFI_SEARCH, "Recherche des réseaux Wi-Fi...", "Looking for Wi-Fi networks...", \
-    "Suche nach WLAN-Netzwerken...", \
+    "Suche nach Wi-Fi-Netzwerken...", \
     "Suech noh Wi-Fi-Netz...", \
     "Buscando redes Wi-Fi...", \
     "A procurar redes Wi-Fi...", \
@@ -2224,7 +2224,7 @@
     "Traženje Wi-Fi mreža...", \
     "Пошук мереж Wi-Fi...") \
   X(S_FMT_BOOT_WIFI,    "Connexion au Wi-Fi « %s »...", "Connecting to Wi-Fi \"%s\"...", \
-    "Verbinde mit WLAN \"%s\"...", \
+    "Verbinde mit Wi-Fi \"%s\"...", \
     "Verbind mit Wi-Fi \"%s\"...", \
     "Conectando al Wi-Fi «%s»...", \
     "A ligar ao Wi-Fi «%s»...", \
@@ -2285,7 +2285,7 @@
     "Bluetooth не запустився минулого разу: прослуховування призупинено до наступного сканування.") \
   X(S_PROBE_HINT, "Allumez la sonde, touchez CHERCHER, puis touchez son nom dans la liste.", "Turn the probe on, tap SEARCH, then tap its name in the list.", \
     "Sonde einschalten, SUCHEN antippen, dann ihren Namen in der Liste antippen.", \
-    "D'Sond ànmàche, SUECHE àntippe, noh ihre Nàme in dr Lischt àntippe.", \
+    "D'Sond ànmàche, SUECHE àlànge, dernoh ihre Nàme in dr Lischt àlànge.", \
     "Encienda la sonda, toque BUSCAR y luego su nombre en la lista.", \
     "Ligue a sonda, toque em PROCURAR e depois no nome dela na lista.", \
     "Accendi la sonda, tocca CERCA, poi il suo nome nell’elenco.", \
@@ -2487,7 +2487,7 @@
     "ПОШУК") \
   X(S_BLE_IDLE, "Touchez CHERCHER pour trouver une sonde.", "Tap SEARCH to find a probe.", \
     "SUCHEN antippen, um eine Sonde zu finden.", \
-    "SUECHE àntippe fer e Sond z'finde.", \
+    "SUECHE àlànge fer e Sond z'finde.", \
     "Toque BUSCAR para encontrar una sonda.", \
     "Toque em PROCURAR para encontrar uma sonda.", \
     "Tocca CERCA per trovare una sonda.", \
@@ -2665,7 +2665,7 @@
     "Зонд %d: %s") \
   X(S_FMT_ALARM_SUB_LO, "En dessous de %d° !", "Below %d°!", \
     "Unter %d°!", \
-    "Unter %d° !", \
+    "Unter %d°!", \
     "¡Por debajo de %d°!", \
     "Abaixo de %d°!", \
     "Sotto %d°!", \
@@ -2673,7 +2673,7 @@
     "Нижче %d°!") \
   X(S_FMT_ALARM_SUB_HI, "Au-dessus de %d° !", "Above %d°!", \
     "Über %d°!", \
-    "Iwwer %d° !", \
+    "Iwwer %d°!", \
     "¡Por encima de %d°!", \
     "Acima de %d°!", \
     "Sopra %d°!", \
@@ -2749,7 +2749,7 @@
     "Grill an", \
     "Grill àn", \
     "Grill activado", \
-    "Grelhador ligado", \
+    "Grelha ligada", \
     "Grill attivato", \
     "Grill uključen", \
     "Гриль увімкнено") \
@@ -2757,7 +2757,7 @@
     "Grill aus", \
     "Grill üs", \
     "Grill desactivado", \
-    "Grelhador desligado", \
+    "Grelha desligada", \
     "Grill disattivato", \
     "Grill isključen", \
     "Гриль вимкнено") \
