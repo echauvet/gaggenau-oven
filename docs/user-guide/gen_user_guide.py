@@ -8,6 +8,8 @@ screen label S_KEY of firmware/core/i18n.h, so the guide quotes the screen exact
 Needs reportlab, pikepdf (qpdf) and tzdata on Windows. Each language starts on a right-hand page
 (double-sided printing); the PDF is fully rewritten with qpdf at the end, with
 consistent document info and XMP metadata.
+Look: in the spirit of the oven, black cover, thin spaced type, much white and
+the copper of the screen as the only color. No brand logo: independent project.
 """
 import re
 import sys
@@ -18,13 +20,12 @@ from zoneinfo import ZoneInfo
 
 import pikepdf
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (BaseDocTemplate, DocIf, Flowable, Frame, Image, KeepTogether,
+from reportlab.platypus import (BaseDocTemplate, DocIf, Flowable, Frame, HRFlowable, Image, KeepTogether,
                                 NextPageTemplate, PageBreak, PageTemplate, Paragraph, Spacer, Table,
                                 TableStyle)
 from reportlab.platypus.tableofcontents import TableOfContents
@@ -39,41 +40,44 @@ AUTHOR = "ENENSYS Technologies"
 SUBJECT = "User guide of the Gaggenau EB 838 oven touch-screen controller, in nine languages"
 KEYWORDS = ("Gaggenau, EB 838, oven, touch screen, ESPHome, user guide, Bluetooth probe, Home Assistant, "
             "English, Français, Deutsch, Elsässisch, Español, Português, Italiano, Hrvatski, Українська")
-ACCENT = colors.HexColor("#C8102E")       # Gaggenau-like red, used sparingly
-INK = colors.HexColor("#202124")
-GREY = colors.HexColor("#6B6F76")
+ACCENT = colors.HexColor("#D9570F")       # copper of the screen, darker to be read on white
+COPPER = colors.HexColor("#FF8A2B")       # the same on black
+BLACK = colors.HexColor("#0B0B0C")
+INK = colors.HexColor("#1C1C1E")
+GREY = colors.HexColor("#77736D")         # warm grey, like brushed steel
+SILVER = colors.HexColor("#B9B5AE")       # secondary text on black
+HAIRLINE = colors.HexColor("#D8D4CD")
+BAND_H = 78 * mm                          # black band at the top of the first page of a language
+NOTICE = "Independent project, not affiliated with or endorsed by Gaggenau."
 PAGE_W, PAGE_H = A4
 MARGIN = 20 * mm
-SHOT_W = (PAGE_W - 2 * MARGIN - 8 * mm) / 2  # two screenshots side by side
+SHOT_W = (PAGE_W - 2 * MARGIN - 8 * mm) / 2 - 3  # 3 = bezel; two screenshots side by side
 
 FONTS = Path("C:/Windows/Fonts")
-for name, file in (("Body", "calibri.ttf"), ("Body-Bold", "calibrib.ttf"), ("Body-Italic", "calibrii.ttf"),
-                   ("Body-Light", "calibril.ttf")):
+for name, file in (("Body", "segoeui.ttf"), ("Body-Bold", "seguisb.ttf"), ("Body-Italic", "segoeuii.ttf"),
+                   ("Body-Light", "segoeuil.ttf")):
     pdfmetrics.registerFont(TTFont(name, str(FONTS / file)))
 pdfmetrics.registerFontFamily("Body", normal="Body", bold="Body-Bold", italic="Body-Italic",
                               boldItalic="Body-Bold")
 
 ST = {
-    "body": ParagraphStyle("body", fontName="Body", fontSize=10.5, leading=14.5, textColor=INK, spaceAfter=4),
-    "step": ParagraphStyle("step", fontName="Body", fontSize=10.5, leading=14.5, textColor=INK, spaceAfter=4,
-                           leftIndent=7 * mm, bulletIndent=1.5 * mm, bulletFontName="Body-Bold"),
-    "intro": ParagraphStyle("intro", fontName="Body-Italic", fontSize=11, leading=15, textColor=GREY,
-                            spaceAfter=10),
-    "h1": ParagraphStyle("h1", fontName="Body-Bold", fontSize=24, leading=28, textColor=INK, spaceAfter=4),
-    "h1sub": ParagraphStyle("h1sub", fontName="Body-Light", fontSize=13, leading=16, textColor=ACCENT,
-                            spaceAfter=14),
-    "h2": ParagraphStyle("h2", fontName="Body-Bold", fontSize=13.5, leading=17, textColor=INK, spaceBefore=10,
+    "body": ParagraphStyle("body", fontName="Body", fontSize=9.3, leading=14, textColor=INK, spaceAfter=4),
+    "step": ParagraphStyle("step", fontName="Body", fontSize=9.3, leading=14, textColor=INK, spaceAfter=4,
+                           leftIndent=8 * mm, bulletIndent=0, bulletFontName="Body-Light", bulletFontSize=14,
+                           bulletColor=ACCENT),
+    "intro": ParagraphStyle("intro", fontName="Body", fontSize=9.5, leading=14, textColor=SILVER),
+    "h1": ParagraphStyle("h1", fontName="Body-Light", fontSize=38, leading=46, textColor=colors.white),
+    "h1sub": ParagraphStyle("h1sub", fontName="Body", fontSize=12, leading=16, textColor=COPPER, spaceAfter=10),
+    "h2": ParagraphStyle("h2", fontName="Body-Light", fontSize=17, leading=22, textColor=INK, spaceBefore=4,
                          spaceAfter=4),
-    "toch": ParagraphStyle("toch", fontName="Body-Bold", fontSize=14, leading=19, textColor=INK, spaceAfter=10),
-    "toc0": ParagraphStyle("toc0", fontName="Body-Bold", fontSize=11.5, leading=15, spaceBefore=7),
-    "toc1": ParagraphStyle("toc1", fontName="Body", fontSize=9.5, leading=12, leftIndent=10 * mm,
+    "toch": ParagraphStyle("toch", fontName="Body-Light", fontSize=16, leading=22, textColor=INK, spaceAfter=8),
+    "tochd": ParagraphStyle("tochd", fontName="Body-Light", fontSize=16, leading=22, textColor=colors.white),
+    "toc0": ParagraphStyle("toc0", fontName="Body-Bold", fontSize=10.5, leading=15, spaceBefore=7, textColor=INK),
+    "toc1": ParagraphStyle("toc1", fontName="Body", fontSize=8.6, leading=12, leftIndent=10 * mm,
                            textColor=GREY),
-    "cover_t": ParagraphStyle("cover_t", fontName="Body-Bold", fontSize=34, leading=40, alignment=TA_CENTER,
-                              textColor=INK),
-    "cover_s": ParagraphStyle("cover_s", fontName="Body-Light", fontSize=12.5, leading=19, alignment=TA_CENTER,
-                              textColor=GREY),
-    "cover_v": ParagraphStyle("cover_v", fontName="Body", fontSize=10, leading=14, alignment=TA_CENTER,
-                              textColor=GREY),
+    "cover_t": ParagraphStyle("cover_t", fontName="Body-Light", fontSize=46, leading=54, textColor=colors.white),
+    "cover_s": ParagraphStyle("cover_s", fontName="Body", fontSize=10, leading=17, textColor=SILVER),
+    "cover_v": ParagraphStyle("cover_v", fontName="Body", fontSize=8.5, leading=13, textColor=SILVER),
 }
 
 
@@ -109,8 +113,56 @@ class Anchor(Flowable):
         return 0, 0
 
     def draw(self):
+        if self.level == 0 and self.key != "contents":   # first page of a language: black band, edge to edge
+            c = self.canv
+            x, y = c.absolutePosition(0, 0)
+            c.saveState()
+            c.setFillColor(BLACK)
+            c.rect(-x, PAGE_H - BAND_H - y, PAGE_W, BAND_H, stroke=0, fill=1)
+            c.setFillColor(COPPER)
+            c.rect(MARGIN - x, PAGE_H - BAND_H - y, 18 * mm, 1.2, stroke=0, fill=1)
+            c.restoreState()
         self.canv.bookmarkPage(self.key)
         self.canv.addOutlineEntry(self.text, self.key, level=self.level, closed=self.level == 0)
+
+
+class LanguageTiles(Flowable):
+    """General contents: one picture per language (its main screen) with its page, a click opens its part."""
+
+    COLS, GAP, TEXT_H = 3, 7 * mm, 17 * mm
+
+    def __init__(self, shot_dir: Path, pages: dict):
+        super().__init__()
+        self.shot_dir, self.pages = shot_dir, pages   # pages: {anchor key: page}, filled by the previous pass
+
+    def wrap(self, avail_w, _avail_h):
+        self.tile_w = (avail_w - (self.COLS - 1) * self.GAP) / self.COLS
+        self.shot_h = self.tile_w * 320 / 480
+        self.tile_h = self.shot_h + self.TEXT_H
+        rows = -(-len(ORDER) // self.COLS)
+        self.width, self.height = avail_w, rows * self.tile_h + (rows - 1) * self.GAP
+        return self.width, self.height
+
+    def draw(self):
+        c = self.canv
+        for i, lang in enumerate(ORDER):
+            x = (i % self.COLS) * (self.tile_w + self.GAP)
+            y = self.height - (i // self.COLS) * (self.tile_h + self.GAP) - self.tile_h
+            key = f"lang_{lang}"
+            c.drawImage(str(self.shot_dir / f"{lang}_main.png"), x, y + self.TEXT_H, self.tile_w, self.shot_h)
+            c.setStrokeColor(colors.HexColor("#3A3A3D"))
+            c.setLineWidth(0.6)
+            c.rect(x, y + self.TEXT_H, self.tile_w, self.shot_h)
+            c.setFillColor(colors.white)
+            c.setFont("Body-Light", 14)
+            c.drawString(x, y + self.TEXT_H - 6 * mm, T[lang]["lang"])
+            c.setFillColor(COPPER)
+            c.drawRightString(x + self.tile_w, y + self.TEXT_H - 6 * mm, str(self.pages.get(key, "")))
+            c.setFillColor(SILVER)
+            c.setFont("Body", 8.5)
+            c.drawString(x, y + self.TEXT_H - 11 * mm, T[lang]["title"])
+            c.linkRect(T[lang]["lang"], key, (x, y + self.TEXT_H - 13 * mm, x + self.tile_w, y + self.tile_h),
+                       relative=1, thickness=0)
 
 
 class Guide(BaseDocTemplate):
@@ -120,33 +172,48 @@ class Guide(BaseDocTemplate):
                          keywords=KEYWORDS, creator="ENENSYS", producer="ENENSYS")
         self.version = version
         self.header = ""            # language part shown in the page header
+        self.contents = ""          # word "Contents" in the language of the page
+        self.pages = {}             # {anchor key: page}, for LanguageTiles
         frame = Frame(self.leftMargin, self.bottomMargin, self.width, self.height, id="f",
                       leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
-        self.addPageTemplates([PageTemplate("cover", [frame], onPage=self.cover_page),
+        self.addPageTemplates([PageTemplate("cover", [frame], onPage=self.black_page),
                                PageTemplate("body", [frame], onPageEnd=self.body_page)])
 
     def handle_documentBegin(self):
-        self.header = ""            # multiBuild: every pass starts without a language
+        self.header = self.contents = ""   # multiBuild: every pass starts without a language
         super().handle_documentBegin()
 
-    def cover_page(self, canv, _doc):
+    def black_page(self, canv, _doc):
+        """Cover and general contents."""
         canv.saveState()
-        canv.setFillColor(ACCENT)
-        canv.rect(0, PAGE_H - 9 * mm, PAGE_W, 9 * mm, stroke=0, fill=1)
+        canv.setFillColor(BLACK)
+        canv.rect(0, 0, PAGE_W, PAGE_H, stroke=0, fill=1)
+        canv.setFillColor(SILVER)
+        canv.setFont("Body", 7.5)
+        canv.drawString(MARGIN, 11 * mm, NOTICE)
         canv.restoreState()
 
     def body_page(self, canv, doc):
         """Drawn at the end of the page: the header names the language the page holds."""
+        first = doc.page in (p for k, p in self.pages.items() if k.startswith("lang_"))   # on the black band
         canv.saveState()
-        canv.setFont("Body", 8.5)
-        canv.setFillColor(GREY)
+        canv.setFont("Body", 7.5)
+        canv.setFillColor(SILVER if first else GREY)
         top = PAGE_H - 14 * mm
-        canv.drawString(MARGIN, top, "Gaggenau Oven")
-        if self.header:
+        canv.drawString(MARGIN, top, "GAGGENAU OVEN", charSpace=1.6)
+        if self.header and not first:
             canv.drawRightString(PAGE_W - MARGIN, top, self.header)
-        canv.setStrokeColor(colors.HexColor("#D9DBDF"))
-        canv.setLineWidth(0.4)
-        canv.line(MARGIN, top - 2.5 * mm, PAGE_W - MARGIN, top - 2.5 * mm)
+        if not first:
+            canv.setStrokeColor(HAIRLINE)
+            canv.setLineWidth(0.4)
+            canv.line(MARGIN, top - 2.5 * mm, PAGE_W - MARGIN, top - 2.5 * mm)
+        if self.contents:   # bottom of the page: back to the general contents
+            canv.setFillColor(ACCENT)
+            canv.drawCentredString(PAGE_W / 2, 11 * mm, self.contents)
+            half = canv.stringWidth(self.contents, "Body", 7.5) / 2 + 4 * mm
+            canv.linkRect(self.contents, "contents", (PAGE_W / 2 - half, 8 * mm, PAGE_W / 2 + half, 16 * mm),
+                          thickness=0)
+        canv.setFillColor(GREY)
         num = str(doc.page)
         if doc.page % 2:   # page number on the outer edge
             canv.drawRightString(PAGE_W - MARGIN, 11 * mm, num)
@@ -156,16 +223,20 @@ class Guide(BaseDocTemplate):
 
     def afterFlowable(self, flowable):
         if isinstance(flowable, Anchor):
+            self.pages[flowable.key] = self.page
+            if flowable.key == "contents":
+                return   # the contents do not list themselves
             self.notify("TOCEntry", (flowable.level, flowable.text, self.page, flowable.key))
             if flowable.level == 0:
                 self.header = flowable.text
+                self.contents = T[flowable.key.removeprefix("lang_")]["contents"]
 
 
 def screenshot(path: Path, width: float) -> Table:
-    """Screenshot with a thin dark bezel, like the real screen."""
+    """Screenshot with a thin black bezel, like the glass of the real screen."""
     img = Image(str(path), width=width, height=width * 320 / 480)
     t = Table([[img]], colWidths=[width + 3], rowHeights=[width * 320 / 480 + 3])
-    t.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 1.5, INK), ("LEFTPADDING", (0, 0), (-1, -1), 1.5),
+    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.black), ("LEFTPADDING", (0, 0), (-1, -1), 1.5),
                            ("RIGHTPADDING", (0, 0), (-1, -1), 1.5), ("TOPPADDING", (0, 0), (-1, -1), 1.5),
                            ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))
     return t
@@ -180,9 +251,10 @@ def shots_row(shots: list, lang: str, shot_dir: Path) -> list:
         return []
     cells = [screenshot(p, SHOT_W) for p in paths]
     if len(cells) == 1:
-        cells.append("")
-    row = Table([cells], colWidths=[SHOT_W + 8 * mm, SHOT_W + 8 * mm], hAlign="LEFT")
-    row.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+        return [Spacer(1, 3), cells[0], Spacer(1, 4)]
+    row = Table([cells], colWidths=[SHOT_W + 3 + 8 * mm, SHOT_W + 3], hAlign="LEFT")
+    row.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                             ("VALIGN", (0, 0), (-1, -1), "TOP")]))
     return [Spacer(1, 3), row, Spacer(1, 4)]
 
 
@@ -191,30 +263,42 @@ def recto():
     return [PageBreak(), DocIf("doc.page % 2 == 0", [PageBreak()])]
 
 
-def story(shot_dir: Path, version: str, date: str) -> list:
+def story(shot_dir: Path, version: str, date: str, pages: dict) -> list:
     labels = i18n_labels()
-    s = [Spacer(1, 38 * mm), Paragraph("Gaggenau Oven", ST["cover_t"]), Spacer(1, 6 * mm),
-         Paragraph(" · ".join(escape(T[l]["title"]) for l in ORDER), ST["cover_s"]), Spacer(1, 12 * mm)]
+    s = [Spacer(1, 22 * mm), Paragraph("Gaggenau Oven", ST["cover_t"]),
+         HRFlowable(width=18 * mm, thickness=1.2, color=COPPER, hAlign="LEFT", spaceBefore=6 * mm, spaceAfter=14 * mm)]
     cover = shot_dir / "fr_main.png"
     if cover.exists():
-        t = screenshot(cover, 120 * mm)
-        t.hAlign = "CENTER"
-        s.append(t)
-    s += [Spacer(1, 14 * mm), Paragraph("EB 838 · WT32-SC01 Plus", ST["cover_v"]),
-          Paragraph(f"Firmware {version} · {date}", ST["cover_v"]), NextPageTemplate("body"), *recto()]
+        s.append(Image(str(cover), width=PAGE_W - 2 * MARGIN, height=(PAGE_W - 2 * MARGIN) * 320 / 480))
+    s += [Spacer(1, 14 * mm), Paragraph(" · ".join(escape(T[l]["title"]) for l in ORDER), ST["cover_s"]),
+          Spacer(1, 8 * mm), Paragraph(f"EB 838 · WT32-SC01 Plus · Firmware {version} · {date}", ST["cover_v"]),
+          PageBreak()]
 
     toc = TableOfContents(levelStyles=[ST["toc0"], ST["toc1"]], dotsMinLevel=0)
-    s += [Paragraph(" · ".join(escape(T[l]["contents"]) for l in ORDER), ST["toch"]), toc]
+    title = " · ".join(dict.fromkeys(T[l]["contents"] for l in ORDER))   # each word once
+    s += [Anchor(0, title, "contents"), Paragraph(escape(title), ST["tochd"]), Spacer(1, 8 * mm),
+          LanguageTiles(shot_dir, pages), NextPageTemplate("body"), PageBreak(), Paragraph(escape(title), ST["toch"]), toc]
 
     for lang in ORDER:
         t = T[lang]
         s += recto()
         s += [Anchor(0, f"{t['lang']} — {t['title']}", f"lang_{lang}"),
-              Paragraph(escape(t["lang"]), ST["h1"]), Paragraph(escape(t["title"]), ST["h1sub"]),
-              Paragraph(escape(t["intro"]), ST["intro"])]
+              Table([[[Paragraph(escape(t["lang"]), ST["h1"]), Paragraph(escape(t["title"]), ST["h1sub"]),
+                       Paragraph(escape(t["intro"]), ST["intro"])]]], colWidths=[PAGE_W - 2 * MARGIN],
+                    rowHeights=[BAND_H - 24 * mm + 6 * mm],   # the frame starts 24 mm under the edge
+                    style=[("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                           ("TOPPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP")])]
         for key, shots in SECTIONS:
             heading, text = t[key]
-            block = [Anchor(1, heading, f"{lang}_{key}"), Paragraph(escape(heading), ST["h2"])]
+            block = [Spacer(1, 3 * mm), Anchor(1, heading, f"{lang}_{key}"), Paragraph(escape(heading), ST["h2"])]
+            if isinstance(text, str) and len(shots) == 1:   # text on the left, its screenshot on the right
+                pair = Table([[Paragraph(fill(text, labels[lang]), ST["body"]), shots_row(shots, lang, shot_dir)[1]]],
+                             colWidths=[SHOT_W + 5 * mm, SHOT_W + 3 * mm + 3], hAlign="LEFT")
+                pair.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (0, 0), 5 * mm),
+                                          ("RIGHTPADDING", (1, 0), (1, 0), 0), ("TOPPADDING", (0, 0), (-1, -1), 0),
+                                          ("LEFTPADDING", (1, 0), (1, 0), 3 * mm), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+                s.append(KeepTogether([*block, pair, Spacer(1, 4)]))
+                continue
             if isinstance(text, str):
                 block.append(Paragraph(fill(text, labels[lang]), ST["body"]))
             else:   # lead, then numbered steps (bold title, text)
@@ -237,7 +321,7 @@ def main():
     now = datetime.now(ZoneInfo("Europe/Paris")).replace(microsecond=0)
     tmp = out.with_suffix(".tmp.pdf")
     doc = Guide(str(tmp), version)
-    doc.multiBuild(story(shot_dir, version, now.strftime("%Y-%m-%d")))
+    doc.multiBuild(story(shot_dir, version, now.strftime("%Y-%m-%d"), doc.pages))
 
     # Full rewrite with qpdf: one clean revision, document info and XMP in step
     with pikepdf.open(tmp) as pdf:
