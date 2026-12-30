@@ -123,8 +123,8 @@ esphome run four.yaml --device four-g.local
 ```
 
 > [!NOTE]
-> A connected oven saves time and brings consistency to your cooking. Not your thing? Do not connect it:
-> skip steps 3 and 5, and set the date and time on the screen.
+> Connecting the oven saves time and brings greater consistency to your cooking. Should you prefer not to
+> connect it, skip steps 3 and 5, and set the date and time on the screen.
 
 1. Flash by USB when the oven has no reachable OTA device yet.
 2. On first boot, pick the language or join **GAGGENAU OVEN xxxx** from a phone.
