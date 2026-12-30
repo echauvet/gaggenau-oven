@@ -233,7 +233,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.106"
+    version: "1.2.107"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -633,7 +633,7 @@ esphome:
             snow::images(id(ic_flake_s5)->get_lv_image_dsc(), id(ic_flake_s8)->get_lv_image_dsc(), c12, c17);
           }
           snow::init(0, id(page_main)->obj);
-          snow::exclude(0, 108, 110, 106);   // main screen: no flake behind the gauge (arcs 6,8 204x204)
+          snow::exclude(0, 96, 100, 92);   // main screen: no flake behind the gauge (arcs 8,12 176x176)
           snow::init(1, id(page_sleep)->obj);
           if (id(snow_on)) lv_obj_add_state(id(sw_snow), LV_STATE_CHECKED);
           // CPU / RAM overlay on LVGL's top layer (in front of every page)
@@ -6306,11 +6306,11 @@ font:
   # Main screen numbers: Roboto font, whose digits all have the
   # same width (values don't shift left/right when they
   # change) and whose zero is not slashed.
-  # Temperature in the gauge, to a tenth ("182.4°"), 50 px ("188.8°" is
-  # ~142 px in the 176 px arc)
-  - id: temp_50
+  # Temperature in the gauge, to a tenth ("182.4°"), 44 px ("188.8°" is
+  # ~125 px in the 148 px arc)
+  - id: temp_44
     file: "gfonts://Roboto@600"
-    size: 50
+    size: 44
     bpp: 8   # 256 gray levels: maximum anti-aliasing
     glyphs: "0123456789°-."
   # Large temperatures of the probe page
@@ -6840,8 +6840,8 @@ lvgl:
     # =======================================================================
     # Main screen (idle as well as cooking)
     #   left   : gauge (current temperature + steady setpoint)
-    #            -> tap = Setpoint page
-    #   right  : colored state, modes (convection / grill / bottom), time
+    #            -> tap = Setpoint page; colored state under it
+    #   right  : fan, modes (convection / bottom / grill), time
     #            block (timer, ready in, remaining + expected end) -> Timer page
     #   bottom : smoothed progress + START / STOP button
     #   top    : settings, Home Assistant, Wi-Fi, time
@@ -6994,11 +6994,11 @@ lvgl:
         # Gauge touch area: setpoint adjustment (behind the arcs and texts,
         # which take no touch: opaque when pressed)
         - button:
-            x: 6
-            y: 8
-            width: 204
-            height: 204
-            radius: 102
+            x: 8
+            y: 12
+            width: 176
+            height: 176
+            radius: 88
             bg_color: 0x1E222B
             bg_opa: 0%
             border_width: 0
@@ -7010,10 +7010,10 @@ lvgl:
         # ---- Gauge: setpoint (background arc) ------------------------------
         - arc:
             id: arc_setpoint
-            x: 6
-            y: 8
-            width: 204
-            height: 204
+            x: 8
+            y: 12
+            width: 176
+            height: 176
             min_value: 0
             max_value: 300
             value: 180
@@ -7036,10 +7036,10 @@ lvgl:
         # ---- Gauge: current temperature (front) ---------------------------
         - arc:
             id: arc_current
-            x: 6
-            y: 8
-            width: 204
-            height: 204
+            x: 8
+            y: 12
+            width: 176
+            height: 176
             min_value: 0
             max_value: 300
             value: 20
@@ -7063,14 +7063,14 @@ lvgl:
               - label:
                   id: lbl_current
                   align: CENTER
-                  y: -12
+                  y: -10
                   text: "20.0°"
-                  text_font: temp_50
+                  text_font: temp_44
                   text_color: 0xFFFFFF
               - label:
                   id: lbl_arc_sp
                   align: CENTER
-                  y: 40
+                  y: 36
                   text: "180°"
                   # Pill: shows that it can be touched
                   bg_color: 0x1E222B
@@ -7090,9 +7090,9 @@ lvgl:
         # in from below every probe_rotate_s when several probes are online)
         - obj:
             id: main_probe_box
-            x: 4
+            x: 0
             y: 214
-            width: 210
+            width: 190
             height: 26
             bg_opa: 0%
             border_width: 0
@@ -7119,7 +7119,7 @@ lvgl:
                   id: main_probe
                   x: 0
                   y: 0
-                  width: 210
+                  width: 190
                   height: 26
                   bg_opa: 0%
                   border_width: 0
@@ -7210,7 +7210,7 @@ lvgl:
                   id: main_probe2
                   x: 0
                   y: 26
-                  width: 210
+                  width: 190
                   height: 26
                   bg_opa: 0%
                   border_width: 0
@@ -7325,7 +7325,7 @@ lvgl:
         - button:
             id: btn_autotune
             align: TOP_LEFT
-            x: 170
+            x: 150
             y: 0
             width: 44
             height: 44
@@ -7393,10 +7393,10 @@ lvgl:
               - script.execute: open_alert
         # ---- State, mode, time -----------------------------------------
         - obj:
-            x: 220
-            y: 32
-            width: SIZE_CONTENT
-            height: 28
+            x: 0   # centered under the gauge
+            y: 186
+            width: 192
+            height: 26
             bg_opa: 0%
             border_width: 0
             pad_all: 0
@@ -7405,17 +7405,17 @@ lvgl:
             widgets:
               - label:
                   id: lbl_c_state
-                  align: LEFT_MID
+                  align: CENTER
                   text: !lambda "return std::string(tr(S_STATE_OFF));"
                   text_font: txt_b16
-                  text_letter_space: 2
+                  text_letter_space: 1
         # Fan: shown with the options but no frame, no touch. It cannot be
         # switched off on this oven; the relays only cut the elements
         - obj:
-            x: 214
-            y: 60
+            x: 190
+            y: 48
             width: 48
-            height: 76
+            height: 90
             bg_opa: 0%
             border_width: 0
             pad_all: 0
@@ -7425,23 +7425,23 @@ lvgl:
               - image:
                   id: img_m_fan
                   align: TOP_MID
-                  y: 18
+                  y: 16
                   src: ic_blades_r0
                   image_recolor: 0x5A606C   # update_mode_icons
                   image_recolor_opa: 100%
               - label:
                   id: lbl_m_fan
                   align: BOTTOM_MID
-                  y: -4
+                  y: -7
                   text: !lambda "return std::string(tr(S_MODE_FAN));"
                   text_font: txt_12
                   text_color: 0xC9CDD6
         - button:
             id: btn_convection
-            x: 263
-            y: 60
-            width: 68
-            height: 76
+            x: 240
+            y: 48
+            width: 74
+            height: 90
             radius: 12
             checkable: true
             pad_all: 0   # strike line centered on the icon
@@ -7460,24 +7460,24 @@ lvgl:
               - image:
                   id: img_m_convection
                   align: TOP_MID
-                  y: 16
+                  y: 14
                   src: ic_fan
                   image_recolor: 0x5A606C   # update_mode_icons
                   image_recolor_opa: 100%
               - label:
                   id: lbl_m_convection
                   align: BOTTOM_MID
-                  y: -2
+                  y: -5
                   text: !lambda "return std::string(tr(S_MODE_CONVECTION));"
-                  text_font: txt_12
+                  text_font: txt_14
                   text_color: 0xC9CDD6
               - line:
                   id: strike_convection
                   x: 0
                   y: 0
                   points:
-                    - 14,54
-                    - 52,18
+                    - 16,52
+                    - 54,16
                   line_width: 3
                   line_color: 0x7D8391
                   line_rounded: true
@@ -7486,10 +7486,10 @@ lvgl:
               - script.execute: { id: element_set, which: 0, enable: !lambda "return x;" }
         - button:
             id: btn_grill
-            x: 404
-            y: 60
-            width: 68
-            height: 76
+            x: 398
+            y: 48
+            width: 74
+            height: 90
             radius: 12
             checkable: true
             pad_all: 0   # strike line centered on the icon
@@ -7508,24 +7508,24 @@ lvgl:
               - image:
                   id: img_m_grill
                   align: TOP_MID
-                  y: 16
+                  y: 14
                   src: ic_grill
                   image_recolor: 0x5A606C   # update_mode_icons
                   image_recolor_opa: 100%
               - label:
                   id: lbl_m_grill
                   align: BOTTOM_MID
-                  y: -2
+                  y: -5
                   text: !lambda "return std::string(tr(S_OVEN_GRILL));"
-                  text_font: txt_12
+                  text_font: txt_14
                   text_color: 0xC9CDD6
               - line:
                   id: strike_grill
                   x: 0
                   y: 0
                   points:
-                    - 14,54
-                    - 52,18
+                    - 16,52
+                    - 54,16
                   line_width: 3
                   line_color: 0x7D8391
                   line_rounded: true
@@ -7534,10 +7534,10 @@ lvgl:
               - script.execute: { id: element_set, which: 1, enable: !lambda "return x;" }
         - button:
             id: btn_bottom
-            x: 334
-            y: 60
-            width: 68
-            height: 76
+            x: 319
+            y: 48
+            width: 74
+            height: 90
             radius: 12
             checkable: true
             pad_all: 0   # strike line centered on the icon
@@ -7556,24 +7556,24 @@ lvgl:
               - image:
                   id: img_m_bottom
                   align: TOP_MID
-                  y: 16
+                  y: 14
                   src: ic_bottom
                   image_recolor: 0x5A606C   # update_mode_icons
                   image_recolor_opa: 100%
               - label:
                   id: lbl_m_bottom
                   align: BOTTOM_MID
-                  y: -2
+                  y: -5
                   text: !lambda "return std::string(tr(S_MODE_BOTTOM));"
-                  text_font: txt_12
+                  text_font: txt_14
                   text_color: 0xC9CDD6
               - line:
                   id: strike_bottom
                   x: 0
                   y: 0
                   points:
-                    - 14,54
-                    - 52,18
+                    - 16,52
+                    - 54,16
                   line_width: 3
                   line_color: 0x7D8391
                   line_rounded: true
@@ -7584,10 +7584,10 @@ lvgl:
         # Time card: a touch opens the timer adjustment
         - button:
             id: btn_time
-            x: 218
-            y: 140
-            width: 254
-            height: 104
+            x: 192
+            y: 142
+            width: 280
+            height: 102
             pad_all: 0
             radius: 14
             bg_color: 0x161920
@@ -7608,23 +7608,23 @@ lvgl:
         # ---- Time block: timer / ready in / remaining / elapsed / done ----
         - label:
             id: lbl_c_time_title
-            x: 232
-            y: 146
+            x: 208
+            y: 150
             text: !lambda "return std::string(tr(S_TIME_DURATION));"
             text_font: txt_14
             text_color: 0x7D8391
             text_letter_space: 2
         - label:
             id: lbl_c_time
-            x: 228
-            y: 157
+            x: 204
+            y: 160
             text: "00:00"
             text_font: timer_56
             text_color: 0xFFFFFF
         # Expected end time (below the remaining time, only if NTP time is valid)
         - label:
             id: lbl_c_end
-            x: 232
+            x: 208
             y: 222
             text: ""
             text_font: txt_14

@@ -19,8 +19,10 @@ LANGS = ["fr", "en", "de", "als", "es", "pt", "it", "hr", "uk"]
 BY_KEY = {"S_MODE_FAN", "S_MODE_CONVECTION", "S_MODE_BOTTOM"}
 # key: (Inter weight, size, room in pixels, letter spacing)
 ROOM = {
-    "S_MODE_FAN": (500, 12, 46, 0), "S_MODE_CONVECTION": (500, 12, 65, 0),
-    "S_OVEN_GRILL": (500, 12, 65, 0), "S_MODE_BOTTOM": (500, 12, 65, 0),
+    "S_MODE_FAN": (500, 12, 46, 0), "S_MODE_CONVECTION": (500, 14, 70, 0),
+    "S_OVEN_GRILL": (500, 14, 70, 0), "S_MODE_BOTTOM": (500, 14, 70, 0),
+    # state, under the gauge
+    "S_STATE_OFF": (700, 16, 190, 1), "S_STATE_PREHEAT": (700, 16, 190, 1), "S_STATE_COOKING": (700, 16, 190, 1), "S_STATE_COOLING": (700, 16, 190, 1),
     "S_SET_TAB_SCREEN": (500, 14, 104, 0), "S_SET_TAB_SOUND": (500, 14, 104, 0),
     "S_SET_TAB_THEME": (500, 14, 104, 0), "S_MENU_TIME": (500, 14, 104, 0), "S_MENU_BT": (500, 14, 104, 0),
     "S_MENU_WIFI": (500, 14, 104, 0), "S_SET_TAB_OVEN": (500, 14, 104, 0), "S_SET_TAB_INFO": (500, 14, 104, 0),
