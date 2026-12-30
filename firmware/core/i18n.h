@@ -1940,6 +1940,14 @@
     "NOVITÀ DI QUESTA VERSIONE", \
     "NOVOSTI U OVOJ VERZIJI", \
     "НОВЕ В ЦІЙ ВЕРСІЇ") \
+  X(S_INFO_CHANGES_ALL, "TOUT VOIR", "SHOW ALL", \
+    "ALLE ANZEIGEN", \
+    "ÀLLES ZEIGE", \
+    "VER TODO", \
+    "VER TUDO", \
+    "MOSTRA TUTTO", \
+    "PRIKAŽI SVE", \
+    "ПОКАЗАТИ ВСЕ") \
   \
   /* ---- Settings > Info: reset and restart buttons ---- */ \
   X(S_RESET_ALL,        "TOUT RÉINITIALISER",     "RESET EVERYTHING", \

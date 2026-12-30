@@ -2368,7 +2368,7 @@ static inline void disc_show(const char *title, const char *add_txt, const char 
   lv_obj_remove_style_all(bg);
   lv_obj_set_size(bg, lv_pct(100), lv_pct(100));
   lv_obj_set_style_bg_color(bg, lv_color_hex(0x000000), 0);
-  lv_obj_set_style_bg_opa(bg, LV_OPA_60, 0);
+  lv_obj_set_style_bg_opa(bg, LV_OPA_COVER, 0);
   lv_obj_set_clickable(bg, true);   // the page under it is not touched
   lv_obj_t *card = lv_obj_create(bg);
   lv_obj_remove_style_all(card);

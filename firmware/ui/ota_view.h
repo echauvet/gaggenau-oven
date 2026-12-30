@@ -10,12 +10,13 @@
 //
 // Versions: "current to new" line under the title. The new version is not
 // sent by the OTA protocol, so every firmware carries a tag in its read-only
-// data, near the start of the image (~390 kB):
+// data, in the first part of the image (~665 kB, 1.2.95):
 //     "\x01FOURG-VERSION:1.1.19|Dec  1 2026 02:35:12|1\x02"
 //      version | compile date and time | diagnostic instrumentation (0/1)
 // Firmwares 1.1.14-1.1.18 only had the version. The image is written
 // sequentially (the rest of the partition still holds older data), so the
-// first 640 kB of the target partition are read back once 35 % is written.
+// first SCAN_BYTES of the target partition are read back once SCAN_PCT is
+// received.
 //
 // Confirmation: at that point nothing is installed yet (the boot partition
 // only changes at the very end; the running firmware is untouched), so the
@@ -73,6 +74,12 @@ struct FwInfo {
 
 static lv_obj_t *bar_ = nullptr, *label_ = nullptr, *ver_ = nullptr;
 static int shown_pct_ = -1;
+// Search of the new version's tag. Its place moves as the firmware grows ("?"
+// shown when it is beyond SCAN_BYTES). SCAN_PCT must cover SCAN_BYTES even if
+// the progress counts the compressed bytes (45 % of 2.0 MB = 900 kB), so that
+// the older data left in the partition is never read.
+static constexpr float SCAN_PCT = 45.0f;
+static constexpr size_t SCAN_BYTES = 800 * 1024;
 static int scan_step_ = 0;        // 0: not searched yet, 1: searched
 static FwInfo cur_{}, new_{};
 static bool new_known_ = false;
@@ -122,7 +129,7 @@ static inline void parse(const char *p, size_t len, FwInfo &f) {
 
 static inline void show_versions() {
   if (ver_ == nullptr) return;
-  // Nothing until the new version is read back (35 % received): no
+  // Nothing until the new version is read back (SCAN_PCT received): no
   // "Version x to ?" in the meantime
   if (!new_known_) {
     label_set(ver_, "");
@@ -248,12 +255,10 @@ static inline void report(float pct) {
     label_set(label_, buf);
   }
   lv_refr_now(nullptr);
-  // New version: searched once 35 % is written (~790 kB of a 2.2 MB image),
-  // so the first 640 kB read back are all new data (tag seen at ~390 kB);
-  // then the 5 s confirmation (CANCEL possible)
-  if (scan_step_ == 0 && pct >= 35.0f) {
+  // New version read back, then the 5 s confirmation (CANCEL possible)
+  if (scan_step_ == 0 && pct >= SCAN_PCT) {
     scan_step_ = 1;
-    new_known_ = find_new_version(640 * 1024);
+    new_known_ = find_new_version(SCAN_BYTES);
     show_versions();
     confirm();
   }

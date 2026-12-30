@@ -233,7 +233,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.90"
+    version: "1.2.96"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -460,7 +460,9 @@ esphome:
             lv_obj_refresh_ext_draw_size(id(lbl_c_time));
             if (!FW_INSTRUMENTED) {
               // No CPU table on the Info page: title + box hidden, the
-              // widgets below the table (y >= 666) move up by its height (450 px)
+              // widgets below the table (y >= 666) move up by its height (450 px).
+              // Position as set (y_aligned): lv_obj_get_y() is still 0 here, the
+              // page has not been laid out yet, and nothing moved
               lv_obj_t *box = lv_obj_get_parent(id(lbl_tasks_n));
               lv_obj_t *page = lv_obj_get_parent(box);
               lv_obj_t *title = lv_obj_get_child(page, lv_obj_get_index(box) - 1);
@@ -468,7 +470,7 @@ esphome:
               lv_obj_set_hidden(title, true);
               for (uint32_t i = 0; i < lv_obj_get_child_count(page); i++) {
                 lv_obj_t *o = lv_obj_get_child(page, i);
-                if (lv_obj_get_y(o) >= 666) lv_obj_set_y(o, lv_obj_get_y(o) - 450);
+                if (lv_obj_get_y_aligned(o) >= 666) lv_obj_set_y(o, lv_obj_get_y_aligned(o) - 450);
               }
             }
         # Backlight on: with the boot animation, only once its first frame is
@@ -834,7 +836,7 @@ ota:
           lv_bar_set_value(id(bar_ota), 0, LV_ANIM_OFF);
           lv_screen_load(id(page_ota)->obj);
           lv_refr_now(nullptr);
-          // Confirmation panel (5 s, CANCEL) shown at 35 %, when the new
+          // Confirmation panel (5 s, CANCEL) shown at 45 %, when the new
           // version is known; the touch screen is run by hand meanwhile
           ota_view::set_confirm(id(ota_confirm), id(lbl_oc_cur), id(lbl_oc_new), id(lbl_oc_instr),
                                 id(lbl_oc_count), id(ota_main), []() { id(touch_panel)->loop(); });
@@ -3273,7 +3275,7 @@ script:
           for (auto *s : sliders) {
             lv_obj_set_style_bg_color(s, D, LV_PART_INDICATOR);
             lv_obj_set_style_bg_grad_color(s, L, LV_PART_INDICATOR);
-            lv_obj_set_style_shadow_color(s, A, LV_PART_KNOB);
+            lv_obj_set_style_border_color(s, A, LV_PART_KNOB);
             // Widened grab area (±20 px around the 8 px track): a finger
             // placed slightly off still grabs the slider, and the page
             // swipe (which ignores gestures starting on a slider) no longer
@@ -3304,9 +3306,7 @@ script:
           lv_obj_set_style_text_color(id(lbl_sp_val), A, LV_PART_MAIN);
           lv_obj_set_style_bg_color(id(btn_sp_confirm), D, LV_PART_MAIN);
           lv_obj_set_style_bg_grad_color(id(btn_sp_confirm), L, LV_PART_MAIN);
-          lv_obj_set_style_shadow_color(id(btn_sp_confirm), D, LV_PART_MAIN);
           lv_obj_set_style_bg_grad_color(id(btn_timer_confirm), L, LV_PART_MAIN);
-          lv_obj_set_style_shadow_color(id(btn_timer_confirm), D, LV_PART_MAIN);
 
           // Autotune page: action button (outside a test)
           if (!(pid_autotune::running(id(regulator)) || id(at_armed)))
@@ -3316,6 +3316,20 @@ script:
           for (auto *o : {id(sw_probe), id(sw_relays), id(sw_perf), id(sw_snow)})
             lv_obj_set_style_bg_color(o, A,
                 (lv_style_selector_t) LV_PART_INDICATOR | (lv_style_selector_t) LV_STATE_CHECKED);
+
+          // Controls that can be disabled (autotune sliders, probe and relay
+          // switches): solid muted colors, no transparency on these pages
+          const lv_style_selector_t OFF = (lv_style_selector_t) LV_STATE_DISABLED;
+          const lv_style_selector_t IND_OFF = (lv_style_selector_t) LV_PART_INDICATOR | OFF,
+                                    KNOB_OFF = (lv_style_selector_t) LV_PART_KNOB | OFF;
+          for (auto *o : {id(slider_at_p), id(slider_at_b), id(sw_probe), id(sw_relays)}) {
+            for (auto sel_off : {IND_OFF, IND_OFF | (lv_style_selector_t) LV_STATE_CHECKED}) {
+              lv_obj_set_style_bg_color(o, lv_color_hex(0x3A3F4A), sel_off);
+              lv_obj_set_style_bg_grad_color(o, lv_color_hex(0x3A3F4A), sel_off);
+            }
+            lv_obj_set_style_bg_color(o, lv_color_hex(0x7D8391), KNOB_OFF);
+            lv_obj_set_style_border_color(o, lv_color_hex(0x3A3F4A), KNOB_OFF);
+          }
 
           // Sleep screen second hand
           lv_obj_set_style_bg_color(id(sleep_sec), A, LV_PART_INDICATOR);
@@ -3329,14 +3343,12 @@ script:
           // Spectrum: knob in the custom color when active, white otherwise
           lv_slider_set_value(id(slider_hue), id(theme_hue), LV_ANIM_OFF);
           lv_obj_set_style_bg_color(id(slider_hue), sel == 6 ? A : lv_color_hex(0xFFFFFF), LV_PART_KNOB);
-          lv_obj_set_style_shadow_color(id(slider_hue), A, LV_PART_KNOB);
+          lv_obj_set_style_border_color(id(slider_hue), A, LV_PART_KNOB);
 
           // Swatches: white ring on the chosen color
           lv_obj_t *sw[6] = {id(sw_0), id(sw_1), id(sw_2), id(sw_3), id(sw_4), id(sw_5)};
           for (int i = 0; i < 6; i++) {
             lv_obj_set_style_border_width(sw[i], i == sel ? 3 : 0, LV_PART_MAIN);
-            lv_obj_set_style_shadow_width(sw[i], i == sel ? 18 : 0, LV_PART_MAIN);
-            lv_obj_set_style_shadow_color(sw[i], lv_color_hex(themes[i].a), LV_PART_MAIN);
           }
       - script.execute: update_lang_buttons
       - script.execute: update_info   # charts redrawn now, not at the next 5 s point
@@ -4240,11 +4252,13 @@ script:
           EXT_RAM_BSS_ATTR static char err[ERRORS_MAX * ERRORS_LEN + 16];   // in PSRAM
           errors_text(err, sizeof(err));
           label_set(id(lbl_errors), err);
-          changes_fill(id(info_changes));
+          if (lv_obj_get_child_count(id(info_changes)) == 0) changes_show(id(info_changes), FW_CHANGES_SHORT);
           id(info_tail_layout).execute();
 
-  # Info: end of the scroll, stacked under the errors (their height varies):
-  # release notes button, release notes (when unfolded), reset / restart row.
+  # Info: end of the scroll, stacked under the button of the latest errors:
+  # errors (when unfolded, their height varies),
+  # release notes button, release notes (when unfolded) with their "show all"
+  # button (while some are left out), reset / restart row.
   # Folded or not = the HIDDEN flag, never lv_obj_is_visible(): that one is
   # also false when the notes are merely scrolled out of view, which put the
   # reset / restart row over them.
@@ -4252,11 +4266,19 @@ script:
     then:
       - lambda: |-
           lv_obj_t *notes = id(info_changes), *button = id(btn_changes);
-          lv_obj_update_layout(id(lbl_errors));
-          lv_obj_align_to(button, id(lbl_errors), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
+          lv_obj_t *errors = id(lbl_errors);
+          lv_obj_align_to(errors, id(btn_errors), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 10);
+          lv_obj_align_to(button, lv_obj_is_hidden(errors) ? id(btn_errors) : errors, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 12);
           lv_obj_align_to(notes, button, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 10);
-          lv_obj_align_to(id(info_actions), lv_obj_is_hidden(notes) ? button : notes,
-                          LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
+          lv_obj_t *all = id(btn_changes_all), *last = button;
+          if (!lv_obj_is_hidden(notes)) last = notes;
+          bool more = last == notes && lv_obj_get_child_count(notes) < FW_CHANGES_COUNT;
+          lv_obj_set_hidden(all, !more);
+          if (more) {
+            lv_obj_align_to(all, notes, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 12);
+            last = all;
+          }
+          lv_obj_align_to(id(info_actions), last, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
 
   # ---- Bluetooth probe page (ble_scan.h) ---------------------------------------
   # State of the paired probe, temperatures, raw data, scan and device list
@@ -6024,8 +6046,11 @@ script:
           txt(id(lbl_at_action), run ? tr(S_AT_BTN_CANCEL) : tr(S_AT_BTN_START));
           lv_obj_set_style_text_color(id(lbl_at_action),
               lv_color_hex(run ? 0xFF5A5A : id(accent)), LV_PART_MAIN);
-          set_disabled(id(btn_at_action), false);   // always possible: start or cancel
-          set_disabled(id(btn_at_factory), run || !id(pid_autotuned));
+          // Factory gains: text dimmed with its button (solid color)
+          bool no_factory = run || !id(pid_autotuned);
+          set_disabled(id(btn_at_factory), no_factory);
+          lv_obj_set_style_text_color(lv_obj_get_child(id(btn_at_factory), 0),
+                                      lv_color_hex(no_factory ? 0x5A606C : 0xC9CDD6), LV_PART_MAIN);
 
   # ---- State: core oven logic and display (once per second) -----------------
   - id: update_state
@@ -6756,6 +6781,25 @@ lvgl:
       text_font: txt_14
       scrollable: false
       widgets:
+        # Touch zone of the whole bar (relays, gear, Home Assistant, Bluetooth,
+        # Wi-Fi, clock): one target for the settings menu, the icons are too
+        # small and too close to be aimed at in a kitchen. Declared before them:
+        # drawn behind, opaque when pressed
+        - button:
+            align: TOP_RIGHT
+            x: 0
+            y: 0
+            width: 230
+            height: 46
+            radius: 14
+            bg_color: 0x1E222B
+            bg_opa: 0%
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_opa: 100%
+            on_click:
+              - script.execute: open_menu
         # ---- Top bar ---------------------------------------------------
         # Relay states (orange = heating element on, dark = idle)
         - image:
@@ -6888,25 +6932,22 @@ lvgl:
             text: "--:--"
             text_font: num_16
             text_color: 0xC9CDD6
-        # Touch zone of the whole bar (relays, gear, Home Assistant, Bluetooth,
-        # Wi-Fi, clock): one target for the settings menu, the icons are too
-        # small and too close to be aimed at in a kitchen
+        # Gauge touch area: setpoint adjustment (behind the arcs and texts,
+        # which take no touch: opaque when pressed)
         - button:
-            align: TOP_RIGHT
-            x: 0
-            y: 0
-            width: 230
-            height: 46
-            radius: 14
+            x: 8
+            y: 8
+            width: 236
+            height: 236
+            radius: 118
             bg_color: 0x1E222B
             bg_opa: 0%
             border_width: 0
             shadow_width: 0
             pressed:
-              bg_opa: 35%
+              bg_opa: 100%
             on_click:
-              - script.execute: open_menu
-
+              - script.execute: open_setpoint
         # ---- Gauge: setpoint (background arc) ------------------------------
         - arc:
             id: arc_setpoint
@@ -6974,21 +7015,6 @@ lvgl:
                   text: "180°"
                   text_font: txt_s22
                   text_color: 0xFF8A2B
-        # Gauge touch area: setpoint adjustment
-        - button:
-            x: 8
-            y: 8
-            width: 236
-            height: 236
-            radius: 118
-            bg_color: 0x1E222B
-            bg_opa: 0%
-            border_width: 0
-            shadow_width: 0
-            pressed:
-              bg_opa: 35%
-            on_click:
-              - script.execute: open_setpoint
         # ---- Bluetooth probe temperatures (update_probe_icon) ---------------
         # In the opening at the bottom of the gauge, only while the probe is
         # connected with a recent value. Tip (core) in white, ambient in gray.
@@ -7443,6 +7469,21 @@ lvgl:
                   }
               - script.execute: update_state
 
+        # Time touch area: timer adjustment (behind the texts, opaque when pressed)
+        - button:
+            x: 250
+            y: 140
+            width: 222
+            height: 98
+            radius: 14
+            bg_color: 0x1E222B
+            bg_opa: 0%
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_opa: 100%
+            on_click:
+              - script.execute: open_timer
         # ---- Time block: timer / ready in / remaining / elapsed / done ----
         - label:
             id: lbl_c_time_title
@@ -7468,21 +7509,6 @@ lvgl:
             text_font: txt_14
             text_color: 0x9AA0AD
             hidden: true
-        # Time touch area: timer adjustment
-        - button:
-            x: 250
-            y: 140
-            width: 222
-            height: 98
-            radius: 14
-            bg_color: 0x1E222B
-            bg_opa: 0%
-            border_width: 0
-            shadow_width: 0
-            pressed:
-              bg_opa: 35%
-            on_click:
-              - script.execute: open_timer
         # ---- Progress + start/stop -------------------------------------
         - bar:
             id: bar_progress
@@ -7941,11 +7967,9 @@ lvgl:
             knob:
               bg_color: 0xFFFFFF
               pad_all: 7
-              shadow_color: 0xFF7A1A
-              shadow_width: 14
-              shadow_opa: 70%
-            disabled:
-              opa: 40%
+              shadow_width: 0
+              border_width: 2   # ring in the accent color (apply_theme)
+              border_color: 0xFF7A1A
             on_value:
               - lambda: id(at_power) = (int) x;
               - script.execute: update_autotune
@@ -7976,11 +8000,9 @@ lvgl:
             knob:
               bg_color: 0xFFFFFF
               pad_all: 7
-              shadow_color: 0xFF7A1A
-              shadow_width: 14
-              shadow_opa: 70%
-            disabled:
-              opa: 40%
+              shadow_width: 0
+              border_width: 2   # ring in the accent color (apply_theme)
+              border_color: 0xFF7A1A
             on_value:
               - lambda: id(at_band_x10) = (int) x;
               - script.execute: update_autotune
@@ -7999,8 +8021,6 @@ lvgl:
             shadow_width: 0
             pressed:
               bg_color: 0x2A2F3A
-            disabled:
-              opa: 40%
             widgets:
               - label:
                   id: lbl_at_action
@@ -8032,7 +8052,8 @@ lvgl:
             pressed:
               bg_color: 0x2A2F3A
             disabled:
-              opa: 40%
+              bg_color: 0x161920
+              border_color: 0x23272F
             widgets:
               - label:
                   align: CENTER
@@ -8180,9 +8201,9 @@ lvgl:
             knob:
               bg_color: 0xFFFFFF
               pad_all: 9
-              shadow_color: 0xFF7A1A
-              shadow_width: 20
-              shadow_opa: 70%
+              shadow_width: 0
+              border_width: 2   # ring in the accent color (apply_theme)
+              border_color: 0xFF7A1A
             on_value:
               - lambda: id(setpoint_edit) = (int) x;
               - script.execute: setpoint_show
@@ -8199,9 +8220,7 @@ lvgl:
             bg_grad_color: 0xFF9A3C
             bg_grad_dir: HOR
             border_width: 0
-            shadow_color: 0xFF5E1A
-            shadow_width: 24
-            shadow_opa: 50%
+            shadow_width: 0
             widgets:
               - label:
                   align: CENTER
@@ -8577,9 +8596,7 @@ lvgl:
             bg_grad_color: 0xFF9A3C
             bg_grad_dir: HOR
             border_width: 0
-            shadow_color: 0xFF5E1A
-            shadow_width: 24
-            shadow_opa: 50%
+            shadow_width: 0
             widgets:
               - label:
                   align: CENTER
@@ -10125,9 +10142,9 @@ lvgl:
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
-                    shadow_color: 0xFF7A1A
-                    shadow_width: 16
-                    shadow_opa: 70%
+                    shadow_width: 0
+                    border_width: 2   # ring in the accent color (apply_theme)
+                    border_color: 0xFF7A1A
                   on_value:
                     - light.turn_on:
                         id: backlight
@@ -10186,9 +10203,9 @@ lvgl:
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
-                    shadow_color: 0xFF7A1A
-                    shadow_width: 16
-                    shadow_opa: 70%
+                    shadow_width: 0
+                    border_width: 2   # ring in the accent color (apply_theme)
+                    border_color: 0xFF7A1A
                   on_value:
                     - globals.set:
                         id: touch_sensitivity
@@ -10406,9 +10423,9 @@ lvgl:
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
-                    shadow_color: 0xFF7A1A
-                    shadow_width: 16
-                    shadow_opa: 70%
+                    shadow_width: 0
+                    border_width: 2   # ring in the accent color (apply_theme)
+                    border_color: 0xFF7A1A
                   on_value:
                     - globals.set:
                         id: volume_chime
@@ -10488,9 +10505,9 @@ lvgl:
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
-                    shadow_color: 0xFF7A1A
-                    shadow_width: 16
-                    shadow_opa: 70%
+                    shadow_width: 0
+                    border_width: 2   # ring in the accent color (apply_theme)
+                    border_color: 0xFF7A1A
                   on_value:
                     - globals.set:
                         id: volume_done
@@ -10570,9 +10587,9 @@ lvgl:
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
-                    shadow_color: 0xFF7A1A
-                    shadow_width: 16
-                    shadow_opa: 70%
+                    shadow_width: 0
+                    border_width: 2   # ring in the accent color (apply_theme)
+                    border_color: 0xFF7A1A
                   on_value:
                     - globals.set:
                         id: volume_click
@@ -10651,9 +10668,9 @@ lvgl:
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
-                    shadow_color: 0xFF7A1A
-                    shadow_width: 16
-                    shadow_opa: 70%
+                    shadow_width: 0
+                    border_width: 2   # ring in the accent color (apply_theme)
+                    border_color: 0xFF7A1A
                   on_value:
                     - globals.set:
                         id: volume_splash
@@ -10930,12 +10947,10 @@ lvgl:
                     bg_opa: 0%
                   knob:
                     bg_color: 0xFFFFFF
-                    border_color: 0xFFFFFF
+                    border_color: 0xFFFFFF   # then the accent color (apply_theme)
                     border_width: 3
                     pad_all: 7
-                    shadow_color: 0xFF7A1A
-                    shadow_width: 16
-                    shadow_opa: 70%
+                    shadow_width: 0
                   on_value:
                     - lambda: |-
                         id(theme_hue) = (int) x;
@@ -11080,9 +11095,9 @@ lvgl:
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
-                    shadow_color: 0xFF7A1A
-                    shadow_width: 16
-                    shadow_opa: 70%
+                    shadow_width: 0
+                    border_width: 2   # ring in the accent color (apply_theme)
+                    border_color: 0xFF7A1A
                   on_value:
                     - lambda: |-
                         id(p_convection) = ((int) x + 25) / 50 * 50;
@@ -11124,9 +11139,9 @@ lvgl:
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
-                    shadow_color: 0xFF7A1A
-                    shadow_width: 16
-                    shadow_opa: 70%
+                    shadow_width: 0
+                    border_width: 2   # ring in the accent color (apply_theme)
+                    border_color: 0xFF7A1A
                   on_value:
                     - lambda: |-
                         id(p_grill) = ((int) x + 25) / 50 * 50;
@@ -11168,9 +11183,9 @@ lvgl:
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
-                    shadow_color: 0xFF7A1A
-                    shadow_width: 16
-                    shadow_opa: 70%
+                    shadow_width: 0
+                    border_width: 2   # ring in the accent color (apply_theme)
+                    border_color: 0xFF7A1A
                   on_value:
                     - lambda: |-
                         id(p_bottom) = ((int) x + 25) / 50 * 50;
@@ -11212,9 +11227,9 @@ lvgl:
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
-                    shadow_color: 0xFF7A1A
-                    shadow_width: 16
-                    shadow_opa: 70%
+                    shadow_width: 0
+                    border_width: 2   # ring in the accent color (apply_theme)
+                    border_color: 0xFF7A1A
                   on_value:
                     - lambda: |-
                         id(relay_min_s) = (int) x;
@@ -12162,8 +12177,6 @@ lvgl:
                   bg_color: 0x22262F
                   knob:
                     bg_color: 0xFFFFFF
-                  disabled:
-                    opa: 40%
                   on_value:
                     - script.execute:
                         id: probe_set
@@ -12191,8 +12204,6 @@ lvgl:
                   bg_color: 0x22262F
                   knob:
                     bg_color: 0xFFFFFF
-                  disabled:
-                    opa: 40%
                   on_value:
                     - script.execute:
                         id: relays_set
@@ -12566,17 +12577,35 @@ lvgl:
                   text_font: txt_12
                   text_line_space: 4
                   text_color: 0xE8EAF0
-              - label:
+              # ---- Latest errors: folded, the button shows / hides them ------
+              - button:
+                  id: btn_errors
                   x: 16
                   y: 1328
-                  text: !lambda "return std::string(tr(S_INFO_ERRORS));"
-                  text_font: txt_12
-                  text_color: 0x8A8F98
-                  text_letter_space: 3
+                  width: 432
+                  height: 44
+                  radius: 22
+                  bg_color: 0x1E222B
+                  border_width: 1
+                  border_color: 0x2E333E
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x2A2F3A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: !lambda "return std::string(tr(S_INFO_ERRORS));"
+                        text_font: txt_12
+                        text_color: 0xC9CDD6
+                        text_letter_space: 2
+                  on_click:
+                    - lambda: lv_obj_set_hidden(id(lbl_errors), !lv_obj_is_hidden(id(lbl_errors)));
+                    - script.execute: info_tail_layout
               - label:
                   id: lbl_errors
+                  hidden: true
                   x: 16
-                  y: 1346
+                  y: 1382
                   width: 432
                   long_mode: WRAP
                   text: !lambda "return std::string(tr(S_INFO_NO_ERRORS));"
@@ -12607,9 +12636,11 @@ lvgl:
                         text_letter_space: 2
                   on_click:
                     - lambda: |-
-                        lv_obj_set_hidden(id(info_changes), !lv_obj_is_hidden(id(info_changes)));
+                        bool fold = !lv_obj_is_hidden(id(info_changes));
+                        lv_obj_set_hidden(id(info_changes), fold);
+                        if (fold) changes_show(id(info_changes), FW_CHANGES_SHORT);   // short list next time
                     - script.execute: info_tail_layout
-              # One label per entry (changes_fill, filled by update_info): a
+              # One label per entry (changes_show, first filled by update_info): a
               # single 13 KB label had its line breaks re-walked from the top
               # for every drawn chunk (70 % of a core while scrolling). The
               # entries inherit the text style of this box (column layout set there).
@@ -12629,6 +12660,31 @@ lvgl:
                   text_font: txt_12
                   text_line_space: 3
                   text_color: 0x9AA0AD
+              # All the release notes (placed and hidden by info_tail_layout)
+              - button:
+                  id: btn_changes_all
+                  x: 16
+                  y: 1480
+                  width: 432
+                  height: 44
+                  radius: 22
+                  bg_color: 0x1E222B
+                  border_width: 1
+                  border_color: 0x2E333E
+                  shadow_width: 0
+                  hidden: true
+                  pressed:
+                    bg_color: 0x2A2F3A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: !lambda "return std::string(tr(S_INFO_CHANGES_ALL));"
+                        text_font: txt_12
+                        text_color: 0xC9CDD6
+                        text_letter_space: 2
+                  on_click:
+                    - lambda: changes_show(id(info_changes), FW_CHANGES_COUNT);
+                    - script.execute: info_tail_layout
               # End of the scroll: maintenance actions on one line. Their
               # confirmation texts are long: wrapped on 2 centered lines
               - obj:
@@ -12660,9 +12716,7 @@ lvgl:
                         checked:
                           bg_color: 0xE0263A
                           border_width: 0
-                          shadow_color: 0xE0263A
-                          shadow_width: 24
-                          shadow_opa: 50%
+                          shadow_width: 0
                         widgets:
                           - label:
                               id: lbl_reset

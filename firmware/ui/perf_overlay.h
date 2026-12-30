@@ -33,7 +33,7 @@ static inline void build(const lv_font_t *font) {
   lv_obj_set_style_text_font(label_, font, LV_PART_MAIN);
   lv_obj_set_style_text_color(label_, lv_color_hex(0xE8EAF0), LV_PART_MAIN);
   lv_obj_set_style_bg_color(label_, lv_color_hex(0x000000), LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(label_, LV_OPA_70, LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(label_, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_radius(label_, 6, LV_PART_MAIN);
   lv_obj_set_style_pad_hor(label_, 6, LV_PART_MAIN);
   lv_obj_set_style_pad_ver(label_, 2, LV_PART_MAIN);

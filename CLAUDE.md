@@ -364,8 +364,8 @@ docs/                   images du README ; user-guide/ = guide PDF 9 langues (te
   « Cellier » A4:C1:38:32:3A:CC = LYWSD03MMC pvvx en BTHome v1. Seuil hors ligne réglable (Info,
   `probe_timeout_s` 10 s–5 min). Ligne unique sous la jauge, défilement vertical toutes les 5 s
   (`main_probe_box`). Dernier % connu affiché dès le retour. Liste de scan : appareils nommés.
-  **`changelog.h`** : nouveautés en anglais en bas d'Infos, **à mettre à jour à chaque version** ;
-  une chaîne par entrée (`FW_CHANGES[]`), un libellé chacune (`changes_fill`) : un seul long libellé
+  **`changelog.h`** : nouveautés en anglais en bas d'Infos, **à mettre à jour à chaque version**, nouvelles entrées d'une ligne (~60 caractères), 10 affichées puis bouton TOUT VOIR ;
+  une chaîne par entrée (`FW_CHANGES[]`), un libellé chacune (`changes_show`) : un seul long libellé
   faisait recalculer ses retours à la ligne depuis le début à chaque image (70 % d'un cœur au défilement).
 - **2 sondes Bluetooth max** (1.1.94+) : `ble_probe::P[2]` (struct `Probe`, ble_scan.h), clients
   `probe_client` / `probe_client2`, `max_connections: 2`. Slot 1 garde les clés d'origine
@@ -398,8 +398,8 @@ docs/                   images du README ; user-guide/ = guide PDF 9 langues (te
   interrupteur dans Infos, global `perf_overlay_on` mémorisé. Version firmware incrémentée à
   chaque compile par `tools/bump_version.py` (lancer avant la compile).
 - Écran de mise à jour : « Version actuelle vers nouvelle ». La nouvelle est lue dans la marque
-  `"\x01FOURG-VERSION:x.y.z|__DATE__ __TIME__|instrumentation\x02"` (`ota_view.h`, ~390 Ko
-  dans l'image) relue dans la partition cible à 35 % (le champ version de `esp_app_desc` =
+  `"\x01FOURG-VERSION:x.y.z|__DATE__ __TIME__|instrumentation\x02"` (`ota_view.h`, ~665 Ko
+  dans l'image, cherchée dans les 800 premiers : `SCAN_BYTES`) relue dans la partition cible à 45 % (le champ version de `esp_app_desc` =
   version ESPHome, réécrit à chaque compile). Puis **pause de 5 s** : versions + dates de
   compilation, mention d'instrumentation, décompte, bouton ANNULER (abort du backend OTA par
   accès au membre privé `backend_` → on_error « annulée », pas de redémarrage). Pendant la pause,
