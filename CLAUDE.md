@@ -273,7 +273,8 @@ docs/                   images du README ; home-assistant/ (script d'arrêt et p
   Guide : après de nouvelles captures dans `docs/user-guide/screenshots`, `gen_user_guide.py` avec
   `C:\esphb\tools\pdfvenv\Scripts\python.exe` (reportlab, pikepdf ; métadonnées
   ENENSYS imposées par l'organisation, réécriture qpdf ; sections typées, étapes / repères / dépannage et renvois cliquables : `SECTIONS`, `MARKS`, `LABEL_LINKS`,
-  `TITLE_LINKS` ; 6 pages par langue ; `ui_check.py` ensuite ; un même mot pour une même chose à l'écran et dans le guide ;
+  `TITLE_LINKS` ; 11 pages par langue ; coordonnées de l'éditeur : `PUBLISHER` de `guide_text.py`, vide = pointillés, dépôt public ;
+  petit écran « touché avant » au-dessus des captures : `TOUCHED` / `MENU_TILES`, à revoir si un bouton bouge ; `ui_check.py` ensuite ; un même mot pour une même chose à l'écran et dans le guide ;
   « REFROIDISSEMENT jusqu'à moins de 50 °C » = `hot_c` de `four.yaml`, à changer ensemble dans les 9 langues). Fichiers du dépôt en **LF** : écrire les patchs avec
   `read_bytes`/`write_bytes` (`write_text` sous Windows passe en CRLF).
 
