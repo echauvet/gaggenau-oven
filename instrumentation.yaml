@@ -58,7 +58,7 @@ api:
       then:
         - api.respond:
             data: !lambda |-
-              root["cancelled"] = diag_pill::keepalive(id(txt_12)->get_lv_font());
+              root["cancelled"] = diag_pill::keepalive(id(txt_b16)->get_lv_font());
               static bool attached = false;
               if (!attached) {   // first call, LVGL long set up
                 attached = true;
@@ -184,13 +184,13 @@ api:
               int n_scroll = 0;
               // "arm": waiting for the start (tap or countdown), not a test yet
               if (cmd == "arm") {
-                root["go"] = diag_pill::arm(id(txt_12)->get_lv_font(), (uint32_t) std::max(1, atoi(arg.c_str())));
+                root["go"] = diag_pill::arm(id(txt_b16)->get_lv_font(), (uint32_t) std::max(1, atoi(arg.c_str())));
                 root["cancelled"] = false;
                 root["ok"] = true;
                 return;
               }
               if (cmd == "quiet") diag_pill::quiet_ = arg == "1";   // before the pill shows
-              bool cancelled = diag_pill::keepalive(id(txt_12)->get_lv_font());
+              bool cancelled = diag_pill::keepalive(id(txt_b16)->get_lv_font());
               root["cancelled"] = cancelled;
               if (!cancelled && id(sleeping)) {
                 // The oven was asleep (dimmed screen): woken like by a touch,
@@ -587,7 +587,7 @@ api:
                 ok = true;
               } else if (cmd == "label") {
                 diag_pill::set_label(arg);
-                diag_pill::keepalive(id(txt_12)->get_lv_font());   // shown at once
+                diag_pill::keepalive(id(txt_b16)->get_lv_font());   // shown at once
                 ok = true;
               } else if (cmd == "done") {
                 diag_pill::finish(arg);
@@ -601,6 +601,11 @@ api:
               } else if (cmd == "info_changes") {
                 // Info: same as a tap on the release notes button (fold / unfold)
                 lv_obj_send_event(id(btn_changes), LV_EVENT_CLICKED, nullptr);
+                ok = true;
+              } else if (cmd == "info_log") {
+                // Info: same as a tap on the log button (fold / unfold)
+                lv_obj_send_event(id(btn_errors), LV_EVENT_CLICKED, nullptr);
+                ok = true;
               } else if (cmd == "info_confirm") {
                 // Info: confirmation texts of reset / restart ("1") or normal
                 // ones ("0"), for screenshots: nothing is armed

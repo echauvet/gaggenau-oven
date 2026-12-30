@@ -233,7 +233,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.109"
+    version: "1.2.113"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -454,12 +454,12 @@ esphome:
             lv_timer_set_period(lv_anim_get_timer(), LVGL_FRAME_MS);
             touch_assist::setup();
             // Mode icons: fan 120 deg in 0.32 s, heat waves one cycle in 0.72 s
-            mode_icons::setup(mode_icons::CONVECTION, id(img_m_convection), id(ic_fan)->get_lv_image_dsc(), OPA_STEP_MS,
+            mode_icons::setup(mode_icons::CONVECTION, id(img_m_convection), id(ic_fan)->get_lv_image_dsc(), 2 * OPA_STEP_MS,
                               {id(ic_fan_r0)->get_lv_image_dsc(), id(ic_fan_r1)->get_lv_image_dsc(),
                                 id(ic_fan_r2)->get_lv_image_dsc(), id(ic_fan_r3)->get_lv_image_dsc(),
                                 id(ic_fan_r4)->get_lv_image_dsc(), id(ic_fan_r5)->get_lv_image_dsc(),
                                 id(ic_fan_r6)->get_lv_image_dsc(), id(ic_fan_r7)->get_lv_image_dsc()});
-            mode_icons::setup(mode_icons::FAN, id(img_m_fan), id(ic_blades_r0)->get_lv_image_dsc(), OPA_STEP_MS,
+            mode_icons::setup(mode_icons::FAN, id(img_m_fan), id(ic_blades_r0)->get_lv_image_dsc(), 2 * OPA_STEP_MS,
                               {id(ic_blades_r0)->get_lv_image_dsc(), id(ic_blades_r1)->get_lv_image_dsc(),
                                 id(ic_blades_r2)->get_lv_image_dsc(), id(ic_blades_r3)->get_lv_image_dsc(),
                                 id(ic_blades_r4)->get_lv_image_dsc(), id(ic_blades_r5)->get_lv_image_dsc(),
@@ -3950,6 +3950,7 @@ script:
           float t = id(oven_temp).state;
           bool conv = id(relay_convection) && id(convection);   // never without the fan
           bool fan = conv || id(heating) || (!std::isnan(t) && t > (float) ${hot_c});
+          mode_icons::slow = !id(heating);
           mode_icons::set(mode_icons::FAN, fan, fan ? mode_icons::RUNNING : mode_icons::IDLE);
           auto color = [](int power, bool on, bool selected) {
             return power == 0 ? mode_icons::UNPLUGGED : on ? mode_icons::HEATING
@@ -7652,7 +7653,7 @@ lvgl:
         - label:
             id: lbl_c_time_title
             x: 208
-            y: 148
+            y: 145
             text: !lambda "return std::string(tr(S_TIME_DURATION));"
             text_font: txt_14
             text_color: 0x7D8391

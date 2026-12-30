@@ -27,6 +27,7 @@ struct Icon {
   uint32_t color;
 };
 static Icon icons_[MODES] = {};
+static bool slow = false;   // half speed while the oven cools down (the snow may fall then: less to draw)
 
 static inline void setup(Mode m, lv_obj_t *img, const lv_image_dsc_t *still, uint16_t period_ms,
                          std::initializer_list<const lv_image_dsc_t *> frames) {
@@ -45,7 +46,7 @@ static inline void setup(Mode m, lv_obj_t *img, const lv_image_dsc_t *still, uin
 static void frame_cb_(void *o, int32_t) {
   for (Icon &i : icons_) {
     if (i.img != o) continue;
-    const lv_image_dsc_t *f = i.frames[(esphome::millis() / i.period_ms) % i.n];
+    const lv_image_dsc_t *f = i.frames[(esphome::millis() / (slow ? 2 * i.period_ms : i.period_ms)) % i.n];
     if (lv_image_get_src(i.img) != f) lv_image_set_src(i.img, f);
   }
 }

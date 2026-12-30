@@ -46,15 +46,19 @@ async def wait_start(ui):
         await asyncio.sleep(1)
 
 
-async def capture(ui) -> bytes:
-    """RGB565 picture of the screen. The first strip takes the picture: the pill
-    is hidden for it alone, then back (cancel) while the strips are sent"""
+async def announce(ui, text="SCREENSHOTS"):
+    """Nature of the test shown 1 s, then nothing over the screen;
+    a touch anywhere still cancels (diag_pill.h)"""
+    await ui("quiet", "0")
+    await ui("label", text)
+    await asyncio.sleep(1)
     await ui("quiet", "1")
-    try:
-        await asyncio.sleep(0.15)
-        first = await ui("shot", "0")
-    finally:
-        await ui("quiet", "0")
+
+
+async def capture(ui) -> bytes:
+    """RGB565 picture of the screen (the first strip takes the picture)"""
+    await asyncio.sleep(0.15)
+    first = await ui("shot", "0")
     rest = [await ui("shot", str(y)) for y in range(2, H, 2)]
     return b"".join(base64.b64decode(r["data"]) for r in [first, *rest])
 
@@ -101,13 +105,13 @@ async def main(out: str, langs: list[str], pages: list[str], host: str) -> None:
     cancelled = False
     try:
         await wait_start(ui)
-        await ui("label", "SCREENSHOTS")
         for lang in langs:
             c.select_command(sel.key, LANGS[lang])
             await asyncio.sleep(3)
             for name, page in PAGES:
                 if pages and name not in pages:
                     continue
+                await announce(ui, f"SCREENSHOT {name.upper()} ({lang.upper()})")
                 if name == "order":   # remote order window over the main screen
                     await ui("go", "main/none")
                     await asyncio.sleep(1.5)
@@ -135,6 +139,7 @@ async def main(out: str, langs: list[str], pages: list[str], host: str) -> None:
     finally:
         if not cancelled:   # cancelled: the screen is left as it is
             await ui("go", "main/none")
+            await ui("quiet", "0")
             await ui("done", "pass")
         if before:
             c.select_command(sel.key, before)

@@ -1338,15 +1338,15 @@
     "Wi-Fi\nSignal\nIP adresa\nMAC\nHome Assist.\nRadi\nPonovno pokr.\nSonda\nZaslon", \
     "Wi-Fi\nСигнал\nIP-адреса\nMAC\nHome Assist.\nПрацює\nПерезапуск\nЗонд\nЕкран") \
   X(S_FMT_INFO_SYSTEM, \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d cœurs\n%d MHz : %s\n%u Mo (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d cores\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d Kerne\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d Kärn\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d núcleos\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d núcleos\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d core\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d jezgre\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d ядра\n%d МГц: %s\n%u МБ (QIO)\n%s\n%s\n%d.%d.%d") \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d cœurs\n%d MHz : %s\n%u Mo (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d cores\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d Kerne\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d Kärn\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d núcl.\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d núcl.\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d core\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d jezgre\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d ядра\n%d МГц: %s\n%u МБ (QIO)\n%s\n%s\n%d.%d.%d") \
   X(S_FMT_MEM_USED,     "%s / %s (%d %%)",   "%s / %s (%d %%)", \
     "%s / %s (%d %%)", \
     "%s / %s (%d %%)", \

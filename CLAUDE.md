@@ -158,10 +158,12 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   avec un rapport non lu. Écran principal (`mode_icons.h`) : jauge de 176 px à gauche (degrés en grand, dixième en petit), état dessous, icônes Wi-Fi / HA du haut seulement si la liaison est perdue ; ventilateur sans cadre (tourne toujours, non coupable sur ce modèle), puis Circulaire / Sole / Grill sélectionnables, circulaire choisie = tourne avec le ventilateur (orange seulement quand sa résistance chauffe), sole et grill animés quand ils chauffent (script `element_set`, toujours au moins un mode : `elements_sync` remet l'air pulsé). Réglages Écran / Son / Puissance : boutons − / + (`level_step`), pas de curseurs. Pas de jargon hors
   d'Infos, « Données reçues » et Puissance (dBm, IP, MAC, trames). Bouton d'Infos « JOURNAL », rouge
   « DERNIÈRES ERREURS » seulement s'il y a une vraie erreur (`errors_any()`).
-- **Tout test automatique qui pilote l'écran se voit et s'annule** (consigne du 2026-12-30) : pastille bleue
-  avant de commencer, puis rouge « TAP TO CANCEL » ; masquée seulement à l'instant d'une photo ou pendant une mesure
-  (elle réapparaît 3 s avant chaque partie, et un toucher n'importe où annule alors : `diag_pill.h`). Scripts :
-  passer par `wait_start` / `capture` de `tests/screenshots.py`, jamais `quiet` pour toute une série.
+- **Tout test automatique qui pilote l'écran se voit et s'annule** (consigne du 2026-12-30) : gros bouton
+  « DO NOT DISTURB » (`diag_pill.h`) avant de commencer, puis 1 s avant chaque test avec sa nature ; **rien sur l'écran** pendant
+  les glissements, mesures et captures (il fausse les mesures). Un toucher n'importe où annule, et un bouclier
+  invisible empêche ce toucher d'atteindre le four. Scripts : `wait_start` + `announce` + `capture` de
+  `tests/screenshots.py`. Test fou : **10 min minimum** (consigne) ;
+  `validate.py --seed N` rejoue la même séquence.
 - **`reboot_keep.h`** : courbes d'Infos + journal d'erreurs sauvés dans `on_shutdown` (OTA, REDÉMARRER) et toutes les `snapshot_period_s` en cuisson,
   horodatés NTP (`oven_rebootkeep_v1`) ; journal remis au boot, courbes à la synchro NTP avec le trou
   du redémarrage (abandonnées au-delà de 10 min). Coupure hors cuisson : courbes trop vieilles, abandonnées.
