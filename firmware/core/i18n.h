@@ -687,7 +687,7 @@
     "FORNO SPENTO", \
     "PEĆNICA ISKLJUČENA", \
     "ДУХОВКУ ВИМКНЕНО") \
-  X(S_FMT_AT_PW_CONVECTION, "chaleur pulsée %d W", "convection %d W", \
+  X(S_FMT_AT_PW_CONVECTION, "circulaire %d W", "convection %d W", \
     "Umluft %d W", \
     "Umluft %d W", \
     "convección %d W", \
@@ -1211,7 +1211,7 @@
     "Свій колір") \
   \
   /* ---- Settings > Oven ---- */ \
-  X(S_OVEN_CONVECTION,  "Chaleur pulsée", "Convection", \
+  X(S_OVEN_CONVECTION,  "Circulaire", "Convection", \
     "Umluft", \
     "Umluft", \
     "Convección", \
@@ -1243,7 +1243,7 @@
     "Ventola", \
     "Ventil.", \
     "Вентил.") \
-  X(S_MODE_CONVECTION, "Air pulsé", "Hot air", \
+  X(S_MODE_CONVECTION, "Circulaire", "Hot air", \
     "Umluft", \
     "Umluft", \
     "Aire", \
@@ -1267,10 +1267,10 @@
     "Tempo minimo dei relè", \
     "Minimalno vrijeme releja", \
     "Мінімальний час реле") \
-  X(S_POWER_UNPLUGGED,  "Débranchée",     "Disconnected", \
+  X(S_POWER_UNPLUGGED,  "Débranchée",     "Unplugged", \
     "Getrennt", \
     "Àbgsteckt", \
-    "Desconectada", \
+    "Inactiva", \
     "Desligada", \
     "Scollegata", \
     "Isključeno", \

@@ -1,6 +1,6 @@
 // Icons of the main screen: fan (turns with the oven, no switch) and heating
-// elements (convection, grill, bottom heat), animated while they really work:
-// the fan spins in its ring for convection, heat waves leave
+// elements (convection, grill, bottom heat), animated while they work:
+// convection turns with the fan (orange = its element heats), heat waves leave
 // the grill and the bottom element. Pre-drawn frames (tools/gen_icons.py),
 // swapped on a time grid: only the 40 x 40 px of the icon are redrawn.
 #pragma once

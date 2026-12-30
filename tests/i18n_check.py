@@ -19,8 +19,8 @@ LANGS = ["fr", "en", "de", "als", "es", "pt", "it", "hr", "uk"]
 BY_KEY = {"S_MODE_FAN", "S_MODE_CONVECTION", "S_MODE_BOTTOM"}
 # key: (Inter weight, size, room in pixels, letter spacing)
 ROOM = {
-    "S_MODE_FAN": (500, 12, 46, 0), "S_MODE_CONVECTION": (500, 12, 54, 0),
-    "S_OVEN_GRILL": (500, 12, 54, 0), "S_MODE_BOTTOM": (500, 12, 54, 0),
+    "S_MODE_FAN": (500, 12, 46, 0), "S_MODE_CONVECTION": (500, 12, 65, 0),
+    "S_OVEN_GRILL": (500, 12, 65, 0), "S_MODE_BOTTOM": (500, 12, 65, 0),
     "S_SET_TAB_SCREEN": (500, 14, 104, 0), "S_SET_TAB_SOUND": (500, 14, 104, 0),
     "S_SET_TAB_THEME": (500, 14, 104, 0), "S_MENU_TIME": (500, 14, 104, 0), "S_MENU_BT": (500, 14, 104, 0),
     "S_MENU_WIFI": (500, 14, 104, 0), "S_SET_TAB_OVEN": (500, 14, 104, 0), "S_SET_TAB_INFO": (500, 14, 104, 0),
@@ -33,6 +33,8 @@ ROOM = {
     "S_SND_PREHEAT": (500, 16, 170, 0), "S_SND_DONE": (500, 16, 170, 0),
     "S_SND_KEYS": (500, 16, 170, 0), "S_SND_SPLASH": (500, 16, 170, 0),
     "S_WIFI_DISCONNECT": (500, 12, 146, 1), "S_WIFI_REFRESH": (500, 12, 146, 1), "S_WIFI_CONNECT": (500, 12, 120, 1),
+    "S_OVEN_CONVECTION": (500, 16, 180, 0), "S_OVEN_BOTTOM": (500, 16, 180, 0),
+    "S_OVEN_RELAY_MIN": (500, 14, 180, 0), "S_POWER_UNPLUGGED": (700, 16, 108, 0),
     # header of the Power page: beside the page title and the next page button
     "S_AT_TITLE": (500, 14, 172, 0),
 }

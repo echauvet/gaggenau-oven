@@ -233,7 +233,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.102"
+    version: "1.2.106"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -633,7 +633,7 @@ esphome:
             snow::images(id(ic_flake_s5)->get_lv_image_dsc(), id(ic_flake_s8)->get_lv_image_dsc(), c12, c17);
           }
           snow::init(0, id(page_main)->obj);
-          snow::exclude(0, 126, 126, 122);   // main screen: no flake behind the gauge (arcs 8,8 236x236)
+          snow::exclude(0, 108, 110, 106);   // main screen: no flake behind the gauge (arcs 6,8 204x204)
           snow::init(1, id(page_sleep)->obj);
           if (id(snow_on)) lv_obj_add_state(id(sw_snow), LV_STATE_CHECKED);
           // CPU / RAM overlay on LVGL's top layer (in front of every page)
@@ -3288,7 +3288,7 @@ script:
           lv_obj_set_style_anim_duration(id(bar_progress), 1000, LV_PART_MAIN);
 
           // Sliders
-          lv_obj_t *sliders[] = {id(slider_sp), id(slider_p_convection), id(slider_p_grill), id(slider_p_bottom), id(slider_t_min), id(slider_at_p), id(slider_at_b)};
+          lv_obj_t *sliders[] = {id(slider_sp), id(slider_at_p), id(slider_at_b)};
           for (auto *s : sliders) {
             lv_obj_set_style_bg_color(s, D, LV_PART_INDICATOR);
             lv_obj_set_style_bg_grad_color(s, L, LV_PART_INDICATOR);
@@ -3429,9 +3429,11 @@ script:
             lv_obj_set_style_border_width(b[i], on ? 2 : 1, LV_PART_MAIN);
           }
 
-  # ---- Settings changed by the big - / + buttons (Display and Sound pages) ----
+  # ---- Settings changed by the big - / + buttons (Display, Sound, Power) ----
   # which: 0 brightness, 1 touch sensitivity, 2-5 volumes (preheat, end of
-  # cooking, keys, startup). Steps of 10 %, on round values (48 -> 50 or 40)
+  # cooking, keys, startup) in steps of 10 %, on round values (48 -> 50 or 40);
+  # 6-8 element powers (convection, grill, bottom heat; 50 W, 0 = unplugged),
+  # 9 minimum relay time (1 s)
   - id: level_step
     parameters:
       which: int
@@ -3457,6 +3459,14 @@ script:
             snprintf(b, sizeof(b), "%d", id(touch_sensitivity));
             label_set(id(lbl_sens), b);
             id(apply_sensitivity).execute();
+          } else if (which >= 6 && which <= 8) {
+            int *power[] = {&id(p_convection), &id(p_grill), &id(p_bottom)};
+            int &p = *power[which - 6];
+            p = delta > 0 ? (p / 50 + 1) * 50 : (p + 49) / 50 * 50 - 50;
+            id(apply_powers).execute();   // bounds, labels
+          } else if (which == 9) {
+            id(relay_min_s) += delta;
+            id(apply_powers).execute();
           } else {
             int *vol[] = {&id(volume_chime), &id(volume_done), &id(volume_click), &id(volume_splash)};
             int &v = *vol[std::min(which - 2, 3)];
@@ -3939,14 +3949,15 @@ script:
           // The fan of this oven cannot be switched off: it turns while the oven
           // is on, then as long as it is hot. Only the elements are selected
           float t = id(oven_temp).state;
-          bool fan = id(heating) || (!std::isnan(t) && t > (float) ${hot_c});
+          bool conv = id(relay_convection) && id(convection);   // never without the fan
+          bool fan = conv || id(heating) || (!std::isnan(t) && t > (float) ${hot_c});
           mode_icons::set(mode_icons::FAN, fan, fan ? mode_icons::RUNNING : mode_icons::IDLE);
-          bool conv = id(relay_convection) && id(convection);
           auto color = [](int power, bool on, bool selected) {
             return power == 0 ? mode_icons::UNPLUGGED : on ? mode_icons::HEATING
                               : selected ? (uint32_t) id(accent) : mode_icons::IDLE;
           };
-          mode_icons::set(mode_icons::CONVECTION, conv, color(id(p_convection), conv, id(convection)));
+          // Selected: turns with the fan, orange only while its element heats
+          mode_icons::set(mode_icons::CONVECTION, fan && id(convection) && id(p_convection) > 0, color(id(p_convection), conv, id(convection)));
           mode_icons::set(mode_icons::GRILL, id(relay_grill), color(id(p_grill), id(relay_grill), id(grill)));
           mode_icons::set(mode_icons::BOTTOM, id(relay_bottom), color(id(p_bottom), id(relay_bottom), id(bottom)));
 
@@ -4009,26 +4020,23 @@ script:
           id(update_mode_icons).execute();
           id(update_state).execute();
 
-  # ---- Heating element powers: bounds, labels and sliders --------------------
+  # ---- Heating element powers: bounds and labels -------- --------------------
   - id: apply_powers
     then:
       - lambda: |-
           int *pvals[] = {&id(p_convection), &id(p_grill), &id(p_bottom)};
           lv_obj_t *lbls[] = {id(lbl_p_convection), id(lbl_p_grill), id(lbl_p_bottom)};
-          lv_obj_t *slds[] = {id(slider_p_convection), id(slider_p_grill), id(slider_p_bottom)};
           for (int i = 0; i < 3; i++) {
             *pvals[i] = std::max(0, std::min(2500, *pvals[i]));
             char b[24];
             if (*pvals[i] == 0) snprintf(b, sizeof(b), "%s", tr(S_POWER_UNPLUGGED));
             else             snprintf(b, sizeof(b), "%d W", *pvals[i]);
             label_set(lbls[i], b);
-            lv_slider_set_value(slds[i], *pvals[i], LV_ANIM_OFF);
           }
           id(relay_min_s) = std::max(2, std::min(10, id(relay_min_s)));
           char m[12];
           snprintf(m, sizeof(m), "%d s", id(relay_min_s));
           label_set(id(lbl_t_min), m);
-          lv_slider_set_value(id(slider_t_min), id(relay_min_s), LV_ANIM_OFF);
           id(update_elements).execute();
 
   # ---- Connection icons (top bar) ------------------------------------------
@@ -6298,8 +6306,14 @@ font:
   # Main screen numbers: Roboto font, whose digits all have the
   # same width (values don't shift left/right when they
   # change) and whose zero is not slashed.
-  # Temperature in the gauge, to a tenth ("182.4°"), 60 px ("188.8°" is
-  # ~170 px in the 208 px arc)
+  # Temperature in the gauge, to a tenth ("182.4°"), 50 px ("188.8°" is
+  # ~142 px in the 176 px arc)
+  - id: temp_50
+    file: "gfonts://Roboto@600"
+    size: 50
+    bpp: 8   # 256 gray levels: maximum anti-aliasing
+    glyphs: "0123456789°-."
+  # Large temperatures of the probe page
   - id: temp_60
     file: "gfonts://Roboto@600"
     size: 60
@@ -6980,11 +6994,11 @@ lvgl:
         # Gauge touch area: setpoint adjustment (behind the arcs and texts,
         # which take no touch: opaque when pressed)
         - button:
-            x: 8
+            x: 6
             y: 8
-            width: 236
-            height: 236
-            radius: 118
+            width: 204
+            height: 204
+            radius: 102
             bg_color: 0x1E222B
             bg_opa: 0%
             border_width: 0
@@ -6996,10 +7010,10 @@ lvgl:
         # ---- Gauge: setpoint (background arc) ------------------------------
         - arc:
             id: arc_setpoint
-            x: 8
+            x: 6
             y: 8
-            width: 236
-            height: 236
+            width: 204
+            height: 204
             min_value: 0
             max_value: 300
             value: 180
@@ -7022,10 +7036,10 @@ lvgl:
         # ---- Gauge: current temperature (front) ---------------------------
         - arc:
             id: arc_current
-            x: 8
+            x: 6
             y: 8
-            width: 236
-            height: 236
+            width: 204
+            height: 204
             min_value: 0
             max_value: 300
             value: 20
@@ -7049,14 +7063,14 @@ lvgl:
               - label:
                   id: lbl_current
                   align: CENTER
-                  y: -14
+                  y: -12
                   text: "20.0°"
-                  text_font: temp_60
+                  text_font: temp_50
                   text_color: 0xFFFFFF
               - label:
                   id: lbl_arc_sp
                   align: CENTER
-                  y: 46
+                  y: 40
                   text: "180°"
                   # Pill: shows that it can be touched
                   bg_color: 0x1E222B
@@ -7076,9 +7090,9 @@ lvgl:
         # in from below every probe_rotate_s when several probes are online)
         - obj:
             id: main_probe_box
-            x: 8
+            x: 4
             y: 214
-            width: 236
+            width: 210
             height: 26
             bg_opa: 0%
             border_width: 0
@@ -7105,7 +7119,7 @@ lvgl:
                   id: main_probe
                   x: 0
                   y: 0
-                  width: 236
+                  width: 210
                   height: 26
                   bg_opa: 0%
                   border_width: 0
@@ -7196,7 +7210,7 @@ lvgl:
                   id: main_probe2
                   x: 0
                   y: 26
-                  width: 236
+                  width: 210
                   height: 26
                   bg_opa: 0%
                   border_width: 0
@@ -7311,7 +7325,7 @@ lvgl:
         - button:
             id: btn_autotune
             align: TOP_LEFT
-            x: 206
+            x: 170
             y: 0
             width: 44
             height: 44
@@ -7379,7 +7393,7 @@ lvgl:
               - script.execute: open_alert
         # ---- State, mode, time -----------------------------------------
         - obj:
-            x: 258
+            x: 220
             y: 32
             width: SIZE_CONTENT
             height: 28
@@ -7398,9 +7412,9 @@ lvgl:
         # Fan: shown with the options but no frame, no touch. It cannot be
         # switched off on this oven; the relays only cut the elements
         - obj:
-            x: 250
+            x: 214
             y: 60
-            width: 46
+            width: 48
             height: 76
             bg_opa: 0%
             border_width: 0
@@ -7424,9 +7438,9 @@ lvgl:
                   text_color: 0xC9CDD6
         - button:
             id: btn_convection
-            x: 298
+            x: 263
             y: 60
-            width: 56
+            width: 68
             height: 76
             radius: 12
             checkable: true
@@ -7462,8 +7476,8 @@ lvgl:
                   x: 0
                   y: 0
                   points:
-                    - 7,54
-                    - 45,18
+                    - 14,54
+                    - 52,18
                   line_width: 3
                   line_color: 0x7D8391
                   line_rounded: true
@@ -7472,9 +7486,9 @@ lvgl:
               - script.execute: { id: element_set, which: 0, enable: !lambda "return x;" }
         - button:
             id: btn_grill
-            x: 357
+            x: 404
             y: 60
-            width: 56
+            width: 68
             height: 76
             radius: 12
             checkable: true
@@ -7510,8 +7524,8 @@ lvgl:
                   x: 0
                   y: 0
                   points:
-                    - 7,54
-                    - 45,18
+                    - 14,54
+                    - 52,18
                   line_width: 3
                   line_color: 0x7D8391
                   line_rounded: true
@@ -7520,9 +7534,9 @@ lvgl:
               - script.execute: { id: element_set, which: 1, enable: !lambda "return x;" }
         - button:
             id: btn_bottom
-            x: 416
+            x: 334
             y: 60
-            width: 56
+            width: 68
             height: 76
             radius: 12
             checkable: true
@@ -7558,8 +7572,8 @@ lvgl:
                   x: 0
                   y: 0
                   points:
-                    - 7,54
-                    - 45,18
+                    - 14,54
+                    - 52,18
                   line_width: 3
                   line_color: 0x7D8391
                   line_rounded: true
@@ -7570,9 +7584,9 @@ lvgl:
         # Time card: a touch opens the timer adjustment
         - button:
             id: btn_time
-            x: 250
+            x: 218
             y: 140
-            width: 222
+            width: 254
             height: 104
             pad_all: 0
             radius: 14
@@ -7594,7 +7608,7 @@ lvgl:
         # ---- Time block: timer / ready in / remaining / elapsed / done ----
         - label:
             id: lbl_c_time_title
-            x: 262
+            x: 232
             y: 146
             text: !lambda "return std::string(tr(S_TIME_DURATION));"
             text_font: txt_14
@@ -7602,7 +7616,7 @@ lvgl:
             text_letter_space: 2
         - label:
             id: lbl_c_time
-            x: 258
+            x: 228
             y: 157
             text: "00:00"
             text_font: timer_56
@@ -7610,7 +7624,7 @@ lvgl:
         # Expected end time (below the remaining time, only if NTP time is valid)
         - label:
             id: lbl_c_end
-            x: 262
+            x: 232
             y: 222
             text: ""
             text_font: txt_14
@@ -11335,11 +11349,13 @@ lvgl:
               - lambda: id(sub_return) = id(page_powers)->obj;
               - script.execute: open_autotune
 
+        # ---- One row per element (same order as the main screen), then the
+        # relays: - / value / + (level_step), kept pressed = repeated
         - obj:
             x: 8
-            y: 52
+            y: 50
             width: 464
-            height: 244
+            height: 58
             radius: 16
             bg_color: 0x161920
             border_width: 1
@@ -11349,179 +11365,284 @@ lvgl:
             scrollable: false
             widgets:
               - label:
-                  x: 20
-                  y: 10
+                  align: LEFT_MID
+                  x: 16
                   text: !lambda "return std::string(tr(S_OVEN_CONVECTION));"
                   text_font: txt_16
+              - button:
+                  align: RIGHT_MID
+                  x: -188
+                  width: 72
+                  height: 52
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF068"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 6, delta: -1 }
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 6, delta: -1 }
               - label:
                   id: lbl_p_convection
-                  align: TOP_RIGHT
-                  x: -20
-                  y: 10
+                  align: RIGHT_MID
+                  x: -78
+                  width: 108
+                  text_align: CENTER
                   text: "-"
-                  text_font: txt_16
+                  text_font: txt_b16
                   text_color: 0xFF8A2B
-              - slider:
-                  id: slider_p_convection
-                  x: 30
-                  y: 40
-                  width: 404
-                  height: 12
-                  min_value: 0
-                  max_value: 2500
-                  value: 2200
+              - button:
+                  align: RIGHT_MID
+                  x: -4
+                  width: 72
+                  height: 52
+                  radius: 16
+                  pad_all: 0
                   bg_color: 0x22262F
-                  bg_opa: 100%
-                  radius: 6
-                  indicator:
-                    bg_color: 0xFF5E1A
-                    bg_grad_color: 0xFFB347
-                    bg_grad_dir: HOR
-                    radius: 6
-                  knob:
-                    bg_color: 0xFFFFFF
-                    pad_all: 8
-                    shadow_width: 0
-                    border_width: 2   # ring in the accent color (apply_theme)
-                    border_color: 0xFF7A1A
-                  on_value:
-                    - lambda: |-
-                        id(p_convection) = ((int) x + 25) / 50 * 50;
-                        char b[24];
-                        if (id(p_convection) == 0) snprintf(b, sizeof(b), "%s", tr(S_POWER_UNPLUGGED));
-                        else              snprintf(b, sizeof(b), "%d W", id(p_convection));
-                        label_set(id(lbl_p_convection), b);
-                        id(update_elements).execute();
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF067"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 6, delta: 1 }
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 6, delta: 1 }
+        - obj:
+            x: 8
+            y: 112
+            width: 464
+            height: 58
+            radius: 16
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x23272F
+            text_color: 0xE8EAF0
+            pad_all: 0
+            scrollable: false
+            widgets:
               - label:
-                  x: 20
-                  y: 68
-                  text: !lambda "return std::string(tr(S_OVEN_GRILL));"
-                  text_font: txt_16
-              - label:
-                  id: lbl_p_grill
-                  align: TOP_RIGHT
-                  x: -20
-                  y: 68
-                  text: "-"
-                  text_font: txt_16
-                  text_color: 0xFF8A2B
-              - slider:
-                  id: slider_p_grill
-                  x: 30
-                  y: 98
-                  width: 404
-                  height: 12
-                  min_value: 0
-                  max_value: 2500
-                  value: 0
-                  bg_color: 0x22262F
-                  bg_opa: 100%
-                  radius: 6
-                  indicator:
-                    bg_color: 0xFF5E1A
-                    bg_grad_color: 0xFFB347
-                    bg_grad_dir: HOR
-                    radius: 6
-                  knob:
-                    bg_color: 0xFFFFFF
-                    pad_all: 8
-                    shadow_width: 0
-                    border_width: 2   # ring in the accent color (apply_theme)
-                    border_color: 0xFF7A1A
-                  on_value:
-                    - lambda: |-
-                        id(p_grill) = ((int) x + 25) / 50 * 50;
-                        char b[24];
-                        if (id(p_grill) == 0) snprintf(b, sizeof(b), "%s", tr(S_POWER_UNPLUGGED));
-                        else              snprintf(b, sizeof(b), "%d W", id(p_grill));
-                        label_set(id(lbl_p_grill), b);
-                        id(update_elements).execute();
-              - label:
-                  x: 20
-                  y: 126
+                  align: LEFT_MID
+                  x: 16
                   text: !lambda "return std::string(tr(S_OVEN_BOTTOM));"
                   text_font: txt_16
+              - button:
+                  align: RIGHT_MID
+                  x: -188
+                  width: 72
+                  height: 52
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF068"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 8, delta: -1 }
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 8, delta: -1 }
               - label:
                   id: lbl_p_bottom
-                  align: TOP_RIGHT
-                  x: -20
-                  y: 126
+                  align: RIGHT_MID
+                  x: -78
+                  width: 108
+                  text_align: CENTER
                   text: "-"
-                  text_font: txt_16
+                  text_font: txt_b16
                   text_color: 0xFF8A2B
-              - slider:
-                  id: slider_p_bottom
-                  x: 30
-                  y: 156
-                  width: 404
-                  height: 12
-                  min_value: 0
-                  max_value: 2500
-                  value: 1200
+              - button:
+                  align: RIGHT_MID
+                  x: -4
+                  width: 72
+                  height: 52
+                  radius: 16
+                  pad_all: 0
                   bg_color: 0x22262F
-                  bg_opa: 100%
-                  radius: 6
-                  indicator:
-                    bg_color: 0xFF5E1A
-                    bg_grad_color: 0xFFB347
-                    bg_grad_dir: HOR
-                    radius: 6
-                  knob:
-                    bg_color: 0xFFFFFF
-                    pad_all: 8
-                    shadow_width: 0
-                    border_width: 2   # ring in the accent color (apply_theme)
-                    border_color: 0xFF7A1A
-                  on_value:
-                    - lambda: |-
-                        id(p_bottom) = ((int) x + 25) / 50 * 50;
-                        char b[24];
-                        if (id(p_bottom) == 0) snprintf(b, sizeof(b), "%s", tr(S_POWER_UNPLUGGED));
-                        else              snprintf(b, sizeof(b), "%d W", id(p_bottom));
-                        label_set(id(lbl_p_bottom), b);
-                        id(update_elements).execute();
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF067"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 8, delta: 1 }
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 8, delta: 1 }
+        - obj:
+            x: 8
+            y: 174
+            width: 464
+            height: 58
+            radius: 16
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x23272F
+            text_color: 0xE8EAF0
+            pad_all: 0
+            scrollable: false
+            widgets:
               - label:
-                  x: 20
-                  y: 184
-                  text: !lambda "return std::string(tr(S_OVEN_RELAY_MIN));"
+                  align: LEFT_MID
+                  x: 16
+                  text: !lambda "return std::string(tr(S_OVEN_GRILL));"
                   text_font: txt_16
+              - button:
+                  align: RIGHT_MID
+                  x: -188
+                  width: 72
+                  height: 52
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF068"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 7, delta: -1 }
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 7, delta: -1 }
+              - label:
+                  id: lbl_p_grill
+                  align: RIGHT_MID
+                  x: -78
+                  width: 108
+                  text_align: CENTER
+                  text: "-"
+                  text_font: txt_b16
+                  text_color: 0xFF8A2B
+              - button:
+                  align: RIGHT_MID
+                  x: -4
+                  width: 72
+                  height: 52
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF067"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 7, delta: 1 }
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 7, delta: 1 }
+        - obj:
+            x: 8
+            y: 236
+            width: 464
+            height: 58
+            radius: 16
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x23272F
+            text_color: 0xE8EAF0
+            pad_all: 0
+            scrollable: false
+            widgets:
+              - label:
+                  align: LEFT_MID
+                  x: 16
+                  text: !lambda "return std::string(tr(S_OVEN_RELAY_MIN));"
+                  text_font: txt_14
+              - button:
+                  align: RIGHT_MID
+                  x: -188
+                  width: 72
+                  height: 52
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF068"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 9, delta: -1 }
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 9, delta: -1 }
               - label:
                   id: lbl_t_min
-                  align: TOP_RIGHT
-                  x: -20
-                  y: 184
+                  align: RIGHT_MID
+                  x: -78
+                  width: 108
+                  text_align: CENTER
                   text: "-"
-                  text_font: txt_16
+                  text_font: txt_b16
                   text_color: 0xFF8A2B
-              - slider:
-                  id: slider_t_min
-                  x: 30
-                  y: 214
-                  width: 404
-                  height: 12
-                  min_value: 2
-                  max_value: 10
-                  value: 10
+              - button:
+                  align: RIGHT_MID
+                  x: -4
+                  width: 72
+                  height: 52
+                  radius: 16
+                  pad_all: 0
                   bg_color: 0x22262F
-                  bg_opa: 100%
-                  radius: 6
-                  indicator:
-                    bg_color: 0xFF5E1A
-                    bg_grad_color: 0xFFB347
-                    bg_grad_dir: HOR
-                    radius: 6
-                  knob:
-                    bg_color: 0xFFFFFF
-                    pad_all: 8
-                    shadow_width: 0
-                    border_width: 2   # ring in the accent color (apply_theme)
-                    border_color: 0xFF7A1A
-                  on_value:
-                    - lambda: |-
-                        id(relay_min_s) = (int) x;
-                        char b[12];
-                        snprintf(b, sizeof(b), "%d s", id(relay_min_s));
-                        label_set(id(lbl_t_min), b);
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF067"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 9, delta: 1 }
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 9, delta: 1 }
 
         - label:
             align: BOTTOM_MID

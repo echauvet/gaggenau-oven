@@ -9,6 +9,8 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Main screen: smaller gauge, more room for modes and timer.",
+    "- Power page: big - / + buttons for each heating element.",
     "- Main screen: convection can be switched off (grill or bottom only).",
     "- Main screen: the fan has its own icon, it turns with the oven.",
     "- Main screen: fan, grill and bottom icons move while they heat.",
