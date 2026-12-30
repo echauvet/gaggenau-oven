@@ -32,13 +32,13 @@ from reportlab.platypus import (BaseDocTemplate, DocIf, Flowable, Frame, HRFlowa
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
-from guide_text import LABELS, ORDER, SECTIONS, T  # noqa: E402
+from guide_text import I18N_ORDER, LABELS, ORDER, SECTIONS, T  # noqa: E402
 
 TITLE = "Gaggenau Oven – User Guide"
 AUTHOR = "ENENSYS Technologies"
 SUBJECT = "User guide of the Gaggenau EB 838 oven touch-screen controller, in nine languages"
 KEYWORDS = ("Gaggenau, EB 838, oven, touch screen, ESPHome, user guide, Bluetooth probe, Home Assistant, "
-            "English, Français, Deutsch, Elsässisch, Español, Português, Italiano, Hrvatski, Українська")
+            "English, Elsässisch, Français, Deutsch, Español, Português, Italiano, Hrvatski, Українська")
 ACCENT = colors.HexColor("#D9570F")       # copper of the screen, darker to be read on white
 COPPER = colors.HexColor("#FF8A2B")       # the same on black
 BLACK = colors.HexColor("#0B0B0C")
@@ -85,9 +85,9 @@ def i18n_labels() -> dict:
         if not m:
             sys.exit(f"S_{key} not found in i18n.h")
         texts = [s.replace('\\"', '"') for s in re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))]
-        if len(texts) != len(ORDER):
-            sys.exit(f"S_{key}: {len(texts)} texts, expected {len(ORDER)}")
-        for lang, text in zip(ORDER, texts):
+        if len(texts) != len(I18N_ORDER):
+            sys.exit(f"S_{key}: {len(texts)} texts, expected {len(I18N_ORDER)}")
+        for lang, text in zip(I18N_ORDER, texts):
             out[lang][key] = text
     return out
 
@@ -323,7 +323,7 @@ def story(shot_dir: Path, version: str, date: str, pages: dict) -> list:
     labels = i18n_labels()
     s = [Spacer(1, 22 * mm), Paragraph("Gaggenau Oven", ST["cover_t"]),
          HRFlowable(width=18 * mm, thickness=1.2, color=COPPER, hAlign="LEFT", spaceBefore=6 * mm, spaceAfter=14 * mm)]
-    cover = shot_dir / "fr_main.png"
+    cover = shot_dir / f"{ORDER[0]}_main.png"
     if cover.exists():
         s.append(Image(str(cover), width=PAGE_W - 2 * MARGIN, height=(PAGE_W - 2 * MARGIN) * 320 / 480))
     s += [Spacer(1, 14 * mm), Paragraph(" · ".join(escape(T[l]["title"]) for l in ORDER), ST["cover_s"]),
