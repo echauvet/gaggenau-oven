@@ -3,6 +3,10 @@
 Needs an instrumented build (diag_ui action: page change, screen capture,
 quiet mode). The language in use is restored at the end.
 
+The screen always tells that a test runs: blue pill first (tap to start, or
+automatic after START_AFTER_S), then the red "TAP TO CANCEL" pill, hidden only
+for the instant of each picture. A tap on it stops everything.
+
     python tests/screenshots.py OUT_DIR [lang ...] [--pages main,probe] [--host four-g.local]
 
 lang: fr en de als es pt it hr uk (default: all). Files: OUT_DIR/<lang>_<page>.png
@@ -27,6 +31,32 @@ PAGES = [("main", "main"), ("menu", "menu"), ("settings", "settings"), ("lang", 
          ("theme", "theme"), ("wifi", "wifi"), ("probe", "probe"), ("alarm", None), ("info", "info"),
          ("autotune", "autotune"), ("alert", "alert"), ("order", None)]
 W, H = 480, 320
+START_AFTER_S = 15
+
+
+class Cancelled(Exception):
+    """The user tapped the pill"""
+
+
+async def wait_start(ui):
+    """Blue pill: tapped, or countdown over"""
+    for _ in range(START_AFTER_S + 5):
+        if (await ui("arm", str(START_AFTER_S))).get("go"):
+            return
+        await asyncio.sleep(1)
+
+
+async def capture(ui) -> bytes:
+    """RGB565 picture of the screen. The first strip takes the picture: the pill
+    is hidden for it alone, then back (cancel) while the strips are sent"""
+    await ui("quiet", "1")
+    try:
+        await asyncio.sleep(0.15)
+        first = await ui("shot", "0")
+    finally:
+        await ui("quiet", "0")
+    rest = [await ui("shot", str(y)) for y in range(2, H, 2)]
+    return b"".join(base64.b64decode(r["data"]) for r in [first, *rest])
 
 
 def png(raw: bytes) -> bytes:
@@ -63,10 +93,15 @@ async def main(out: str, langs: list[str], pages: list[str], host: str) -> None:
         r = await c.execute_service(svc["diag_ui"], {"cmd": cmd, "arg": arg}, return_response=True, timeout=10)
         if r is None or not r.success:
             raise RuntimeError(f"diag_ui {cmd} failed")
-        return json.loads(r.response_data)
+        answer = json.loads(r.response_data)
+        if answer.get("cancelled"):
+            raise Cancelled
+        return answer
 
-    await ui("quiet", "1")   # no test pill on the captures
+    cancelled = False
     try:
+        await wait_start(ui)
+        await ui("label", "SCREENSHOTS")
         for lang in langs:
             c.select_command(sel.key, LANGS[lang])
             await asyncio.sleep(3)
@@ -88,15 +123,19 @@ async def main(out: str, langs: list[str], pages: list[str], host: str) -> None:
                         await asyncio.sleep(0.5)
                         await ui("scroll", "0")
                 await asyncio.sleep(2.5)
-                raw = b"".join([base64.b64decode((await ui("shot", str(y)))["data"]) for y in range(0, H, 2)])
+                raw = await capture(ui)
                 with open(os.path.join(out, f"{lang}_{name}.png"), "wb") as f:
                     f.write(png(raw))
                 if page is None and name != "order":
                     await ui("alarm", "0")   # panel closed: not left over the next captures
             print(lang, "done", flush=True)
+    except Cancelled:
+        cancelled = True
+        print("cancelled from the screen", flush=True)
     finally:
-        await ui("go", "main/none")
-        await ui("quiet", "0")
+        if not cancelled:   # cancelled: the screen is left as it is
+            await ui("go", "main/none")
+            await ui("done", "pass")
         if before:
             c.select_command(sel.key, before)
         await asyncio.sleep(1)

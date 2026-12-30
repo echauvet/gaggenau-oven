@@ -9,6 +9,13 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Touch: big or dry fingers no longer miss or double a tap.",
+    "- Main screen: named heating modes, setpoint and timer framed.",
+    "- Info: the log button turns red only when there are errors.",
+    "- Setpoint: 160 to 240 degrees in one touch, bigger buttons.",
+    "- Timer and clock: bigger buttons, wider rollers.",
+    "- Settings: everyday pages first, technical ones last.",
+    "- Plain words on the probe, Wi-Fi and thermostat pages.",
     "- Update screen: the new version is shown again (was \"?\").",
     "- Settings pages: solid colors only, no transparency.",
     "- Info: no more blank above the charts.",

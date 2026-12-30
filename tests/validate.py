@@ -293,6 +293,7 @@ async def wait_state(dev, oid, value, timeout=6.0):
 
 
 START_AFTER_S = 60
+PILL_S = 3   # red "tap to cancel" pill shown before each measured part
 
 
 async def wait_start(dev):
@@ -311,10 +312,16 @@ async def wait_start(dev):
         await asyncio.sleep(1)
 
 
-async def show_label(dev, text):
-    """Nature of the test in progress, shown on the screen's pill"""
+async def show_label(dev, text, quiet=False):
+    """Nature of the test in progress, shown on the screen's pill. quiet: a
+    measurement follows, the pill is shown PILL_S seconds then hidden (it slows
+    the animations down); a touch anywhere then cancels (diag_pill.h)"""
     if "diag_ui" in dev.services:
+        await dev.ui("quiet", "0")
         await dev.ui("label", text)
+        if quiet:
+            await asyncio.sleep(PILL_S)
+            await dev.ui("quiet", "1")
 
 
 def limit(key):
@@ -350,7 +357,7 @@ async def window(dev, n=2):
 
 async def screens(dev, base):
     print("4. Screens (open, idle load, scroll)", flush=True)
-    await show_label(dev, "PAGES AND SCROLLING")
+    await show_label(dev, "PAGES AND SCROLLING", quiet=True)
     for page in PAGES:
         r = await dev.ui("page", page)
         if not r.get("ok"):
@@ -376,7 +383,7 @@ async def screens(dev, base):
 
 async def actions(dev, base):
     print("5. Actions (reversible, cooking untouched)", flush=True)
-    await show_label(dev, "LANGUAGE, THEME, SNOW, TRANSITIONS")
+    await show_label(dev, "LANGUAGE, THEME, SNOW, TRANSITIONS", quiet=True)
     await asyncio.sleep(1.5)
     # Language FR -> EN -> FR
     if "display_language" in dev.ents:
@@ -471,7 +478,7 @@ def judge_smooth(kind, i, fps, fmax, gmax, loop, draw):
 
 async def smoothness(dev):
     print("6. Smoothness (boot animation and sleep screen, 3 times each)", flush=True)
-    await show_label(dev, "BOOT SMOOTHNESS")
+    await show_label(dev, "BOOT SMOOTHNESS", quiet=True)
     for i in range(1, 4):
         r = await dev.ui("splash", "")
         if not r.get("ok"):
@@ -487,7 +494,7 @@ async def smoothness(dev):
         lo, dr = parse_cpu(st.get("cpu"))
         judge_smooth("splash", i, st.get("m_fps", 0), st.get("m_frame_max_ms", 0), st.get("m_gap_max_ms", 0), lo, dr)
         await asyncio.sleep(4.6)   # end of the animation and of its sound
-    await show_label(dev, "SLEEP SMOOTHNESS")
+    await show_label(dev, "SLEEP SMOOTHNESS", quiet=True)
     for i in range(1, 4):
         await dev.ui("sleep_screen", "")
         await asyncio.sleep(1.0)   # backlight fade over
@@ -517,7 +524,7 @@ MAX_SRAM_LOSS_KB = 4
 async def crazy(dev):
     import random
     print(f"7. Stress test ({CRAZY_SECONDS} s of random navigation)", flush=True)
-    await show_label(dev, "STRESS MODE")
+    await show_label(dev, "STRESS MODE", quiet=True)
     await dev.ui("page", "main")
     await asyncio.sleep(2.5)
     sram0 = (await dev.stats())["sram"]
@@ -608,8 +615,8 @@ async def main():
                 # No pill on the screen while loads and smoothness are measured
                 # (user's request, 2026-12-15): over an animation it makes the
                 # frames up to three times longer (boot animation, 1.2.54).
-                # It comes back for the verdict; no cancel by tap meanwhile.
-                await dev.ui("quiet", "1")
+                # It shows before each part (show_label) and for the verdict;
+                # meanwhile a touch anywhere cancels (request of 2026-12-30).
                 try:
                     await screens(dev, base)
                     await actions(dev, base)

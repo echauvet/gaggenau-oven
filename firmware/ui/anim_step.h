@@ -68,8 +68,9 @@ static inline TextBlink *text_blink_slot_(void *o) {
 
 static inline lv_opa_t opa_step(void *obj, int32_t v, lv_opa_t cur);
 
-// Animation callback body: v = opacity-like value from the animation
-static inline void text_blink(void *o, int32_t v) {
+// Animation callback body: v = opacity-like value from the animation,
+// bg = color behind the text
+static inline void text_blink(void *o, int32_t v, lv_color_t bg) {
   TextBlink *t = text_blink_slot_(o);
   if (t == nullptr) return;
   lv_obj_t *obj = (lv_obj_t *) o;
@@ -78,7 +79,6 @@ static inline void text_blink(void *o, int32_t v) {
   lv_opa_t q = opa_step(o, v, t->q);
   if (q == t->q && lv_color_eq(cur, t->last)) return;
   t->q = q;
-  lv_color_t bg = lv_obj_get_style_bg_color(lv_obj_get_screen(obj), LV_PART_MAIN);
   t->last = lv_color_mix(t->base, bg, q);
   lv_obj_set_style_text_color(obj, t->last, LV_PART_MAIN);
 }

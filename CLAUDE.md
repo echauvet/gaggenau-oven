@@ -51,6 +51,11 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   sources envoyées dans `~/esphome-build/src`, `esphome -s repo_dir ~/esphome-build/src compile four.yaml`, puis
   `four-g.bin` rapatrié et flashé d'ici (`esphome upload four.yaml --device four-g.local --file …`). `validate.py` :
   variable `BUILD_INFO` = copie du `build_info_data.cpp` distant. Compilation locale en secours.
+  Commande compacte : `bash /c/esphb/tools/oven.sh build|flash|check|ship` (`ship` = version + les trois) ; sur la
+  machine, `~/esphome-build/bin/oven-build` compile et lance en parallèle `tests/i18n_check.py --fonts` (colonnes, `%`,
+  doublons, largeur des textes dans les 9 langues ; tableau `ROOM` à compléter pour un texte serré).
+  **Aperçu des pages sans le four** : `venv/bin/python bin/preview.py SORTIE.png fr,de page_main page_timer …` (dessin
+  statique d'après `four.yaml` : mise en page et chevauchements, pas les états dynamiques).
 - Par câble : `--device COM4` (UART CH343 sur le connecteur DEBUG). Nécessaire si l'OTA est cassé
   ou pour mettre à jour le bootloader (flash QIO / caches).
 - Log de compilation dans `flash.log` ; lancer la compile en arrière-plan.
@@ -146,6 +151,17 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   à chaque image (~70/s) — mesuré 40 % du cœur 1 sur l'écran principal. Infos : tableau « CPU par tâche »
   (`task_stats` dans `sysinfo.h`, compteurs FreeRTOS sur 2 s, loopTask scindé en temps de
   rafraîchissement LVGL — `LV_EVENT_REFR_START/READY` — et reste d'ESPHome) ; aussi instrumentation.
+- **Gros doigts, doigts secs, utilisateurs non initiés** (2026-12-30) : `firmware/ui/touch_assist.h` (perte de
+  signal < 50 ms ignorée, 20 px de glissement avant un défilement ; clic sonore aligné, `tap_up_ms`). Ordre des pages :
+  Écran → Son → Thème → Sonde → Wi-Fi → Puissance → Infos (techniques en dernier ; remplace les ordres cités plus haut).
+  Auto-réglage PID : ouvert depuis Puissance ; son icône n'apparaît sur l'écran principal que pendant un essai ou
+  avec un rapport non lu. Mini-icônes de relais visibles seulement en chauffe / refroidissement. Pas de jargon hors
+  d'Infos, « Données reçues » et Puissance (dBm, IP, MAC, trames). Bouton d'Infos « JOURNAL », rouge
+  « DERNIÈRES ERREURS » seulement s'il y a une vraie erreur (`errors_any()`).
+- **Tout test automatique qui pilote l'écran se voit et s'annule** (consigne du 2026-12-30) : pastille bleue
+  avant de commencer, puis rouge « TAP TO CANCEL » ; masquée seulement à l'instant d'une photo ou pendant une mesure
+  (elle réapparaît 3 s avant chaque partie, et un toucher n'importe où annule alors : `diag_pill.h`). Scripts :
+  passer par `wait_start` / `capture` de `tests/screenshots.py`, jamais `quiet` pour toute une série.
 - **`reboot_keep.h`** : courbes d'Infos + journal d'erreurs sauvés dans `on_shutdown` (OTA, REDÉMARRER) et toutes les `snapshot_period_s` en cuisson,
   horodatés NTP (`oven_rebootkeep_v1`) ; journal remis au boot, courbes à la synchro NTP avec le trou
   du redémarrage (abandonnées au-delà de 10 min). Coupure hors cuisson : courbes trop vieilles, abandonnées.
@@ -227,7 +243,8 @@ firmware/               en-têtes C++ inclus par four.yaml (`includes:`), par do
   bt/                   ble_scan.h (sondes, batterie, apprentissage), ble_link.h (connexions),
                         oui.h + oui_table.h (fabricant d'après la MAC)
   ui/                   fast_slide.h, anim_step.h (label_set, opa_step), bl_fade.h, gestures.h,
-                        splash.h, ota_view.h, perf_overlay.h, snow.h, wifi_ui.h, diag_pill.h, order_toast.h
+                        splash.h, ota_view.h, perf_overlay.h, snow.h, wifi_ui.h, diag_pill.h, order_toast.h,
+                        touch_assist.h
   audio/                beep.h, click.h, chime.h (inutilisé)
 esphome_ext/            copies locales de composants ESPHome (font, captive_portal, lvgl_dual_core)
 components/             lvgl_simd_esp32s3 (dessin SIMD)

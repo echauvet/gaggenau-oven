@@ -233,7 +233,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.96"
+    version: "1.2.99"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -254,6 +254,7 @@ esphome:
     - firmware/audio/beep.h
     - firmware/core/sysinfo.h
     - firmware/ui/gestures.h
+    - firmware/ui/touch_assist.h   # touch tolerant to big / dry fingers
     - firmware/oven/resume.h
     - firmware/core/errors.h
     - firmware/oven/charts.h
@@ -450,6 +451,7 @@ esphome:
             // animations on the same period, so simultaneous animations share frames
             lv_timer_set_period(lv_display_get_refr_timer(lv_display_get_default()), LVGL_FRAME_MS);
             lv_timer_set_period(lv_anim_get_timer(), LVGL_FRAME_MS);
+            touch_assist::setup();
             // Timer digits (56 px): LVGL adds font_h / 4 = 16 px of extra draw
             // area around a label (for italic glyphs). Ours never overflow,
             // and that margin overlapped the gauge: each blink of the
@@ -1209,16 +1211,18 @@ touchscreen:
       - lambda: |-
           id(tap_x0) = touch.x;
           id(tap_y0) = touch.y;
-          id(tap_moved) = false;
+          // Signal lost for a moment (dry finger): same press, no second click
+          id(tap_moved) = millis() - id(tap_up_ms) < 80;
           id(tap_screen) = lv_screen_active();
     on_update:
       - lambda: |-
           for (auto &t : touches)
-            if (abs(t.x - id(tap_x0)) + abs(t.y - id(tap_y0)) > 12) id(tap_moved) = true;
+            if (abs(t.x - id(tap_x0)) + abs(t.y - id(tap_y0)) > touch_assist::MOVE_PX) id(tap_moved) = true;
     on_release:
       - if:
           condition:
             lambda: |-
+              id(tap_up_ms) = millis();
               if (id(tap_moved)) return false;
               // No click during the boot splash, nor in the first 4 s: at a
               // power-up (not a software restart) the touch controller starts
@@ -1833,6 +1837,9 @@ globals:
     initial_value: "0"
   - id: tap_y0
     type: int
+    initial_value: "0"
+  - id: tap_up_ms      # last release (a press right after it is the same one)
+    type: uint32_t
     initial_value: "0"
   - id: tap_moved
     type: bool
@@ -3245,7 +3252,10 @@ script:
           // Cooking modes: convection (always on) + grill / bottom heat options (checked)
           lv_obj_set_style_bg_image_recolor(id(ind_fan), A, LV_PART_MAIN);
           for (auto *b : {id(btn_grill), id(btn_bottom)})
+          {
             lv_obj_set_style_bg_image_recolor(b, A, CHK);
+            lv_obj_set_style_border_color(b, A, CHK);
+          }
 
           // Start button
           lv_obj_set_style_bg_color(id(btn_start), D, CHK);
@@ -3374,6 +3384,10 @@ script:
                                id(page_settime)->obj, id(page_wifi)->obj, id(page_wifi_pass)->obj,
                                id(page_settings_menu)->obj, id(page_lang)->obj};
           for (lv_obj_t *p : pages) i18n_relabel(p, from, to);
+          // short mode names: in some languages the same text as another key
+          label_set(id(lbl_m_fan), tr(S_MODE_FAN));
+          label_set(id(lbl_m_grill), tr(S_OVEN_GRILL));
+          label_set(id(lbl_m_bottom), tr(S_MODE_BOTTOM));
           // placeholder texts are not labels: set again
           lv_textarea_set_placeholder_text(id(ta_wp), tr(S_WIFI_PASSWORD));
           // keyboard: AZERTY in French and Alsatian (French keyboards), QWERTY otherwise
@@ -3842,22 +3856,12 @@ script:
                 lv_obj_set_style_image_opa((lv_obj_t *) o, q, LV_PART_MAIN);
             };
             // yellow = autotune report ready, not yet viewed
-            uint32_t color = at_active ? id(accent)
-                          : (id(at_report_unread) ? 0xFFD54A : (id(pid_autotuned) ? 0x5BD69A : 0x3A3F4A));
-            // Report read (and no test running): gray check instead of the icon
+            uint32_t color = at_active ? id(accent) : 0xFFD54A;
             {
-              bool check = id(at_report) && !id(at_report_unread) && !at_active;
-              if (lv_obj_is_hidden(id(lbl_at_check)) == check) {
-                lv_obj_set_hidden(id(lbl_at_check), !check);
-                lv_obj_set_hidden(id(img_autotune), check);
-              }
-            }
-            {
-              bool badge = id(at_report_unread) && !at_active;
-              if (lv_obj_is_hidden(id(badge_report)) == badge) {
-                lv_obj_set_hidden(id(badge_report), !badge);
-                if (badge) lv_obj_move_foreground(id(badge_report));   // in front of the icon
-              }
+              // Nothing to show: no icon (the page is in Settings > Power)
+              bool badge = id(at_report_unread) && !at_active, show = badge || at_active;
+              if (lv_obj_is_hidden(id(btn_autotune)) == show) lv_obj_set_hidden(id(btn_autotune), !show);
+              if (lv_obj_is_hidden(id(badge_report)) == badge) lv_obj_set_hidden(id(badge_report), !badge);
             }
             static uint32_t color_prev = 0xFFFFFFFF;
             static bool was_active = false;
@@ -3904,6 +3908,10 @@ script:
             static bool spinning = false;
             float tv = id(oven_temp).state;
             bool fan_on = id(heating) || (!std::isnan(tv) && tv > (float) ${hot_c});
+            // Relay icons: only while the oven works or cools down
+            for (lv_obj_t *o : {(lv_obj_t *) id(img_relay_convection), (lv_obj_t *) id(img_relay_grill),
+                                (lv_obj_t *) id(img_relay_bottom)})
+              if (lv_obj_is_hidden(o) == fan_on) lv_obj_set_hidden(o, !fan_on);
             if (fan_on && !spinning) {
               spinning = true;
               frames[0] = id(ic_fan_r0)->get_lv_image_dsc();
@@ -4252,6 +4260,18 @@ script:
           EXT_RAM_BSS_ATTR static char err[ERRORS_MAX * ERRORS_LEN + 16];   // in PSRAM
           errors_text(err, sizeof(err));
           label_set(id(lbl_errors), err);
+          {
+            // Button of the log: red "latest errors" only when there are any
+            bool bad = errors_any();
+            label_set(id(lbl_errors_btn), tr(bad ? S_INFO_ERRORS : S_INFO_LOG));
+            static int bad_prev = -1;
+            if (bad != bad_prev) {
+              bad_prev = bad;
+              lv_obj_set_style_bg_color(id(btn_errors), lv_color_hex(bad ? 0x3A1418 : 0x1E222B), LV_PART_MAIN);
+              lv_obj_set_style_border_color(id(btn_errors), lv_color_hex(bad ? 0xFF5A5A : 0x2E333E), LV_PART_MAIN);
+              lv_obj_set_style_text_color(id(lbl_errors_btn), lv_color_hex(bad ? 0xFF5A5A : 0xC9CDD6), LV_PART_MAIN);
+            }
+          }
           if (lv_obj_get_child_count(id(info_changes)) == 0) changes_show(id(info_changes), FW_CHANGES_SHORT);
           id(info_tail_layout).execute();
 
@@ -4307,10 +4327,9 @@ script:
           if (st == ble_probe::NONE) {
             snprintf(d, sizeof(d), "%s", tr(ble_probe::guard_tripped ? S_PROBE_BLE_FAILED : S_PROBE_HINT));
           } else {
-            char mac[18], sig[64];
-            ble_probe::mac_format(pr.saved.mac, mac);
+            char sig[64];
             if (pr.last_seen_ms)
-              snprintf(sig, sizeof(sig), tr(S_FMT_PROBE_SEEN), pr.rssi,
+              snprintf(sig, sizeof(sig), tr(S_FMT_PROBE_SEEN),
                        (unsigned) ((now - pr.last_seen_ms) / 1000));
             else
               snprintf(sig, sizeof(sig), "%s", tr(S_PROBE_NOT_SEEN));
@@ -4324,11 +4343,8 @@ script:
             if (ble_probe::guard_tripped && !ble_probe::monitoring && st != ble_probe::CONNECTED)
               snprintf(d, sizeof(d), "%s", tr(S_PROBE_BLE_FAILED));
             else {
-              // Line 1: name, address (protocol / format found: K1, iBBQ, BTHome v1...)
-              char proto[40] = "";
-              if (pr.fmt != nullptr && pr.fmt[0]) snprintf(proto, sizeof(proto), " (%s)", pr.fmt);
-              snprintf(d, sizeof(d), "%s  %s%s\n%s", pr.saved.name[0] ? pr.saved.name : tr(S_BLE_UNNAMED), mac,
-                       proto, sig);
+              // Line 1: name (address, signal, protocol: received data section)
+              snprintf(d, sizeof(d), "%s\n%s", pr.saved.name[0] ? pr.saved.name : tr(S_BLE_UNNAMED), sig);
             }
           }
           txt(id(lbl_pr_detail), d);
@@ -4451,9 +4467,20 @@ script:
           txt(id(lbl_pr_raw), alarm_line);
           {
             // Received data section: the last frames, newest first
-            EXT_RAM_BSS_ATTR static char fr[ble_probe::FRAMES_N * 130];
-            ble_probe::frames_text(ble_probe::sel, fr, sizeof(fr));
-            txt(id(lbl_pr_frames), fr[0] ? fr : tr(S_PROBE_NO_DATA));
+            // under the address, the signal and the protocol / format found
+            // (K1, iBBQ, BTHome v1...)
+            EXT_RAM_BSS_ATTR static char fr[ble_probe::FRAMES_N * 130 + 80];
+            int n = 0;
+            if (st != ble_probe::NONE) {
+              char mac[18];
+              ble_probe::mac_format(pr.saved.mac, mac);
+              n = snprintf(fr, 80, "%s  %d dBm  %s\n", mac, pr.last_seen_ms ? pr.rssi : 0, pr.fmt != nullptr ? pr.fmt : "");
+              n = std::min(n, 79);
+            }
+            fr[n] = 0;
+            ble_probe::frames_text(ble_probe::sel, fr + n, sizeof(fr) - n);
+            if (!fr[n]) snprintf(fr + n, sizeof(fr) - n, "%s", tr(S_PROBE_NO_DATA));
+            txt(id(lbl_pr_frames), fr);
           }
 
           // Scan: status line, button, device list (tap = pair)
@@ -5042,7 +5069,9 @@ script:
             dt[0] = 0;
           } else if (conn) {
             snprintf(st, sizeof(st), tr(S_FMT_WIFI_CONNECTED), (const char *) ap.ssid);
-            snprintf(dt, sizeof(dt), tr(S_FMT_WIFI_DETAIL), id(ip_txt).state.c_str(), (int) ap.rssi);
+            // Reception in words (IP address and dBm: Info page)
+            int bars = wifi_ui::bars_(ap.rssi);
+            snprintf(dt, sizeof(dt), "%s", tr(bars >= 3 ? S_WIFI_SIG_GOOD : bars == 2 ? S_WIFI_SIG_FAIR : S_WIFI_SIG_LOW));
           } else {
             snprintf(st, sizeof(st), "%s", tr(S_INFO_HA_DISCONNECTED));
             snprintf(dt, sizeof(dt), "%s", tr(S_WIFI_SEARCHING));
@@ -5257,9 +5286,10 @@ script:
           animation: FADE_IN
           time: ${fade_ms}ms
 
-  # "Next page" in the settings order: Display -> Sound -> Theme -> Oven ->
-  # Wi-Fi -> BT probe -> Info (header button or swipe to the left). Wi-Fi
-  # and probe pages reached this way come back to the settings menu.
+  # "Next page" in the settings order, technical pages last: Display ->
+  # Sound -> Theme -> Probe -> Wi-Fi -> Power -> Info (header button or swipe
+  # to the left). Wi-Fi and probe pages reached this way come back to the
+  # settings menu.
   - id: next_to_wifi
     then:
       - lambda: |-
@@ -5274,6 +5304,12 @@ script:
           lv_obj_set_hidden(id(ble_list), true);
           id(update_probe).execute();
           gesture_go(id(page_probe)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
+  - id: next_to_powers
+    then:
+      - lambda: |-
+          id(sub_return) = nullptr;
+          id(apply_powers).execute();
+          gesture_go(id(page_powers)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
   - id: next_to_info
     then:
       - lambda: |-
@@ -5554,6 +5590,7 @@ script:
   # Back to the main screen (fade): Setpoint, Timer, Alert and Autotune pages
   - id: close_subpage
     then:
+      - lambda: id(sub_return) = nullptr;
       - lvgl.page.show:
           id: page_main
           animation: FADE_IN
@@ -5668,8 +5705,8 @@ script:
           snprintf(tx, sizeof(tx),
               tr(S_FMT_ALERT_BODY),
               d ? tr(S_ALERT_SUMMARY_BLOCKED) : tr(S_ALERT_SUMMARY_RESTORED),
-              id(thermo_on), id(thermo_expected), id(thermo_actual), std::isnan(t) ? 0.0f : t, id(setpoint),
               id(setpoint),
+              id(thermo_on), id(thermo_expected), id(thermo_actual), std::isnan(t) ? 0.0f : t, id(setpoint),
               id(probe_real_selected) ? "" : tr(S_ALERT_SIM_NOTE));
           if (strcmp(lv_label_get_text(id(lbl_al_text)), tx) != 0) label_set(id(lbl_al_text), tx);
 
@@ -5928,7 +5965,7 @@ script:
           ESP_LOGW("pid", "Factory PID gains restored");
       - script.execute: update_autotune
 
-  # Opens the Autotune page (tap the top-left icon)
+  # Opens the Autotune page (icon of the main page while a test runs, or Power page)
   - id: open_autotune
     then:
       - lambda: |-
@@ -6103,7 +6140,7 @@ script:
             // Text color faded to the background (opaque glyphs: the snow
             // behind stays hidden; no intermediate layer), max 25 updates/s
             static const lv_anim_exec_xcb_t opa_cb = [](void *o, int32_t v) {
-              text_blink(o, v);   // fades to the background color (anim_step.h)
+              text_blink(o, v, lv_color_hex(0x161920));   // fades to the color of the time card
             };
             static int paused_prev = -1;
             int paused = (!id(heating) && !id(finished) && id(timer_min) > 0) ? 1 : 0;
@@ -7011,8 +7048,16 @@ lvgl:
               - label:
                   id: lbl_arc_sp
                   align: CENTER
-                  y: 44
+                  y: 46
                   text: "180°"
+                  # Pill: shows that it can be touched
+                  bg_color: 0x1E222B
+                  bg_opa: 100%
+                  radius: 18
+                  pad_left: 16
+                  pad_right: 16
+                  pad_top: 5
+                  pad_bottom: 5
                   text_font: txt_s22
                   text_color: 0xFF8A2B
         # ---- Bluetooth probe temperatures (update_probe_icon) ---------------
@@ -7252,33 +7297,38 @@ lvgl:
                   id: page_probe
                   animation: FADE_IN
                   time: ${fade_ms}ms
-        # PID autotune (top left, always visible):
-        #   dark = factory gains, green = gains from an autotune,
-        #   pulsing theme color = autotune running
-        # Tap -> Autotune page. Declared after the gauge area so it
-        # sits on top of it.
+        # PID autotune, top right of the gauge: only while it runs (pulsing theme
+        # color) or when its report waits to be read (yellow + red badge). Its
+        # page is otherwise opened from Settings > Power (update_relays)
         - button:
+            id: btn_autotune
             align: TOP_LEFT
-            x: 1
-            y: 2
-            width: 36
-            height: 36
-            radius: 18
-            ext_click_area: 8
+            x: 206
+            y: 0
+            width: 44
+            height: 44
+            radius: 22
             bg_color: 0x1E222B
             bg_opa: 0%
             border_width: 0
             shadow_width: 0
             pad_all: 0
+            hidden: true
             pressed:
               bg_opa: 100%
             widgets:
+              - image:
+                  id: img_autotune
+                  align: CENTER
+                  src: ic_autotune_s
+                  image_recolor: 0xFFD54A
+                  image_recolor_opa: 100%
               # Red badge: autotune report ready (not viewed)
               - obj:
                   id: badge_report
                   align: TOP_RIGHT
-                  x: -4
-                  y: 5
+                  x: -6
+                  y: 7
                   width: 8
                   height: 8
                   radius: 4
@@ -7288,21 +7338,8 @@ lvgl:
                   clickable: false
                   scrollable: false
                   hidden: true
-              - image:
-                  id: img_autotune
-                  align: CENTER
-                  src: ic_autotune_s
-                  image_recolor: 0x3A3F4A
-                  image_recolor_opa: 100%
-              # Gray check: the autotune report has been read (replaces the icon)
-              - label:
-                  id: lbl_at_check
-                  align: CENTER
-                  text: "\uF00C"
-                  text_font: montserrat_16
-                  text_color: 0x7D8391
-                  hidden: true
             on_click:
+              - lambda: id(sub_return) = nullptr;
               - script.execute: open_autotune
         # Alert (red, blinking): heating is commanded but the
         # temperature doesn't follow (stock thermostat set too low...).
@@ -7310,11 +7347,11 @@ lvgl:
         - button:
             id: btn_alert
             align: TOP_LEFT
-            x: 38
-            y: 2
-            width: 36
-            height: 36
-            radius: 18
+            x: 0
+            y: 0
+            width: 52
+            height: 52
+            radius: 26
             ext_click_area: 8
             bg_color: 0x3A1418
             bg_opa: 0%
@@ -7328,14 +7365,14 @@ lvgl:
               - label:
                   align: CENTER
                   text: "\uF071"
-                  text_font: montserrat_16
+                  text_font: montserrat_24
                   text_color: 0xFF5A5A
             on_click:
               - script.execute: open_alert
         # ---- State, mode, time -----------------------------------------
         - obj:
             x: 258
-            y: 46
+            y: 32
             width: SIZE_CONTENT
             height: 28
             bg_opa: 0%
@@ -7353,9 +7390,9 @@ lvgl:
         - obj:
             id: ind_fan
             x: 256
-            y: 78
+            y: 60
             width: 70
-            height: 52
+            height: 76
             radius: 12
             clickable: false
             scrollable: false
@@ -7369,13 +7406,20 @@ lvgl:
             disabled:
               bg_image_recolor: 0x2A2E36
             widgets:
+              - label:
+                  id: lbl_m_fan
+                  align: BOTTOM_MID
+                  y: -2
+                  text: !lambda "return std::string(tr(S_MODE_FAN));"
+                  text_font: txt_12
+                  text_color: 0xC9CDD6
               - line:
                   id: strike_convection
                   x: 0
                   y: 0
                   points:
-                    - 16,44
-                    - 54,8
+                    - 16,56
+                    - 54,20
                   line_width: 3
                   line_color: 0x7D8391
                   line_rounded: true
@@ -7383,34 +7427,44 @@ lvgl:
         - button:
             id: btn_grill
             x: 329
-            y: 78
+            y: 60
             width: 70
-            height: 52
+            height: 76
             radius: 12
             checkable: true
             pad_all: 0   # strike line centered on the icon
-            bg_opa: 0%
-            border_width: 0
+            # Framed: these two can be touched (convection always runs)
+            bg_color: 0x161920
+            border_width: 2
+            border_color: 0x2E333E
             shadow_width: 0
             bg_image_src: ic_grill
             bg_image_recolor: 0x5A606C
             bg_image_recolor_opa: 100%
             pressed:
-              bg_opa: 0%
+              bg_color: 0x2A2F3A
             checked:
-              bg_opa: 0%
+              bg_color: 0x161920
+              border_color: 0xFFB070   # accent color (apply_theme)
               bg_image_recolor: 0xFFB070
             # Heating element disconnected (power 0 W): icon grayed out and struck
             disabled:
               bg_image_recolor: 0x2A2E36
             widgets:
+              - label:
+                  id: lbl_m_grill
+                  align: BOTTOM_MID
+                  y: -2
+                  text: !lambda "return std::string(tr(S_OVEN_GRILL));"
+                  text_font: txt_12
+                  text_color: 0xC9CDD6
               - line:
                   id: strike_grill
                   x: 0
                   y: 0
                   points:
-                    - 16,44
-                    - 54,8
+                    - 14,54
+                    - 52,18
                   line_width: 3
                   line_color: 0x7D8391
                   line_rounded: true
@@ -7427,34 +7481,44 @@ lvgl:
         - button:
             id: btn_bottom
             x: 402
-            y: 78
+            y: 60
             width: 70
-            height: 52
+            height: 76
             radius: 12
             checkable: true
             pad_all: 0   # strike line centered on the icon
-            bg_opa: 0%
-            border_width: 0
+            # Framed: these two can be touched (convection always runs)
+            bg_color: 0x161920
+            border_width: 2
+            border_color: 0x2E333E
             shadow_width: 0
             bg_image_src: ic_bottom
             bg_image_recolor: 0x5A606C
             bg_image_recolor_opa: 100%
             pressed:
-              bg_opa: 0%
+              bg_color: 0x2A2F3A
             checked:
-              bg_opa: 0%
+              bg_color: 0x161920
+              border_color: 0xFFB070   # accent color (apply_theme)
               bg_image_recolor: 0xFFB070
             # Heating element disconnected (power 0 W): icon grayed out and struck
             disabled:
               bg_image_recolor: 0x2A2E36
             widgets:
+              - label:
+                  id: lbl_m_bottom
+                  align: BOTTOM_MID
+                  y: -2
+                  text: !lambda "return std::string(tr(S_MODE_BOTTOM));"
+                  text_font: txt_12
+                  text_color: 0xC9CDD6
               - line:
                   id: strike_bottom
                   x: 0
                   y: 0
                   points:
-                    - 16,44
-                    - 54,8
+                    - 14,54
+                    - 52,18
                   line_width: 3
                   line_color: 0x7D8391
                   line_rounded: true
@@ -7469,41 +7533,50 @@ lvgl:
                   }
               - script.execute: update_state
 
-        # Time touch area: timer adjustment (behind the texts, opaque when pressed)
+        # Time card: a touch opens the timer adjustment
         - button:
+            id: btn_time
             x: 250
             y: 140
             width: 222
-            height: 98
+            height: 104
+            pad_all: 0
             radius: 14
-            bg_color: 0x1E222B
-            bg_opa: 0%
-            border_width: 0
+            bg_color: 0x161920
+            border_width: 1
+            border_color: 0x2E333E
             shadow_width: 0
             pressed:
-              bg_opa: 100%
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: RIGHT_MID
+                  x: -12
+                  text: "\uF054"
+                  text_font: montserrat_16
+                  text_color: 0x7D8391
             on_click:
               - script.execute: open_timer
         # ---- Time block: timer / ready in / remaining / elapsed / done ----
         - label:
             id: lbl_c_time_title
-            x: 258
-            y: 137
+            x: 262
+            y: 146
             text: !lambda "return std::string(tr(S_TIME_DURATION));"
             text_font: txt_14
             text_color: 0x7D8391
             text_letter_space: 2
         - label:
             id: lbl_c_time
-            x: 252
-            y: 152
+            x: 258
+            y: 157
             text: "00:00"
             text_font: timer_56
             text_color: 0xFFFFFF
         # Expected end time (below the remaining time, only if NTP time is valid)
         - label:
             id: lbl_c_end
-            x: 258
+            x: 262
             y: 222
             text: ""
             text_font: txt_14
@@ -7810,7 +7883,7 @@ lvgl:
                   width: 432
                   long_mode: WRAP
                   text: "-"
-                  text_font: txt_12
+                  text_font: txt_14
                   text_line_space: 3
                   text_color: 0xC9CDD6
         # Ignore: hides the alert icon until the next start
@@ -7868,7 +7941,7 @@ lvgl:
     - id: page_autotune
       on_gesture:
         - lambda: |-
-            if (gesture_dir() == LV_DIR_RIGHT) { id(close_subpage).execute(); }
+            if (gesture_dir() == LV_DIR_RIGHT) { id(close_hub).execute(); }
       bg_color: 0x000000
       bg_grad_dir: NONE
       text_color: 0xE8EAF0
@@ -7894,7 +7967,7 @@ lvgl:
                   text_font: montserrat_16
                   text_color: 0xC9CDD6
             on_click:
-              - script.execute: close_subpage
+              - script.execute: close_hub
         - label:
             x: 70
             y: 16
@@ -7950,20 +8023,20 @@ lvgl:
         - slider:
             id: slider_at_p
             x: 22
-            y: 236
+            y: 234
             width: 272
-            height: 8
+            height: 12
             min_value: 30
             max_value: 100
             value: 70
             bg_color: 0x22262F
             bg_opa: 100%
-            radius: 4
+            radius: 6
             indicator:
               bg_color: 0xFF5E1A
               bg_grad_color: 0xFFB347
               bg_grad_dir: HOR
-              radius: 4
+              radius: 6
             knob:
               bg_color: 0xFFFFFF
               pad_all: 7
@@ -7983,20 +8056,20 @@ lvgl:
         - slider:
             id: slider_at_b
             x: 22
-            y: 286
+            y: 284
             width: 272
-            height: 8
+            height: 12
             min_value: 5
             max_value: 30
             value: 10
             bg_color: 0x22262F
             bg_opa: 100%
-            radius: 4
+            radius: 6
             indicator:
               bg_color: 0xFF5E1A
               bg_grad_color: 0xFFB347
               bg_grad_dir: HOR
-              radius: 4
+              radius: 6
             knob:
               bg_color: 0xFFFFFF
               pad_all: 7
@@ -8106,21 +8179,14 @@ lvgl:
             text_font: txt_16
             text_color: 0xE8EAF0
             text_letter_space: 1
-        - label:
-            align: TOP_RIGHT
-            x: -8
-            y: 20
-            text: !lambda "return std::string(tr(S_SP_HINT));"
-            text_font: txt_12
-            text_color: 0x7D8391
 
         # ---- Value + 1° steps ------------------------------------------------
         - button:
             x: 8
-            y: 70
-            width: 84
-            height: 84
-            radius: 42
+            y: 54
+            width: 88
+            height: 88
+            radius: 44
             bg_color: 0x1E222B
             border_width: 1
             border_color: 0x2E333E
@@ -8138,11 +8204,11 @@ lvgl:
             on_long_press_repeat:
               - script.execute: { id: setpoint_step, delta: -1 }
         - button:
-            x: 388
-            y: 70
-            width: 84
-            height: 84
-            radius: 42
+            x: 384
+            y: 54
+            width: 88
+            height: 88
+            radius: 44
             bg_color: 0x1E222B
             border_width: 1
             border_color: 0x2E333E
@@ -8162,7 +8228,7 @@ lvgl:
         - label:
             id: lbl_sp_val
             align: TOP_MID
-            y: 58
+            y: 42
             text: "180°"
             text_font: big_96
             text_color: 0xFF8A2B
@@ -8170,42 +8236,149 @@ lvgl:
         # ---- Fine slider (1°) ------------------------------------------------
         - label:
             x: 8
-            y: 218
+            y: 223
             text: "${setpoint_min_c}°"
             text_font: txt_12
             text_color: 0x7D8391
         - label:
             align: TOP_RIGHT
             x: -8
-            y: 218
+            y: 223
             text: "${setpoint_max_c}°"
             text_font: txt_12
             text_color: 0x7D8391
         - slider:
             id: slider_sp
             x: 46
-            y: 223
+            y: 224
             width: 388
-            height: 8
+            height: 12
             min_value: ${setpoint_min_c}
             max_value: ${setpoint_max_c}
             value: 180
             bg_color: 0x22262F
             bg_opa: 100%
-            radius: 4
+            radius: 6
             indicator:
               bg_color: 0xFF5E1A
               bg_grad_color: 0xFFB347
               bg_grad_dir: HOR
-              radius: 4
+              radius: 6
             knob:
               bg_color: 0xFFFFFF
-              pad_all: 9
+              pad_all: 10
               shadow_width: 0
               border_width: 2   # ring in the accent color (apply_theme)
               border_color: 0xFF7A1A
             on_value:
               - lambda: id(setpoint_edit) = (int) x;
+              - script.execute: setpoint_show
+
+        # ---- Usual temperatures: one touch (still confirmed by OK) ------------
+        - button:
+            x: 8
+            y: 154
+            width: 86
+            height: 50
+            radius: 16
+            bg_color: 0x1E222B
+            border_width: 1
+            border_color: 0x2E333E
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "160°"
+                  text_font: txt_s22
+                  text_color: 0xE8EAF0
+            on_click:
+              - lambda: id(setpoint_edit) = 160;
+              - script.execute: setpoint_show
+        - button:
+            x: 102
+            y: 154
+            width: 86
+            height: 50
+            radius: 16
+            bg_color: 0x1E222B
+            border_width: 1
+            border_color: 0x2E333E
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "180°"
+                  text_font: txt_s22
+                  text_color: 0xE8EAF0
+            on_click:
+              - lambda: id(setpoint_edit) = 180;
+              - script.execute: setpoint_show
+        - button:
+            x: 197
+            y: 154
+            width: 86
+            height: 50
+            radius: 16
+            bg_color: 0x1E222B
+            border_width: 1
+            border_color: 0x2E333E
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "200°"
+                  text_font: txt_s22
+                  text_color: 0xE8EAF0
+            on_click:
+              - lambda: id(setpoint_edit) = 200;
+              - script.execute: setpoint_show
+        - button:
+            x: 292
+            y: 154
+            width: 86
+            height: 50
+            radius: 16
+            bg_color: 0x1E222B
+            border_width: 1
+            border_color: 0x2E333E
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "220°"
+                  text_font: txt_s22
+                  text_color: 0xE8EAF0
+            on_click:
+              - lambda: id(setpoint_edit) = 220;
+              - script.execute: setpoint_show
+        - button:
+            x: 386
+            y: 154
+            width: 86
+            height: 50
+            radius: 16
+            bg_color: 0x1E222B
+            border_width: 1
+            border_color: 0x2E333E
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "240°"
+                  text_font: txt_s22
+                  text_color: 0xE8EAF0
+            on_click:
+              - lambda: id(setpoint_edit) = 240;
               - script.execute: setpoint_show
 
         # ---- Confirmation ----------------------------------------------------
@@ -8214,8 +8387,8 @@ lvgl:
             align: BOTTOM_MID
             y: -8
             width: 464
-            height: 52
-            radius: 26
+            height: 56
+            radius: 28
             bg_color: 0xFF5E1A
             bg_grad_color: 0xFF9A3C
             bg_grad_dir: HOR
@@ -8225,7 +8398,7 @@ lvgl:
               - label:
                   align: CENTER
                   text: !lambda "return std::string(tr(S_BTN_OK));"
-                  text_font: txt_14
+                  text_font: txt_b16
                   text_color: 0xFFFFFF
                   text_letter_space: 2
             on_click:
@@ -8289,7 +8462,7 @@ lvgl:
         - obj:
             x: 8
             y: 52
-            width: 252
+            width: 236
             height: 196
             radius: 16
             bg_color: 0x161920
@@ -8301,9 +8474,9 @@ lvgl:
             widgets:
               - roller:
                   id: roller_h
-                  x: 20
+                  x: 8
                   y: 38
-                  width: 82
+                  width: 104
                   visible_row_count: 3
                   options:
                     - "0"
@@ -8324,16 +8497,18 @@ lvgl:
                   on_value:
                     - script.execute: timer_summary
               - label:
-                  x: 106
-                  y: 96
-                  text: !lambda "return std::string(tr(S_UNIT_H));"
+                  x: 8
+                  y: 10
+                  width: 104
+                  text_align: CENTER
+                  text: !lambda "return std::string(tr(S_ST_HOUR));"
                   text_font: txt_16
                   text_color: 0x9AA0AD
               - roller:
                   id: roller_m
-                  x: 128
+                  x: 122
                   y: 38
-                  width: 82
+                  width: 104
                   visible_row_count: 3
                   options:
                     - "00"
@@ -8409,19 +8584,21 @@ lvgl:
                   on_value:
                     - script.execute: timer_summary
               - label:
-                  x: 214
-                  y: 96
-                  text: !lambda "return std::string(tr(S_UNIT_MIN));"
+                  x: 122
+                  y: 10
+                  width: 104
+                  text_align: CENTER
+                  text: !lambda "return std::string(tr(S_ST_MINUTE));"
                   text_font: txt_16
                   text_color: 0x9AA0AD
 
-        # ---- Shortcuts -------------------------------------------------------
+        # ---- Shortcuts: few and big (other durations: the rollers) -------------
         - button:
-            x: 268
+            x: 252
             y: 52
-            width: 100
-            height: 46
-            radius: 23
+            width: 106
+            height: 60
+            radius: 18
             bg_color: 0x1E222B
             border_width: 1
             border_color: 0x2E333E
@@ -8432,16 +8609,16 @@ lvgl:
               - label:
                   align: CENTER
                   text: !lambda "return std::string(tr(S_TMR_PRESET_NONE));"
-                  text_font: txt_14
-                  text_color: 0xC9CDD6
+                  text_font: txt_b16
+                  text_color: 0xE8EAF0
             on_click:
               - script.execute: { id: timer_preset, minutes: 0 }
         - button:
-            x: 372
+            x: 366
             y: 52
-            width: 100
-            height: 46
-            radius: 23
+            width: 106
+            height: 60
+            radius: 18
             bg_color: 0x1E222B
             border_width: 1
             border_color: 0x2E333E
@@ -8452,16 +8629,16 @@ lvgl:
               - label:
                   align: CENTER
                   text: !lambda "return std::string(tr(S_TMR_PRESET_10));"
-                  text_font: txt_14
-                  text_color: 0xC9CDD6
+                  text_font: txt_b16
+                  text_color: 0xE8EAF0
             on_click:
               - script.execute: { id: timer_preset, minutes: 10 }
         - button:
-            x: 268
-            y: 102
-            width: 100
-            height: 46
-            radius: 23
+            x: 252
+            y: 120
+            width: 106
+            height: 60
+            radius: 18
             bg_color: 0x1E222B
             border_width: 1
             border_color: 0x2E333E
@@ -8472,16 +8649,16 @@ lvgl:
               - label:
                   align: CENTER
                   text: !lambda "return std::string(tr(S_TMR_PRESET_20));"
-                  text_font: txt_14
-                  text_color: 0xC9CDD6
+                  text_font: txt_b16
+                  text_color: 0xE8EAF0
             on_click:
               - script.execute: { id: timer_preset, minutes: 20 }
         - button:
-            x: 372
-            y: 102
-            width: 100
-            height: 46
-            radius: 23
+            x: 366
+            y: 120
+            width: 106
+            height: 60
+            radius: 18
             bg_color: 0x1E222B
             border_width: 1
             border_color: 0x2E333E
@@ -8492,16 +8669,16 @@ lvgl:
               - label:
                   align: CENTER
                   text: !lambda "return std::string(tr(S_TMR_PRESET_30));"
-                  text_font: txt_14
-                  text_color: 0xC9CDD6
+                  text_font: txt_b16
+                  text_color: 0xE8EAF0
             on_click:
               - script.execute: { id: timer_preset, minutes: 30 }
         - button:
-            x: 268
-            y: 152
-            width: 100
-            height: 46
-            radius: 23
+            x: 252
+            y: 188
+            width: 106
+            height: 60
+            radius: 18
             bg_color: 0x1E222B
             border_width: 1
             border_color: 0x2E333E
@@ -8512,16 +8689,16 @@ lvgl:
               - label:
                   align: CENTER
                   text: !lambda "return std::string(tr(S_TMR_PRESET_45));"
-                  text_font: txt_14
-                  text_color: 0xC9CDD6
+                  text_font: txt_b16
+                  text_color: 0xE8EAF0
             on_click:
               - script.execute: { id: timer_preset, minutes: 45 }
         - button:
-            x: 372
-            y: 152
-            width: 100
-            height: 46
-            radius: 23
+            x: 366
+            y: 188
+            width: 106
+            height: 60
+            radius: 18
             bg_color: 0x1E222B
             border_width: 1
             border_color: 0x2E333E
@@ -8532,50 +8709,10 @@ lvgl:
               - label:
                   align: CENTER
                   text: !lambda "return std::string(tr(S_TMR_PRESET_60));"
-                  text_font: txt_14
-                  text_color: 0xC9CDD6
+                  text_font: txt_b16
+                  text_color: 0xE8EAF0
             on_click:
               - script.execute: { id: timer_preset, minutes: 60 }
-        - button:
-            x: 268
-            y: 202
-            width: 100
-            height: 46
-            radius: 23
-            bg_color: 0x1E222B
-            border_width: 1
-            border_color: 0x2E333E
-            shadow_width: 0
-            pressed:
-              bg_color: 0x2A2F3A
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_TMR_PRESET_90));"
-                  text_font: txt_14
-                  text_color: 0xC9CDD6
-            on_click:
-              - script.execute: { id: timer_preset, minutes: 90 }
-        - button:
-            x: 372
-            y: 202
-            width: 100
-            height: 46
-            radius: 23
-            bg_color: 0x1E222B
-            border_width: 1
-            border_color: 0x2E333E
-            shadow_width: 0
-            pressed:
-              bg_color: 0x2A2F3A
-            widgets:
-              - label:
-                  align: CENTER
-                  text: !lambda "return std::string(tr(S_TMR_PRESET_120));"
-                  text_font: txt_14
-                  text_color: 0xC9CDD6
-            on_click:
-              - script.execute: { id: timer_preset, minutes: 120 }
 
         # ---- Summary + confirmation ------------------------------------------
         - label:
@@ -8587,11 +8724,11 @@ lvgl:
             text_color: 0xC9CDD6
         - button:
             id: btn_timer_confirm
-            x: 268
-            y: 260
-            width: 204
-            height: 52
-            radius: 26
+            x: 252
+            y: 256
+            width: 220
+            height: 56
+            radius: 28
             bg_color: 0xFF5E1A
             bg_grad_color: 0xFF9A3C
             bg_grad_dir: HOR
@@ -8601,7 +8738,7 @@ lvgl:
               - label:
                   align: CENTER
                   text: !lambda "return std::string(tr(S_BTN_OK));"
-                  text_font: txt_14
+                  text_font: txt_b16
                   text_color: 0xFFFFFF
                   text_letter_space: 2
             on_click:
@@ -8628,7 +8765,7 @@ lvgl:
               id(sub_return) = nullptr;
               gesture_go(p, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
             }
-            else if (d == LV_DIR_LEFT) { id(next_to_probe).execute(); }
+            else if (d == LV_DIR_LEFT) { id(next_to_powers).execute(); }
       bg_color: 0x000000
       bg_grad_dir: NONE
       text_color: 0xE8EAF0
@@ -8689,7 +8826,7 @@ lvgl:
               bg_color: 0x2A2F3A
             widgets:
               - label:
-                  text: !lambda "return std::string(tr(S_MENU_BT));"
+                  text: !lambda "return std::string(tr(S_SET_TAB_OVEN));"
                   text_font: txt_14
                   text_color: 0xC9CDD6
               - label:
@@ -8697,7 +8834,7 @@ lvgl:
                   text_font: montserrat_16
                   text_color: 0xC9CDD6
             on_click:
-              - script.execute: next_to_probe
+              - script.execute: next_to_powers
         # ---- Network in use --------------------------------------------------
         - obj:
             x: 8
@@ -9249,7 +9386,7 @@ lvgl:
       widgets:
         - label:
             align: TOP_MID
-            y: 8
+            y: 4
             text: !lambda "return std::string(tr(S_SETTIME_TITLE));"
             text_font: txt_16
             text_color: 0xE8EAF0
@@ -9258,7 +9395,7 @@ lvgl:
         - label:
             id: lbl_st_note
             align: TOP_MID
-            y: 30
+            y: 24
             width: 460
             height: 16   # one line (cut with "..." if longer)
             long_mode: DOT
@@ -9269,7 +9406,7 @@ lvgl:
         # Five columns: day, month, year | hour : minute; caption, up, value, down
         - label:
             x: 10
-            y: 52
+            y: 42
             width: 70
             text_align: CENTER
             text: !lambda "return std::string(tr(S_ST_DAY));"
@@ -9277,9 +9414,9 @@ lvgl:
             text_color: 0x7D8391
         - button:
             x: 10
-            y: 70
+            y: 58
             width: 70
-            height: 42
+            height: 52
             radius: 14
             bg_color: 0x1E222B
             border_width: 0
@@ -9307,9 +9444,9 @@ lvgl:
             text_align: CENTER
         - button:
             x: 10
-            y: 176
+            y: 170
             width: 70
-            height: 42
+            height: 52
             radius: 14
             bg_color: 0x1E222B
             border_width: 0
@@ -9328,7 +9465,7 @@ lvgl:
               - script.execute: { id: settime_step, field: 0, delta: -1 }
         - label:
             x: 86
-            y: 52
+            y: 42
             width: 70
             text_align: CENTER
             text: !lambda "return std::string(tr(S_ST_MONTH));"
@@ -9336,9 +9473,9 @@ lvgl:
             text_color: 0x7D8391
         - button:
             x: 86
-            y: 70
+            y: 58
             width: 70
-            height: 42
+            height: 52
             radius: 14
             bg_color: 0x1E222B
             border_width: 0
@@ -9366,9 +9503,9 @@ lvgl:
             text_align: CENTER
         - button:
             x: 86
-            y: 176
+            y: 170
             width: 70
-            height: 42
+            height: 52
             radius: 14
             bg_color: 0x1E222B
             border_width: 0
@@ -9387,7 +9524,7 @@ lvgl:
               - script.execute: { id: settime_step, field: 1, delta: -1 }
         - label:
             x: 162
-            y: 52
+            y: 42
             width: 104
             text_align: CENTER
             text: !lambda "return std::string(tr(S_ST_YEAR));"
@@ -9395,9 +9532,9 @@ lvgl:
             text_color: 0x7D8391
         - button:
             x: 162
-            y: 70
+            y: 58
             width: 104
-            height: 42
+            height: 52
             radius: 14
             bg_color: 0x1E222B
             border_width: 0
@@ -9425,9 +9562,9 @@ lvgl:
             text_align: CENTER
         - button:
             x: 162
-            y: 176
+            y: 170
             width: 104
-            height: 42
+            height: 52
             radius: 14
             bg_color: 0x1E222B
             border_width: 0
@@ -9446,7 +9583,7 @@ lvgl:
               - script.execute: { id: settime_step, field: 2, delta: -1 }
         - label:
             x: 292
-            y: 52
+            y: 42
             width: 82
             text_align: CENTER
             text: !lambda "return std::string(tr(S_ST_HOUR));"
@@ -9454,9 +9591,9 @@ lvgl:
             text_color: 0x7D8391
         - button:
             x: 292
-            y: 70
+            y: 58
             width: 82
-            height: 42
+            height: 52
             radius: 14
             bg_color: 0x1E222B
             border_width: 0
@@ -9484,9 +9621,9 @@ lvgl:
             text_align: CENTER
         - button:
             x: 292
-            y: 176
+            y: 170
             width: 82
-            height: 42
+            height: 52
             radius: 14
             bg_color: 0x1E222B
             border_width: 0
@@ -9505,7 +9642,7 @@ lvgl:
               - script.execute: { id: settime_step, field: 3, delta: -1 }
         - label:
             x: 390
-            y: 52
+            y: 42
             width: 82
             text_align: CENTER
             text: !lambda "return std::string(tr(S_ST_MINUTE));"
@@ -9513,9 +9650,9 @@ lvgl:
             text_color: 0x7D8391
         - button:
             x: 390
-            y: 70
+            y: 58
             width: 82
-            height: 42
+            height: 52
             radius: 14
             bg_color: 0x1E222B
             border_width: 0
@@ -9543,9 +9680,9 @@ lvgl:
             text_align: CENTER
         - button:
             x: 390
-            y: 176
+            y: 170
             width: 82
-            height: 42
+            height: 52
             radius: 14
             bg_color: 0x1E222B
             border_width: 0
@@ -9803,8 +9940,8 @@ lvgl:
                   animation: FADE_IN
                   time: ${fade_ms}ms
         - button:
-            x: 361
-            y: 62
+            x: 245
+            y: 186
             width: 106
             height: 114
             radius: 18
@@ -9845,7 +9982,7 @@ lvgl:
                   animation: FADE_IN
                   time: ${fade_ms}ms
         - button:
-            x: 13
+            x: 129
             y: 186
             width: 106
             height: 114
@@ -9884,7 +10021,7 @@ lvgl:
               - lambda: id(sub_return) = id(page_settings_menu)->obj;
               - script.execute: wifi_open
         - button:
-            x: 129
+            x: 13
             y: 186
             width: 106
             height: 114
@@ -9930,8 +10067,8 @@ lvgl:
                   time: ${fade_ms}ms
         # Date and time (for an oven that never gets network time)
         - button:
-            x: 245
-            y: 186
+            x: 361
+            y: 62
             width: 106
             height: 114
             radius: 18
@@ -10125,20 +10262,20 @@ lvgl:
               - slider:
                   id: slider_bright
                   x: 30
-                  y: 58
+                  y: 56
                   width: 404
-                  height: 8
+                  height: 12
                   min_value: 10
                   max_value: 100
                   value: 100
                   bg_color: 0x22262F
                   bg_opa: 100%
-                  radius: 4
+                  radius: 6
                   indicator:
                     bg_color: 0xFF5E1A
                     bg_grad_color: 0xFFB347
                     bg_grad_dir: HOR
-                    radius: 4
+                    radius: 6
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
@@ -10186,20 +10323,20 @@ lvgl:
               - slider:
                   id: slider_sens
                   x: 30
-                  y: 58
+                  y: 56
                   width: 404
-                  height: 8
+                  height: 12
                   min_value: 1
                   max_value: 10
                   value: 5
                   bg_color: 0x22262F
                   bg_opa: 100%
-                  radius: 4
+                  radius: 6
                   indicator:
                     bg_color: 0xFF5E1A
                     bg_grad_color: 0xFFB347
                     bg_grad_dir: HOR
-                    radius: 4
+                    radius: 6
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
@@ -10406,20 +10543,20 @@ lvgl:
               - slider:
                   id: slider_vol_chime
                   x: 30
-                  y: 38
+                  y: 36
                   width: 326
-                  height: 8
+                  height: 12
                   min_value: 0
                   max_value: 100
                   value: 70
                   bg_color: 0x22262F
                   bg_opa: 100%
-                  radius: 4
+                  radius: 6
                   indicator:
                     bg_color: 0xFF5E1A
                     bg_grad_color: 0xFFB347
                     bg_grad_dir: HOR
-                    radius: 4
+                    radius: 6
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
@@ -10488,20 +10625,20 @@ lvgl:
               - slider:
                   id: slider_vol_done
                   x: 30
-                  y: 38
+                  y: 36
                   width: 326
-                  height: 8
+                  height: 12
                   min_value: 0
                   max_value: 100
                   value: 80
                   bg_color: 0x22262F
                   bg_opa: 100%
-                  radius: 4
+                  radius: 6
                   indicator:
                     bg_color: 0xFF5E1A
                     bg_grad_color: 0xFFB347
                     bg_grad_dir: HOR
-                    radius: 4
+                    radius: 6
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
@@ -10570,20 +10707,20 @@ lvgl:
               - slider:
                   id: slider_vol_click
                   x: 30
-                  y: 38
+                  y: 36
                   width: 326
-                  height: 8
+                  height: 12
                   min_value: 0
                   max_value: 100
                   value: 80
                   bg_color: 0x22262F
                   bg_opa: 100%
-                  radius: 4
+                  radius: 6
                   indicator:
                     bg_color: 0xFF5E1A
                     bg_grad_color: 0xFFB347
                     bg_grad_dir: HOR
-                    radius: 4
+                    radius: 6
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
@@ -10651,20 +10788,20 @@ lvgl:
               - slider:
                   id: slider_vol_splash
                   x: 30
-                  y: 38
+                  y: 36
                   width: 326
-                  height: 8
+                  height: 12
                   min_value: 0
                   max_value: 100
                   value: 80
                   bg_color: 0x22262F
                   bg_opa: 100%
-                  radius: 4
+                  radius: 6
                   indicator:
                     bg_color: 0xFF5E1A
                     bg_grad_color: 0xFFB347
                     bg_grad_dir: HOR
-                    radius: 4
+                    radius: 6
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
@@ -10696,7 +10833,7 @@ lvgl:
         - lambda: |-
             lv_dir_t d = gesture_dir();
             if (d == LV_DIR_RIGHT) { gesture_go(id(page_settings_menu)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT); }
-            else if (d == LV_DIR_LEFT) { id(apply_powers).execute(); gesture_go(id(page_powers)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT); }
+            else if (d == LV_DIR_LEFT) { id(next_to_probe).execute(); }
             else if (d == LV_DIR_TOP) { gesture_go(id(page_main)->obj, LV_SCREEN_LOAD_ANIM_OUT_TOP); }
       bg_color: 0x000000
       bg_grad_dir: NONE
@@ -10761,7 +10898,7 @@ lvgl:
               bg_color: 0x2A2F3A
             widgets:
               - label:
-                  text: !lambda "return std::string(tr(S_SET_TAB_OVEN));"
+                  text: !lambda "return std::string(tr(S_MENU_BT));"
                   text_font: txt_14
                   text_color: 0xC9CDD6
               - label:
@@ -10769,7 +10906,7 @@ lvgl:
                   text_font: montserrat_16
                   text_color: 0xC9CDD6
             on_click:
-              - lambda: id(apply_powers).execute(); gesture_go(id(page_powers)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
+              - script.execute: next_to_probe
 
         - obj:
             x: 8
@@ -10974,7 +11111,7 @@ lvgl:
         - lambda: |-
             lv_dir_t d = gesture_dir();
             if (d == LV_DIR_RIGHT) { gesture_go(id(page_settings_menu)->obj, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT); }
-            else if (d == LV_DIR_LEFT) { id(next_to_wifi).execute(); }
+            else if (d == LV_DIR_LEFT) { id(next_to_info).execute(); }
             else if (d == LV_DIR_TOP) { gesture_go(id(page_main)->obj, LV_SCREEN_LOAD_ANIM_OUT_TOP); }
       bg_color: 0x000000
       bg_grad_dir: NONE
@@ -11039,7 +11176,7 @@ lvgl:
               bg_color: 0x2A2F3A
             widgets:
               - label:
-                  text: !lambda "return std::string(tr(S_MENU_WIFI));"
+                  text: !lambda "return std::string(tr(S_SET_TAB_INFO));"
                   text_font: txt_14
                   text_color: 0xC9CDD6
               - label:
@@ -11047,7 +11184,32 @@ lvgl:
                   text_font: montserrat_16
                   text_color: 0xC9CDD6
             on_click:
-              - script.execute: next_to_wifi
+              - script.execute: next_to_info
+
+        # PID autotune (technical page): comes back here
+        - button:
+            align: TOP_RIGHT
+            x: -112
+            y: 4
+            width: SIZE_CONTENT
+            height: 42
+            radius: 21
+            pad_left: 16
+            pad_right: 16
+            bg_color: 0x1E222B
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            widgets:
+              - label:
+                  align: CENTER
+                  text: !lambda "return std::string(tr(S_AT_TITLE));"
+                  text_font: txt_14
+                  text_color: 0xC9CDD6
+            on_click:
+              - lambda: id(sub_return) = id(page_powers)->obj;
+              - script.execute: open_autotune
 
         - obj:
             x: 8
@@ -11078,20 +11240,20 @@ lvgl:
               - slider:
                   id: slider_p_convection
                   x: 30
-                  y: 42
+                  y: 40
                   width: 404
-                  height: 8
+                  height: 12
                   min_value: 0
                   max_value: 2500
                   value: 2200
                   bg_color: 0x22262F
                   bg_opa: 100%
-                  radius: 4
+                  radius: 6
                   indicator:
                     bg_color: 0xFF5E1A
                     bg_grad_color: 0xFFB347
                     bg_grad_dir: HOR
-                    radius: 4
+                    radius: 6
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
@@ -11122,20 +11284,20 @@ lvgl:
               - slider:
                   id: slider_p_grill
                   x: 30
-                  y: 100
+                  y: 98
                   width: 404
-                  height: 8
+                  height: 12
                   min_value: 0
                   max_value: 2500
                   value: 0
                   bg_color: 0x22262F
                   bg_opa: 100%
-                  radius: 4
+                  radius: 6
                   indicator:
                     bg_color: 0xFF5E1A
                     bg_grad_color: 0xFFB347
                     bg_grad_dir: HOR
-                    radius: 4
+                    radius: 6
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
@@ -11166,20 +11328,20 @@ lvgl:
               - slider:
                   id: slider_p_bottom
                   x: 30
-                  y: 158
+                  y: 156
                   width: 404
-                  height: 8
+                  height: 12
                   min_value: 0
                   max_value: 2500
                   value: 1200
                   bg_color: 0x22262F
                   bg_opa: 100%
-                  radius: 4
+                  radius: 6
                   indicator:
                     bg_color: 0xFF5E1A
                     bg_grad_color: 0xFFB347
                     bg_grad_dir: HOR
-                    radius: 4
+                    radius: 6
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
@@ -11210,20 +11372,20 @@ lvgl:
               - slider:
                   id: slider_t_min
                   x: 30
-                  y: 216
+                  y: 214
                   width: 404
-                  height: 8
+                  height: 12
                   min_value: 2
                   max_value: 10
                   value: 10
                   bg_color: 0x22262F
                   bg_opa: 100%
-                  radius: 4
+                  radius: 6
                   indicator:
                     bg_color: 0xFF5E1A
                     bg_grad_color: 0xFFB347
                     bg_grad_dir: HOR
-                    radius: 4
+                    radius: 6
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 8
@@ -11259,7 +11421,7 @@ lvgl:
               id(sub_return) = nullptr;
               gesture_go(p, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
             }
-            else if (d == LV_DIR_LEFT) { id(next_to_info).execute(); }
+            else if (d == LV_DIR_LEFT) { id(next_to_wifi).execute(); }
       bg_color: 0x000000
       bg_grad_dir: NONE
       text_color: 0xE8EAF0
@@ -11299,7 +11461,7 @@ lvgl:
         - button:
             id: btn_pr_slot1
             align: TOP_RIGHT
-            x: -206
+            x: -216
             y: 4
             width: 50
             height: 42
@@ -11327,7 +11489,7 @@ lvgl:
         - button:
             id: btn_pr_slot2
             align: TOP_RIGHT
-            x: -150
+            x: -160
             y: 4
             width: 50
             height: 42
@@ -11355,7 +11517,7 @@ lvgl:
         - button:
             id: btn_pr_slot3
             align: TOP_RIGHT
-            x: -94
+            x: -104
             y: 4
             width: 50
             height: 42
@@ -11405,7 +11567,7 @@ lvgl:
               bg_color: 0x2A2F3A
             widgets:
               - label:
-                  text: !lambda "return std::string(tr(S_SET_TAB_INFO));"
+                  text: !lambda "return std::string(tr(S_MENU_WIFI));"
                   text_font: txt_14
                   text_color: 0xC9CDD6
               - label:
@@ -11413,7 +11575,7 @@ lvgl:
                   text_font: montserrat_16
                   text_color: 0xC9CDD6
             on_click:
-              - script.execute: next_to_info
+              - script.execute: next_to_wifi
 
         # ---- Content under the fixed header: only this box scrolls, so a
         # scroll step redraws 480 x 272 px with the objects in it, not the whole
@@ -12227,19 +12389,19 @@ lvgl:
               - slider:
                   id: sl_probe_timeout
                   x: 26
-                  y: 402
+                  y: 400
                   width: 396
-                  height: 8
+                  height: 12
                   ext_click_area: 12
                   min_value: 1
                   max_value: 30
                   value: 12
                   bg_color: 0x22262F
                   bg_opa: 100%
-                  radius: 4
+                  radius: 6
                   indicator:
                     bg_color: 0x5A9BFF
-                    radius: 4
+                    radius: 6
                   knob:
                     bg_color: 0xFFFFFF
                     pad_all: 6
@@ -12593,8 +12755,9 @@ lvgl:
                     bg_color: 0x2A2F3A
                   widgets:
                     - label:
+                        id: lbl_errors_btn
                         align: CENTER
-                        text: !lambda "return std::string(tr(S_INFO_ERRORS));"
+                        text: !lambda "return std::string(tr(S_INFO_LOG));"
                         text_font: txt_12
                         text_color: 0xC9CDD6
                         text_letter_space: 2

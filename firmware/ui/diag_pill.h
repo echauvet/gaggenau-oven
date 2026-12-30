@@ -48,7 +48,8 @@ static std::string label_;   // nature of the test in progress, given by validat
 // Nature of the test in progress, shown in the pill ("" = generic text)
 static inline void set_label(const std::string &label) { label_ = label; }
 
-// Quiet mode (diag_ui "quiet" 1 / 0): no pill at all, for screenshots
+// Quiet mode (diag_ui "quiet" 1 / 0): no pill over the screen (instant of a
+// screenshot, measurements). A touch anywhere then cancels the run
 static bool quiet_ = false;
 
 static void hide_() {
@@ -142,6 +143,13 @@ static void build_() {
   lv_obj_add_event_cb(pill_, event_, LV_EVENT_PRESSED, nullptr);
   lv_obj_add_event_cb(pill_, event_, LV_EVENT_PRESSING, nullptr);
   lv_obj_add_event_cb(pill_, event_, LV_EVENT_CLICKED, nullptr);
+  lv_indev_t *touch = lv_indev_get_next(nullptr);
+  if (touch != nullptr)
+    lv_indev_add_event_cb(touch, [](lv_event_t *) {
+      if (!quiet_ || state_ != RUNNING) return;
+      cancelled_ = true;
+      state_ = IDLE;
+    }, LV_EVENT_PRESSED, nullptr);
   // Running and no call for 15 s (script stopped): hidden, cancellation
   // forgotten. A finished run's verdict stays until it is tapped.
   lv_timer_create([](lv_timer_t *) {
@@ -151,6 +159,7 @@ static void build_() {
         hide_();
       }
       cancelled_ = false;
+      quiet_ = false;   // a script stopped while quiet: touches are free again
     }
   }, 1000, nullptr);
 }

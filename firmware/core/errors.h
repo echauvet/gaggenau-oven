@@ -52,6 +52,24 @@ static inline void errors_add(const char *stamp, uint8_t level, const char *tag,
   taskEXIT_CRITICAL(&errors_mux);
 }
 
+// At least one real error in the log (not only warnings). The level is read
+// from the tag of the line ("<time> ERR ..."), kept across a restart; the tag
+// is in the language of the moment it was logged.
+static inline bool errors_any() {
+  bool found = false;
+  taskENTER_CRITICAL(&errors_mux);
+  for (int i = 0; i < errors_n && !found; i++) {
+    const char *t = strchr(errors_buf[(errors_head - 1 - i + ERRORS_MAX) % ERRORS_MAX], ' ');
+    for (int l = 0; t != nullptr && l < LANG_COUNT && !found; l++) {
+      const char *tag = I18N_TABLES[l][S_ERR_TAG_ERROR];
+      size_t n = strlen(tag);
+      found = strncmp(t + 1, tag, n) == 0 && t[1 + n] == ' ';
+    }
+  }
+  taskEXIT_CRITICAL(&errors_mux);
+  return found;
+}
+
 // Multi-line text, most recent first (n > 0)
 static inline void errors_text(char *out, size_t n) {
   EXT_RAM_BSS_ATTR static char copy[ERRORS_MAX][ERRORS_LEN];   // in PSRAM; loop task only
