@@ -9,7 +9,7 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.12.1-blue.svg)](https://esphome.io)
 [![LVGL](https://img.shields.io/badge/LVGL-9.6-orange.svg)](https://lvgl.io)
 [![Languages](https://img.shields.io/badge/languages-9-lightgrey.svg)](#screens)
-[![Version](https://img.shields.io/badge/firmware-1.3.3-purple.svg)](#development)
+[![Version](https://img.shields.io/badge/firmware-1.3.4-purple.svg)](#development)
 
 <img src="docs/images/main.png" width="640" alt="Main screen while cooking: oven at 158.6 degrees out of a 160 degree target on a large orange gauge, hot air and bottom heat on, 34 minutes 31 left, Bluetooth probe tip at 20.7 degrees, and an orange STOP button.">
 

@@ -6,7 +6,7 @@
   icons/spectrum.png   : rainbow bar for the free-color slider
   icons/bottom_v*.png  : bottom element heating, animated heat waves, 6 frames
   icons/grill_v*.png   : grill heating, animated heat waves, 6 frames
-  icons/fan_r*.png     : convection, rotating fan, 8 positions
+  icons/fan_r*.png     : convection, rotating fan, 4 positions
   icons/blades_r*.png  : same fan without the circle
   icons/flake_*.png    : snowflakes (soft and crystal, + 12 rotation frames) for the Christmas theme
   icons/autotune_s.png : PID autotune, sparkles (top bar, 18 px)
@@ -65,12 +65,12 @@ def fan(offset=0.0, ring=True):
 
 def fan_icons():
     save(fan(), "fan.png")
-    # Rotating fan: 8 blade positions over 120 deg (3 blades -> the pattern
+    # Rotating fan: 4 blade positions over 120 deg (3 blades -> the pattern
     # repeats every 120 deg), drawn large then downscaled: smooth rotation with
     # a perfectly still circle (no LVGL image rotation, which jitters)
-    for k in range(8):
-        save(fan(-k * 15.0), f"fan_r{k}.png")
-        save(fan(-k * 15.0, ring=False), f"blades_r{k}.png")
+    for k in range(4):
+        save(fan(-k * 30.0), f"fan_r{k}.png")
+        save(fan(-k * 30.0, ring=False), f"blades_r{k}.png")
 
 
 def grill():
