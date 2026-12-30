@@ -9,6 +9,8 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Languages: English, Alsatian, French and German first.",
+    "- Info: PID demand curve gray again, like its legend.",
     "- Info: answers at once while cooking (charts drawn 20x faster).",
     "- Info: charts and energy first, technical details below.",
     "- PID autotune: - / + buttons instead of sliders.",
