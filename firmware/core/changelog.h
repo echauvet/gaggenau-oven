@@ -8,6 +8,8 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Info: the version changes are available from a separate button.",
+    "- Info: the full lower area is now available for scrolling.",
     "- Info: reset and restart actions are now side by side at the end of the scroll.",
     "- Fix: abnormal rapid tip jumps are ignored for 4 minutes from the tip reading alone, regardless of oven state.",
     "- Built with ESPHome 2026.12.1 and ESP-IDF 6.1.1 (was 2026.11.3 / 5.5.6); a little more free internal RAM.",

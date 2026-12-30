@@ -230,7 +230,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.79"
+    version: "1.2.83"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -4227,7 +4227,10 @@ script:
           lv_obj_update_layout(id(lbl_errors));
           lv_obj_align_to(id(lbl_changes_t), id(lbl_errors), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
           lv_obj_align_to(id(info_changes), id(lbl_changes_t), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 6);
-          lv_obj_align_to(id(info_actions), id(info_changes), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
+          if (lv_obj_is_visible(id(info_changes)))
+            lv_obj_align_to(id(info_actions), id(info_changes), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
+          else
+            lv_obj_align_to(id(info_actions), id(lbl_changes_t), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
 
   # ---- Bluetooth probe page (ble_scan.h) ---------------------------------------
   # State of the paired probe, temperatures, raw data, scan and device list
@@ -11978,7 +11981,7 @@ lvgl:
             x: 8
             y: 52
             width: 464
-            height: 142
+            height: 268
             radius: 16
             bg_color: 0x161920
             border_width: 1
@@ -12530,14 +12533,34 @@ lvgl:
                   text_color: 0x9AA0AD
               # ---- Main changes of this release (changelog.h, in English) ----
               # Placed under the errors (their height varies: update_info)
-              - label:
+              - button:
                   id: lbl_changes_t
                   x: 16
                   y: 1446
-                  text: !lambda "return std::string(tr(S_INFO_CHANGES));"
-                  text_font: txt_12
-                  text_color: 0x5A606C
-                  text_letter_space: 3
+                  width: 432
+                  height: 34
+                  radius: 17
+                  bg_color: 0x1E222B
+                  border_width: 1
+                  border_color: 0x2E333E
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x2A2F3A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: !lambda "return std::string(tr(S_INFO_CHANGES));"
+                        text_font: txt_12
+                        text_color: 0xC9CDD6
+                        text_letter_space: 2
+                  on_click:
+                    - lambda: |-
+                        bool show = lv_obj_is_visible(id(info_changes));
+                        lv_obj_set_hidden(id(info_changes), show);
+                        if (show)
+                          lv_obj_align_to(id(info_actions), id(lbl_changes_t), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
+                        else
+                          lv_obj_align_to(id(info_actions), id(info_changes), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
               # One label per entry (changes_fill, filled by update_info): a
               # single 13 KB label had its line breaks re-walked from the top
               # for every drawn chunk (70 % of a core while scrolling). The
@@ -12548,6 +12571,7 @@ lvgl:
                   y: 1464
                   width: 432
                   height: SIZE_CONTENT
+                  hidden: true
                   pad_all: 0
                   radius: 0
                   bg_opa: TRANSP
@@ -12594,7 +12618,7 @@ lvgl:
                           - label:
                               id: lbl_reset
                               align: CENTER
-                              width: 190
+                              width: 208
                               long_mode: CLIP
                               text: !lambda "return std::string(tr(S_RESET_ALL));"
                               text_font: txt_12
