@@ -9,6 +9,9 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Start and OK buttons: solid color, no more visible bands.",
+    "- Main screen: bigger temperature, time left and clock.",
+    "- Top bar: Wi-Fi and Home Assistant icons only when lost.",
     "- Main screen: smaller gauge, more room for modes and timer.",
     "- Power page: big - / + buttons for each heating element.",
     "- Main screen: convection can be switched off (grill or bottom only).",

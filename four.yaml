@@ -233,7 +233,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.107"
+    version: "1.2.109"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -472,7 +472,7 @@ esphome:
                               {id(ic_bottom_v0)->get_lv_image_dsc(), id(ic_bottom_v1)->get_lv_image_dsc(),
                                 id(ic_bottom_v2)->get_lv_image_dsc(), id(ic_bottom_v3)->get_lv_image_dsc(),
                                 id(ic_bottom_v4)->get_lv_image_dsc(), id(ic_bottom_v5)->get_lv_image_dsc()});
-            // Timer digits (56 px): LVGL adds font_h / 4 = 16 px of extra draw
+            // Timer digits (68 px): LVGL adds font_h / 4 = 20 px of extra draw
             // area around a label (for italic glyphs). Ours never overflow,
             // and that margin overlapped the gauge: each blink of the
             // paused timer redrew both arcs. Margin forced to 0.
@@ -2654,11 +2654,13 @@ sensor:
           id: arc_current
           value: !lambda return x;
       - lambda: |-
-          // To a tenth of a degree, with a dot (more compact): "182.4°"
+          // To a tenth of a degree, with a dot: "182" in big digits, ".4°" small
           char buf[16];
           snprintf(buf, sizeof(buf), "%.1f°", x);
-          if (strcmp(lv_label_get_text(id(lbl_current)), buf) != 0)
-            label_set(id(lbl_current), buf);
+          char *dot = strchr(buf, '.');
+          label_set(id(lbl_current_dec), dot != nullptr ? dot : "°");
+          if (dot != nullptr) *dot = 0;
+          label_set(id(lbl_current), dot != nullptr ? buf : "--");
       - script.execute: update_state
 
 # ---------------------------------------------------------------------------
@@ -3264,9 +3266,8 @@ script:
           }
           id(update_mode_icons).execute();
 
-          // Start button
+          // Start button. Solid: a gradient this wide shows bands on the RGB565 screen
           lv_obj_set_style_bg_color(id(btn_start), D, CHK);
-          lv_obj_set_style_bg_grad_color(id(btn_start), L, CHK);
           lv_obj_set_style_shadow_color(id(btn_start), D, CHK);
 
           lv_obj_set_style_border_color(id(btn_start), A, LV_PART_MAIN);   // outline when stopped
@@ -3322,8 +3323,6 @@ script:
           // Setpoint page
           lv_obj_set_style_text_color(id(lbl_sp_val), A, LV_PART_MAIN);
           lv_obj_set_style_bg_color(id(btn_sp_confirm), D, LV_PART_MAIN);
-          lv_obj_set_style_bg_grad_color(id(btn_sp_confirm), L, LV_PART_MAIN);
-          lv_obj_set_style_bg_grad_color(id(btn_timer_confirm), L, LV_PART_MAIN);
 
           // Autotune page: action button (outside a test)
           if (!(pid_autotune::running(id(regulator)) || id(at_armed)))
@@ -4045,10 +4044,15 @@ script:
       - lambda: |-
           bool wifi_ok = wifi::global_wifi_component->is_connected();
           bool ha_ok = id(ha_clients) > 0;
-          lv_color_t cw = lv_color_hex(wifi_ok ? 0xC9CDD6 : 0x3A3F4A);
-          lv_color_t ch = lv_color_hex(ha_ok ? 0xC9CDD6 : 0x3A3F4A);   // connected: light gray, like the Wi-Fi
-          lv_obj_set_style_text_color(id(lbl_wifi), cw, LV_PART_MAIN);
-          lv_obj_set_style_text_color(id(lbl_ha), ch, LV_PART_MAIN);
+          // Nothing to say when it works. Home Assistant: only when it was
+          // connected since the start (an oven may be used without it)
+          static bool ha_seen = false;
+          ha_seen |= ha_ok;
+          auto show = [](lv_obj_t *o, bool on) {
+            if (lv_obj_is_hidden(o) == on) lv_obj_set_hidden(o, !on);
+          };
+          show(id(lbl_wifi), !wifi_ok);
+          show(id(lbl_ha), wifi_ok && ha_seen && !ha_ok);
 
   # ---- Sleep: dimmed screen, clock ----------------------------------------------
   - id: enter_sleep
@@ -4539,6 +4543,7 @@ script:
           if (c != prev) {
             prev = c;
             lv_obj_set_style_text_color(id(lbl_bt), lv_color_hex(c), LV_PART_MAIN);
+            lv_obj_set_hidden(id(box_bt), c == 0x3A3F4A);   // no probe: no icon
           }
           auto txt = [](lv_obj_t *o, const char *t) {
             label_set(o, t);
@@ -6306,19 +6311,19 @@ font:
   # Main screen numbers: Roboto font, whose digits all have the
   # same width (values don't shift left/right when they
   # change) and whose zero is not slashed.
-  # Temperature in the gauge, to a tenth ("182.4°"), 44 px ("188.8°" is
-  # ~125 px in the 148 px arc)
-  - id: temp_44
-    file: "gfonts://Roboto@600"
-    size: 44
-    bpp: 8   # 256 gray levels: maximum anti-aliasing
-    glyphs: "0123456789°-."
-  # Large temperatures of the probe page
+  # Degrees in the gauge (the tenths in txt_s22: "188" + ".8°" is ~128 px in
+  # the 148 px arc), large temperatures of the probe page
   - id: temp_60
     file: "gfonts://Roboto@600"
     size: 60
     bpp: 8   # 256 gray levels: maximum anti-aliasing
     glyphs: "0123456789°-.<>"   # < > : probe out of range ("<0°", ">99°")
+  # Time of the main screen ("12:34", "1h05"): readable from across the kitchen
+  - id: timer_68
+    file: "gfonts://Roboto@600"
+    size: 68
+    bpp: 8   # 256 gray levels: maximum anti-aliasing
+    glyphs: "0123456789:-h"
   # Timer / cooking time ("12:34", "1h05")
   - id: timer_56
     file: "gfonts://Roboto@600"
@@ -6377,8 +6382,14 @@ font:
     file: "gfonts://Roboto@900"
     size: 22
     bpp: 8   # 256 gray levels: maximum anti-aliasing
-    glyphs: "0123456789°"
+    glyphs: "0123456789.°"
   # Top bar time ("18:42")
+  # Clock of the main screen
+  - id: num_22
+    file: "gfonts://Roboto@600"
+    size: 22
+    bpp: 8   # 256 gray levels: maximum anti-aliasing
+    glyphs: "0123456789:- AMP"
   - id: num_16
     file: "gfonts://Roboto@500"
     size: 16
@@ -6885,112 +6896,121 @@ lvgl:
             on_click:
               - script.execute: open_menu
         # ---- Top bar ---------------------------------------------------
-        - label:
-            align: TOP_RIGHT
-            x: -136
-            y: 11
-            text: "\uF013"
-            text_font: montserrat_16
-            text_color: 0x7D8391
-        # Bluetooth probe: state like the Wi-Fi (update_probe_icon)
+        # Clock and gear; the connection icons only when they say something
+        # (update_connection, update_probe_icon): Home Assistant or Wi-Fi lost,
+        # probe connected or lost. Packed to the right
         - obj:
             align: TOP_RIGHT
-            x: -80
+            x: -8
             y: 4
-            width: 24
-            height: 34         # icon at the top, the state dots just under it
-            radius: 0
-            pad_all: 0
+            width: 220
+            height: 34
             bg_opa: 0%
+            border_width: 0
+            pad_all: 0
             scrollable: false
             clickable: false
-            border_width: 0
+            layout:
+              type: FLEX
+              flex_flow: ROW
+              flex_align_main: END
+              flex_align_cross: CENTER
+              flex_align_track: CENTER
+              pad_column: 14
             widgets:
               - label:
-                  id: lbl_bt
-                  align: TOP_MID
-                  y: 7               # same height as the other top-bar icons
-                  text: "\uF293"
+                  id: lbl_ha
+                  text: "\uF015"
                   text_font: montserrat_16
-                  text_color: 0x3A3F4A
-              # Under the icon: one small green dot per connected device (up
-              # to 3), only from 2 connected devices (update_probe_icon)
+                  text_color: 0xFF9A3C
+                  hidden: true
+              - label:
+                  id: lbl_wifi
+                  text: ""
+                  text_font: montserrat_16
+                  text_color: 0x7D8391
+                  hidden: true
               - obj:
-                  id: bt_dots
-                  align: BOTTOM_MID
-                  y: -2
-                  width: 18
-                  height: 4
-                  bg_opa: 0%
-                  border_width: 0
-                  pad_all: 0
+                  id: box_bt
+                  hidden: true
+                  width: 24
+                  height: 34         # icon at the top, the state dots just under it
                   radius: 0
+                  pad_all: 0
+                  bg_opa: 0%
                   scrollable: false
                   clickable: false
-                  hidden: true
-                  layout:
-                    type: FLEX
-                    flex_flow: ROW
-                    flex_align_main: CENTER
-                    flex_align_cross: CENTER
-                    flex_align_track: CENTER
-                    pad_column: 2
+                  border_width: 0
                   widgets:
+                    - label:
+                        id: lbl_bt
+                        align: TOP_MID
+                        y: 7               # same height as the other top-bar icons
+                        text: "\uF293"
+                        text_font: montserrat_16
+                        text_color: 0x3A3F4A
+                    # Under the icon: one small green dot per connected device (up
+                    # to 3), only from 2 connected devices (update_probe_icon)
                     - obj:
-                        id: bt_dot1
-                        width: 4
-                        bg_color: 0x5BD69A
+                        id: bt_dots
+                        align: BOTTOM_MID
+                        y: -2
+                        width: 18
                         height: 4
-                        radius: 2
+                        bg_opa: 0%
                         border_width: 0
                         pad_all: 0
+                        radius: 0
+                        scrollable: false
                         clickable: false
                         hidden: true
-                    - obj:
-                        id: bt_dot2
-                        width: 4
-                        bg_color: 0x5BD69A
-                        height: 4
-                        radius: 2
-                        border_width: 0
-                        pad_all: 0
-                        clickable: false
-                        hidden: true
-                    - obj:
-                        id: bt_dot3
-                        width: 4
-                        bg_color: 0x5BD69A
-                        height: 4
-                        radius: 2
-                        border_width: 0
-                        pad_all: 0
-                        clickable: false
-                        hidden: true
-        # Home Assistant connected (light gray, like Wi-Fi) / not connected (dark)
-        - label:
-            id: lbl_ha
-            align: TOP_RIGHT
-            x: -108
-            y: 11
-            text: "\uF015"
-            text_font: montserrat_16
-            text_color: 0x3A3F4A
-        - label:
-            id: lbl_wifi
-            align: TOP_RIGHT
-            x: -60
-            y: 12
-            text: ""
-            text_font: montserrat_14
-            text_color: 0x7D8391
-        - label:
-            id: lbl_clock
-            align: TOP_RIGHT
-            x: -8
-            y: 10
-            text: "--:--"
-            text_font: num_16
-            text_color: 0xC9CDD6
+                        layout:
+                          type: FLEX
+                          flex_flow: ROW
+                          flex_align_main: CENTER
+                          flex_align_cross: CENTER
+                          flex_align_track: CENTER
+                          pad_column: 2
+                        widgets:
+                          - obj:
+                              id: bt_dot1
+                              width: 4
+                              bg_color: 0x5BD69A
+                              height: 4
+                              radius: 2
+                              border_width: 0
+                              pad_all: 0
+                              clickable: false
+                              hidden: true
+                          - obj:
+                              id: bt_dot2
+                              width: 4
+                              bg_color: 0x5BD69A
+                              height: 4
+                              radius: 2
+                              border_width: 0
+                              pad_all: 0
+                              clickable: false
+                              hidden: true
+                          - obj:
+                              id: bt_dot3
+                              width: 4
+                              bg_color: 0x5BD69A
+                              height: 4
+                              radius: 2
+                              border_width: 0
+                              pad_all: 0
+                              clickable: false
+                              hidden: true
+              - label:
+                  text: "\uF013"
+                  text_font: montserrat_18
+                  text_color: 0x9AA0AD
+              - label:
+                  id: lbl_clock
+                  text: "--:--"
+                  text_font: num_22
+                  text_color: 0xE8EAF0
         # Gauge touch area: setpoint adjustment (behind the arcs and texts,
         # which take no touch: opaque when pressed)
         - button:
@@ -7060,13 +7080,36 @@ lvgl:
               shadow_width: 18
               shadow_opa: 80%
             widgets:
-              - label:
-                  id: lbl_current
+              # Degrees in big digits, tenths smaller on the same baseline
+              - obj:
                   align: CENTER
                   y: -10
-                  text: "20.0°"
-                  text_font: temp_44
-                  text_color: 0xFFFFFF
+                  width: SIZE_CONTENT
+                  height: SIZE_CONTENT
+                  bg_opa: 0%
+                  border_width: 0
+                  pad_all: 0
+                  scrollable: false
+                  clickable: false
+                  layout:
+                    type: FLEX
+                    flex_flow: ROW
+                    flex_align_main: CENTER
+                    flex_align_cross: END
+                    flex_align_track: CENTER
+                    pad_column: 0
+                  widgets:
+                    - label:
+                        id: lbl_current
+                        text: "20"
+                        text_font: temp_60
+                        text_color: 0xFFFFFF
+                    - label:
+                        id: lbl_current_dec
+                        text: ".0°"
+                        text_font: txt_s22
+                        text_color: 0xC9CDD6
+                        pad_bottom: 9
               - label:
                   id: lbl_arc_sp
                   align: CENTER
@@ -7609,7 +7652,7 @@ lvgl:
         - label:
             id: lbl_c_time_title
             x: 208
-            y: 150
+            y: 148
             text: !lambda "return std::string(tr(S_TIME_DURATION));"
             text_font: txt_14
             text_color: 0x7D8391
@@ -7617,18 +7660,18 @@ lvgl:
         - label:
             id: lbl_c_time
             x: 204
-            y: 160
+            y: 152
             text: "00:00"
-            text_font: timer_56
+            text_font: timer_68
             text_color: 0xFFFFFF
         # Expected end time (below the remaining time, only if NTP time is valid)
         - label:
             id: lbl_c_end
             x: 208
-            y: 222
+            y: 221
             text: ""
-            text_font: txt_14
-            text_color: 0x9AA0AD
+            text_font: txt_16
+            text_color: 0xE8EAF0
             hidden: true
         # ---- Progress + start/stop -------------------------------------
         - bar:
@@ -7672,8 +7715,6 @@ lvgl:
               pad_column: 10
             checked:
               bg_color: 0xFF5E1A
-              bg_grad_color: 0xFF9A3C
-              bg_grad_dir: HOR
               border_width: 0
               shadow_color: 0xFF5E1A
               shadow_width: 28
@@ -8438,8 +8479,6 @@ lvgl:
             height: 56
             radius: 28
             bg_color: 0xFF5E1A
-            bg_grad_color: 0xFF9A3C
-            bg_grad_dir: HOR
             border_width: 0
             shadow_width: 0
             widgets:
@@ -8778,8 +8817,6 @@ lvgl:
             height: 56
             radius: 28
             bg_color: 0xFF5E1A
-            bg_grad_color: 0xFF9A3C
-            bg_grad_dir: HOR
             border_width: 0
             shadow_width: 0
             widgets:
