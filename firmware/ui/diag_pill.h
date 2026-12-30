@@ -1,8 +1,12 @@
 // Test pill, shown while validate.py drives the screen through the
 // diagnostic API actions (instrumentation.yaml: diag_ui / diag_stats).
-//  - On LVGL's top layer, above every page; small, bottom middle by default.
+//  - On LVGL's top layer, above every page: a big "DO NOT DISTURB" button at
+//    the bottom, over the START / STOP button (user's request, 2026-12-30).
 //  - Drag it with the finger to move it out of the way (it stays where it
 //    was dropped, until the next reboot).
+//  - Until the verdict is acknowledged, an invisible shield covers the screen:
+//    a finger beside the pill does the same as on it, and never reaches the
+//    START / STOP button just under it (the pill lies over that button).
 //  - While the run goes on (red): a tap (without dragging) cancels it. The
 //    next API call answers {"cancelled": true}; validate.py then restores
 //    the settings it changed (language, theme, snow) and stops, leaving the
@@ -34,6 +38,7 @@ static uint32_t arm_end_ms_ = 0;   // ARMED: automatic start at this time
 static bool go_ = false;           // ARMED: tapped (start now)
 static State state_ = IDLE;
 static lv_obj_t *pill_ = nullptr;
+static lv_obj_t *shield_ = nullptr;   // full screen, nothing drawn, takes the touches
 static const lv_font_t *font_ = nullptr;
 static uint32_t last_ms_ = 0;
 static bool cancelled_ = false;
@@ -48,10 +53,12 @@ static std::string label_;   // nature of the test in progress, given by validat
 // Nature of the test in progress, shown in the pill ("" = generic text)
 static inline void set_label(const std::string &label) { label_ = label; }
 
-// Quiet mode (diag_ui "quiet" 1 / 0): no pill at all, for screenshots
+// Quiet mode (diag_ui "quiet" 1 / 0): no pill over the screen (instant of a
+// screenshot, measurements). A touch anywhere then cancels the run
 static bool quiet_ = false;
 
 static void hide_() {
+  if (state_ == IDLE && shield_ != nullptr && !lv_obj_is_hidden(shield_)) lv_obj_set_hidden(shield_, true);
   if (pill_ != nullptr && !lv_obj_is_hidden(pill_)) lv_obj_set_hidden(pill_, true);
 }
 
@@ -72,18 +79,29 @@ static void look_(uint32_t bg, uint32_t border, uint32_t txt, Text text) {
   switch (text) {
     case T_ARM: {
       int32_t left = (int32_t) (arm_end_ms_ - esphome::millis());
-      snprintf(b, sizeof(b), "TAP TO START THE TESTS (AUTO IN %d S)", left > 0 ? (int) ((left + 999) / 1000) : 0);
+      snprintf(b, sizeof(b), "TESTS START IN %d S\nTAP TO START NOW", left > 0 ? (int) ((left + 999) / 1000) : 0);
       break;
     }
     case T_RUNNING:
-      if (label_.empty()) snprintf(b, sizeof(b), "TEST RUNNING - TAP TO CANCEL");
-      else snprintf(b, sizeof(b), "TEST: %s - TAP TO CANCEL", label_.c_str());
+      if (label_.empty()) snprintf(b, sizeof(b), "DO NOT DISTURB - TEST RUNNING\nTAP TO CANCEL");
+      else snprintf(b, sizeof(b), "DO NOT DISTURB - TEST RUNNING\n%s - TAP TO CANCEL", label_.c_str());
       break;
-    case T_PASS: snprintf(b, sizeof(b), "TEST DONE: OK - TAP TO CLOSE"); break;
-    case T_WARN: snprintf(b, sizeof(b), "TEST DONE: WARNINGS - TAP TO CLOSE"); break;
-    default: snprintf(b, sizeof(b), "TEST DONE: FAILED - TAP TO CLOSE"); break;
+    case T_PASS: snprintf(b, sizeof(b), "TEST DONE: OK\nTAP TO CLOSE"); break;
+    case T_WARN: snprintf(b, sizeof(b), "TEST DONE: WARNINGS\nTAP TO CLOSE"); break;
+    default: snprintf(b, sizeof(b), "TEST DONE: FAILED\nTAP TO CLOSE"); break;
   }
   label_set(l, b);
+}
+
+// Tap on the pill or beside it
+static void tapped_() {
+  if (state_ == ARMED) {   // start now (the pill turns red at the first test call)
+    go_ = true;
+    return;
+  }
+  if (state_ == RUNNING) cancelled_ = true;   // answered to the script at its next call
+  state_ = IDLE;                               // running: cancel; done: acknowledged
+  hide_();
 }
 
 static void event_(lv_event_t *e) {
@@ -109,25 +127,25 @@ static void event_(lv_event_t *e) {
       lv_obj_set_pos(pill_, x, y);
     }
   } else if (code == LV_EVENT_CLICKED && !moved_) {
-    if (state_ == ARMED) {   // start now (the pill turns red at the first test call)
-      go_ = true;
-      return;
-    }
-    if (state_ == RUNNING) cancelled_ = true;   // answered to the script at its next call
-    state_ = IDLE;                               // running: cancel; done: acknowledged
-    hide_();
+    tapped_();
   }
 }
 
 static void build_() {
+  shield_ = lv_obj_create(lv_layer_top());
+  lv_obj_remove_style_all(shield_);
+  lv_obj_set_size(shield_, LV_PCT(100), LV_PCT(100));
+  lv_obj_set_clickable(shield_, true);
+  lv_obj_set_scrollable(shield_, false);
+  lv_obj_set_gesture_bubble(shield_, false);
+  lv_obj_set_hidden(shield_, true);
+  lv_obj_add_event_cb(shield_, [](lv_event_t *) { tapped_(); }, LV_EVENT_CLICKED, nullptr);
   pill_ = lv_obj_create(lv_layer_top());
   lv_obj_remove_style_all(pill_);
-  lv_obj_set_size(pill_, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-  lv_obj_set_style_bg_opa(pill_, LV_OPA_90, LV_PART_MAIN);
-  lv_obj_set_style_border_width(pill_, 1, LV_PART_MAIN);
-  lv_obj_set_style_radius(pill_, LV_RADIUS_CIRCLE, LV_PART_MAIN);
-  lv_obj_set_style_pad_hor(pill_, 12, LV_PART_MAIN);
-  lv_obj_set_style_pad_ver(pill_, 6, LV_PART_MAIN);
+  lv_obj_set_size(pill_, 472, 72);
+  lv_obj_set_style_bg_opa(pill_, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_border_width(pill_, 2, LV_PART_MAIN);
+  lv_obj_set_style_radius(pill_, 20, LV_PART_MAIN);
   lv_obj_set_clickable(pill_, true);
   lv_obj_set_scrollable(pill_, false);
   lv_obj_set_gesture_bubble(pill_, false);   // a drag is not a page swipe
@@ -136,12 +154,21 @@ static void build_() {
   label_set(l, "");
   lv_obj_set_style_text_font(l, font_, LV_PART_MAIN);
   lv_obj_set_style_text_letter_space(l, 1, LV_PART_MAIN);
+  lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+  lv_obj_set_style_text_line_space(l, 4, LV_PART_MAIN);
+  lv_obj_center(l);
   lv_obj_set_clickable(l, false);
-  lv_obj_align(pill_, LV_ALIGN_BOTTOM_MID, 0, -6);
+  lv_obj_align(pill_, LV_ALIGN_BOTTOM_MID, 0, -4);
   lv_obj_set_hidden(pill_, true);
   lv_obj_add_event_cb(pill_, event_, LV_EVENT_PRESSED, nullptr);
   lv_obj_add_event_cb(pill_, event_, LV_EVENT_PRESSING, nullptr);
   lv_obj_add_event_cb(pill_, event_, LV_EVENT_CLICKED, nullptr);
+  lv_indev_t *touch = lv_indev_get_next(nullptr);
+  if (touch != nullptr)
+    lv_indev_add_event_cb(touch, [](lv_event_t *) {
+      if (!quiet_ || state_ != RUNNING) return;
+      cancelled_ = true;   // the shield stays until the finger is up (CLICKED)
+    }, LV_EVENT_PRESSED, nullptr);
   // Running and no call for 15 s (script stopped): hidden, cancellation
   // forgotten. A finished run's verdict stays until it is tapped.
   lv_timer_create([](lv_timer_t *) {
@@ -151,16 +178,21 @@ static void build_() {
         hide_();
       }
       cancelled_ = false;
+      quiet_ = false;   // a script stopped while quiet: touches are free again
     }
   }, 1000, nullptr);
 }
 
 static void show_() {
+  if (lv_obj_is_hidden(shield_)) lv_obj_set_hidden(shield_, false);
   if (lv_obj_is_hidden(pill_)) lv_obj_set_hidden(pill_, false);
   // on top of the other top-layer objects (boot animation, messages); moved
   // only when needed, as a move redraws it
   lv_obj_t *top = lv_obj_get_parent(pill_);
-  if (lv_obj_get_child(top, -1) != pill_) lv_obj_move_foreground(pill_);
+  if (lv_obj_get_child(top, -1) != pill_) {
+    lv_obj_move_foreground(shield_);
+    lv_obj_move_foreground(pill_);
+  }
 }
 
 // Before a run (diag_ui "arm", called every second by validate.py):

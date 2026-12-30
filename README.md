@@ -9,9 +9,9 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.12.1-blue.svg)](https://esphome.io)
 [![LVGL](https://img.shields.io/badge/LVGL-9.6-orange.svg)](https://lvgl.io)
 [![Languages](https://img.shields.io/badge/languages-9-lightgrey.svg)](#screens)
-[![Version](https://img.shields.io/badge/firmware-1.2.41-purple.svg)](#development)
+[![Version](https://img.shields.io/badge/firmware-1.3.0-purple.svg)](#development)
 
-<img src="docs/images/main.png" width="640" alt="Main screen while preheating: oven at 67.6 degrees out of a 180 degree target on a large orange gauge, ready in 4 minutes 30, Bluetooth probe tip at 22.1 degrees, and an orange STOP button.">
+<img src="docs/images/main.png" width="640" alt="Main screen while cooking: oven at 158.6 degrees out of a 160 degree target on a large orange gauge, hot air and bottom heat on, 34 minutes 31 left, Bluetooth probe tip at 20.7 degrees, and an orange STOP button.">
 
 </div>
 
@@ -41,9 +41,9 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 
 | | |
 |---|---|
-| 🔥 **Cooking** | setpoint, preheat, timer, convection / bottom / grill, PID with autotune, resume after a power cut |
+| 🔥 **Cooking** | setpoint, preheat, timer, convection / bottom / grill chosen on the main screen, PID with autotune, resume after a power cut |
 | 🌡️ **Bluetooth** | up to 3 probes or sensors (K1, iBBQ, MEATER, BTHome, Xiaomi…), unknown ones learned, battery life, tip alarm |
-| 🖥️ **Screen** | 9 languages, themes, charts, sleep clock, date and time without network, smooth page transitions |
+| 🖥️ **Screen** | made for big or dry fingers: large buttons, − / + instead of sliders, wheels for the time; 9 languages, themes, charts, sleep clock, date and time without network, smooth page transitions |
 | 📶 **Network** | Wi-Fi kept on the device, captive portal, OTA, Home Assistant |
 | 🧪 **No wiring needed** | a thermal model emulates the oven to try everything first |
 | 🔐 **Safety** | real relays and probes stay separate; confirmations protect remote heating and relay changes |
@@ -53,27 +53,27 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/images/menu.png" alt="Settings menu: eight tiles, Display, Sound, Theme, Oven, Wi-Fi, BT probe, Date and time, Info."><br><sub>Settings</sub></td>
-    <td align="center" width="33%"><img src="docs/images/probe.png" alt="Bluetooth probe page: tip 22.1 degrees, ambient 23.4 degrees, battery 69 percent."><br><sub>Bluetooth probe</sub></td>
+    <td align="center" width="33%"><img src="docs/images/menu.png" alt="Settings menu: eight tiles, Display, Sound, Theme, Date and time, Probe, Wi-Fi, Power, Info."><br><sub>Settings</sub></td>
+    <td align="center" width="33%"><img src="docs/images/probe.png" alt="Bluetooth probe page: tip 20.7 degrees, ambient 22.0 degrees, battery 97 percent."><br><sub>Bluetooth probe</sub></td>
     <td align="center" width="33%"><img src="docs/images/alarm.png" alt="Tip alarm: lower and upper bounds with switches, current tip temperature and trend."><br><sub>Tip alarm</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/power.png" alt="Oven settings: convection 2200 W, grill off, bottom 1200 W, minimum relay time 10 s."><br><sub>Heating elements</sub></td>
-    <td align="center"><img src="docs/images/timer.png" alt="Timer: hour and minute rollers and presets from 10 minutes to 2 hours."><br><sub>Timer</sub></td>
-    <td align="center"><img src="docs/images/time.png" alt="Date and time: day, month, year, hour and minute, the date written out below."><br><sub>Date and time</sub></td>
+    <td align="center"><img src="docs/images/power.png" alt="Power page: a minus and a plus button for each heating element and for the minimum relay time."><br><sub>Heating elements</sub></td>
+    <td align="center"><img src="docs/images/timer.png" alt="Timer: hour and minute wheels, and buttons from 10 minutes to 1 hour."><br><sub>Timer</sub></td>
+    <td align="center"><img src="docs/images/time.png" alt="Date and time: wheels for day, month, year, hour and minute, the date written out below."><br><sub>Date and time</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/images/lang.png" alt="Language page: 3 by 3 grid of the nine languages."><br><sub>9 languages</sub></td>
-    <td align="center"><img src="docs/images/uk_main.png" alt="Main screen in Ukrainian with the start button ПУСК."><br><sub>Українська</sub></td>
-    <td align="center"><img src="docs/images/de_time.png" alt="Date and time page in German: Samstag, 12. Dezember 2026."><br><sub>Deutsch</sub></td>
+    <td align="center"><img src="docs/images/uk_main.png" alt="Main screen in Ukrainian while cooking, with the stop button СТОП."><br><sub>Українська</sub></td>
+    <td align="center"><img src="docs/images/de_time.png" alt="Date and time page in German: Mittwoch, 30. Dezember 2026."><br><sub>Deutsch</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/images/fr_menu.png" alt="Settings menu in French."><br><sub>Français</sub></td>
-    <td align="center"><img src="docs/images/als_main.png" alt="Main screen in Alsatian while preheating, ÀNHALTE stop button."><br><sub>Elsässisch</sub></td>
-    <td align="center"><img src="docs/images/es_sleep.png" alt="Sleep clock in Spanish: Sábado 12 de diciembre."><br><sub>Español</sub></td>
+    <td align="center"><img src="docs/images/als_main.png" alt="Main screen in Alsatian while cooking, ÀNHALTE stop button."><br><sub>Elsässisch</sub></td>
+    <td align="center"><img src="docs/images/es_sleep.png" alt="Sleep clock in Spanish: Miércoles 30 de diciembre."><br><sub>Español</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/user-guide/screenshots/fr_order.png" alt="Remote control window in French over the main screen: timer 20 min, setpoint 180 degrees."><br><sub>Remote order (Français)</sub></td>
+    <td align="center"><img src="docs/user-guide/screenshots/fr_order.png" alt="Remote control window in French over the main screen: timer 60 min, setpoint 160 degrees."><br><sub>Remote order (Français)</sub></td>
     <td align="center"><img src="docs/user-guide/screenshots/uk_order.png" alt="Remote control window in Ukrainian."><br><sub>Українська</sub></td>
     <td align="center"><img src="docs/user-guide/screenshots/de_order.png" alt="Remote control window in German: FERNSTEUERUNG."><br><sub>Deutsch</sub></td>
   </tr>
@@ -94,7 +94,7 @@ Current hardware status:
 
 - the WT32-SC01 Plus and its 480 × 320 touch screen are the controller;
 - convection relay output IO11 is wired;
-- relay output IO21 is prepared but not wired;
+- relay output IO21 is prepared but **not wired**: with convection switched off, bottom or grill alone would heat nothing;
 - the 3-wire PT100/MAX31865 is prepared but not connected;
 - the thermal model and virtual probe allow development and validation without wiring the oven;
 - real relay and real-probe modes are enabled independently in the Info page;
@@ -168,6 +168,8 @@ mcp/             AI control server
 | Builder Python: `python -I tests/validate.py` | checks the flashed oven: firmware, health, pages, actions and log |
 | Builder Python: `python -I tests/validate.py --quick` | firmware, health and essential entities only |
 | `python tests/screenshots.py out/ fr de` | screenshots per language from an instrumented build |
+| `python tests/ui_check.py` | static checks: pages, button sizes, release notes, user guide |
+| `python tests/ble_fuzz.py` (Linux, C++ compiler) | millions of damaged Bluetooth frames against the decoders |
 
 Production builds comment out the `instrumentation` package at the top of
 [`four.yaml`](four.yaml). Instrumented builds enable on-device diagnostics and

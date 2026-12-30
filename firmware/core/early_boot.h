@@ -38,3 +38,8 @@ static inline int quiet_pins() {
 static const int done_ = quiet_pins();
 
 }  // namespace early_boot
+
+// Build time only: ESPHome generates one setup() of ~28,000 lines, compiled on
+// a single core. Instruction scheduling took a third of it, for code that runs
+// once at boot: switched off for setup() alone (main.cpp: 28 -> 19 s)
+void setup() __attribute__((optimize("no-schedule-insns", "no-schedule-insns2")));

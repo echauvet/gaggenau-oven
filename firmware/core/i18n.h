@@ -153,14 +153,6 @@
     "Impostazione", \
     "Zadano", \
     "Задано") \
-  X(S_SP_HINT,          "Appui long sur - / + pour défiler", "Hold - / + to scroll", \
-    "- / + gedrückt halten zum Blättern", \
-    "- / + gedruckt hàlte zuem Blättere", \
-    "Mantener - / + para desplazar", \
-    "Manter - / + premido para avançar", \
-    "Tieni premuto - / + per scorrere", \
-    "Držite - / + za brzo listanje", \
-    "Утримуйте - / + для прокрутки") \
   \
   /* ---- Sleep screen ---- */ \
   X(S_DAY_SUN, "Dimanche", "Sunday", \
@@ -483,41 +475,9 @@
     "1 h", \
     "1 h", \
     "1 год") \
-  X(S_TMR_PRESET_90,    "1 h 30",          "1 hr 30", \
-    "1 Std 30", \
-    "1 Std. 30", \
-    "1 h 30", \
-    "1 h 30", \
-    "1 h 30", \
-    "1 h 30", \
-    "1 год 30") \
-  X(S_TMR_PRESET_120,   "2 h",             "2 hr", \
-    "2 Std", \
-    "2 Std.", \
-    "2 h", \
-    "2 h", \
-    "2 h", \
-    "2 h", \
-    "2 год") \
-  X(S_UNIT_H,           "h",               "hr", \
-    "h", \
-    "h", \
-    "h", \
-    "h", \
-    "h", \
-    "h", \
-    "г") \
-  X(S_UNIT_MIN,         "min",             "min", \
-    "min", \
-    "min", \
-    "min", \
-    "min", \
-    "min", \
-    "min", \
-    "хв") \
   X(S_TMR_REMAINING_PREFIX, "Reste ",      "Remaining ", \
-    "Noch", \
-    "Noch", \
+    "Noch ", \
+    "Noch ", \
     "Quedan ", \
     "Faltam ", \
     "Restano ", \
@@ -617,42 +577,14 @@
     "La temperatura segue di nuovo il riscaldamento.", \
     "Temperatura ponovno prati grijanje.", \
     "Температура знову відповідає нагріву.") \
-  X(S_FMT_ALERT_BODY, \
-    "%s\n\n" \
-    "DERNIER BILAN (3 MIN)\n" \
-    "Relais de chauffe fermé %d %% du temps. Montée attendue +%.1f °C, montée " \
-    "mesurée %+.1f °C. Température %.1f °C pour une consigne de %d °C.\n\n" \
-    "CAUSE PROBABLE\n" \
-    "Le thermostat d'origine du four est resté en série avec les résistances. " \
-    "Quand sa propre consigne est plus basse que celle de l'écran, il ouvre le " \
-    "circuit et coupe la chauffe, même avec les relais fermés.\n\n" \
-    "QUE FAIRE\n" \
-    "Tourner le bouton du thermostat du four au maximum (au moins au-dessus de " \
-    "%d °C). La régulation de l'écran reprend alors seule et l'alerte disparaît " \
-    "quand la température suit de nouveau.\n\n" \
-    "Autres causes possibles : limiteur de sécurité déclenché, résistance ou " \
-    "fil coupé, porte restée ouverte.%s", \
-    "%s\n\n" \
-    "LAST CHECK (3 MIN)\n" \
-    "Heating relay closed %d %% of the time. Expected rise +%.1f °C, measured " \
-    "rise %+.1f °C. Temperature %.1f °C for a target of %d °C.\n\n" \
-    "PROBABLE CAUSE\n" \
-    "The oven's original thermostat is still wired in series with the heating " \
-    "elements. When its own setting is lower than the screen's target, it opens " \
-    "the circuit and cuts the heating, even with the relays closed.\n\n" \
-    "WHAT TO DO\n" \
-    "Turn the oven's thermostat knob to maximum (at least above " \
-    "%d °C). The screen's control then resumes on its own and the alert clears " \
-    "once the temperature follows again.\n\n" \
-    "Other possible causes: safety cut-out tripped, heating element or " \
-    "wire broken, door left open.%s", \
-    "%s\n\nLETZTE BILANZ (3 MIN)\nHeizrelais %d %% der Zeit geschlossen. Erwarteter Anstieg +%.1f °C, gemessener Anstieg %+.1f °C. Temperatur %.1f °C bei einem Sollwert von %d °C.\n\nWAHRSCHEINLICHE URSACHE\nDer ursprüngliche Thermostat des Ofens ist noch mit den Heizelementen in Reihe geschaltet. Ist seine eigene Einstellung niedriger als der Sollwert am Bildschirm, öffnet er den Stromkreis und unterbricht die Heizung, auch bei geschlossenen Relais.\n\nWAS TUN\nDen Thermostatknopf des Ofens auf Maximum drehen (mindestens über %d °C). Die Regelung des Bildschirms übernimmt dann von selbst, und die Warnung verschwindet, sobald die Temperatur wieder folgt.\n\nWeitere mögliche Ursachen: Sicherheitstemperaturbegrenzer ausgelöst, Heizelement oder Leitung unterbrochen, Tür offen geblieben.%s", \
-    "%s\n\nLETSCHTI BILÀNZ (3 MIN)\nHeizrelais %d %% vun dr Zitt züe. Erwàrtet +%.1f °C, gmesse %+.1f °C. Temperatür %.1f °C fer e Sollwert vun %d °C.\n\nWAHRSCHINLICHI ÜRSACH\nDr àlt Thermostat vum Ofe isch noch mit de Heizwiderständ in Reih gschàltet. Wenn sini eigeni Iistellung nidriger isch àls die vum Bildschirm, macht er dr Stromkreis uf un d'Heizung hert uf, au mit züene Relais.\n\nWAS MACHE\nDr Thermostatknopf vum Ofe ufs Maximum drähje (mindeschtens iwwer %d °C). D'Regelung vum Bildschirm üewernimmt noh vun ellein, un d'Wàrnung verschwindt, sowie d'Temperatür widder folgt.\n\nÀndri mögligi Ürsache: Sicherheitsbegrenzer üsgelöst, Heizwiderstànd oder Kàbel kàputt, Dier offe gebliwwe.%s", \
-    "%s\n\nÚLTIMO BALANCE (3 MIN)\nRelé de calor cerrado el %d %% del tiempo. Subida esperada +%.1f °C, subida medida %+.1f °C. Temperatura %.1f °C para una consigna de %d °C.\n\nCAUSA PROBABLE\nEl termostato original del horno sigue en serie con las resistencias. Cuando su propio ajuste es más bajo que la consigna de la pantalla, abre el circuito y corta el calor, incluso con los relés cerrados.\n\nQUÉ HACER\nGirar el mando del termostato del horno al máximo (al menos por encima de %d °C). La regulación de la pantalla se reanuda sola y la alerta desaparece cuando la temperatura vuelve a seguir.\n\nOtras causas posibles: limitador de seguridad disparado, resistencia o cable cortado, puerta abierta.%s", \
-    "%s\n\nÚLTIMO BALANÇO (3 MIN)\nRelé de aquecimento fechado %d %% do tempo. Subida esperada +%.1f °C, subida medida %+.1f °C. Temperatura %.1f °C para um objetivo de %d °C.\n\nCAUSA PROVÁVEL\nO termóstato original do forno continua em série com as resistências. Quando a sua própria regulação é mais baixa do que o objetivo do ecrã, abre o circuito e corta o aquecimento, mesmo com os relés fechados.\n\nO QUE FAZER\nRodar o botão do termóstato do forno para o máximo (pelo menos acima de %d °C). A regulação do ecrã retoma sozinha e o alerta desaparece quando a temperatura voltar a acompanhar.\n\nOutras causas possíveis: limitador de segurança disparado, resistência ou fio cortado, porta aberta.%s", \
-    "%s\n\nULTIMO BILANCIO (3 MIN)\nRelè di riscaldamento chiuso il %d %% del tempo. Salita attesa +%.1f °C, salita misurata %+.1f °C. Temperatura %.1f °C per un’impostazione di %d °C.\n\nCAUSA PROBABILE\nIl termostato originale del forno è ancora in serie con le resistenze. Quando la sua impostazione è più bassa di quella dello schermo, apre il circuito e interrompe il riscaldamento, anche con i relè chiusi.\n\nCOSA FARE\nRuotare la manopola del termostato del forno al massimo (almeno sopra %d °C). La regolazione dello schermo riprende da sola e l’allarme scompare quando la temperatura torna a seguire.\n\nAltre cause possibili: limitatore di sicurezza scattato, resistenza o filo interrotto, porta rimasta aperta.%s", \
-    "%s\n\nZADNJA PROVJERA (3 MIN)\nRelej grijanja zatvoren %d %% vremena. Očekivani porast +%.1f °C, izmjereni porast %+.1f °C. Temperatura %.1f °C uz zadanih %d °C.\n\nVJEROJATAN UZROK\nIzvorni termostat pećnice i dalje je spojen u seriju s grijačima. Kad je njegova postavka niža od zadane na zaslonu, otvara strujni krug i prekida grijanje, čak i kad su releji zatvoreni.\n\nŠTO UČINITI\nOkrenite gumb termostata pećnice na maksimum (barem iznad %d °C). Regulacija zaslona tada se sama nastavlja, a upozorenje nestaje kad temperatura ponovno prati.\n\nOstali mogući uzroci: aktiviran sigurnosni limitator, prekinut grijač ili žica, otvorena vrata.%s", \
-    "%s\n\nОСТАННЯ ПЕРЕВІРКА (3 ХВ)\nРеле нагріву замкнене %d %% часу. Очікуване зростання +%.1f °C, виміряне %+.1f °C. Температура %.1f °C при заданій %d °C.\n\nЙМОВІРНА ПРИЧИНА\nШтатний термостат духовки досі ввімкнений послідовно з нагрівачами. Коли його власне налаштування нижче за задане на екрані, він розмикає коло й вимикає нагрів, навіть коли реле замкнені.\n\nЩО РОБИТИ\nПоверніть ручку термостата духовки на максимум (принаймні вище %d °C). Регулювання екрана відновиться саме, а попередження зникне, щойно температура знову почне відповідати.\n\nІнші можливі причини: спрацював запобіжний обмежувач, обрив нагрівача чи дроту, відчинені дверцята.%s") \
+  X(S_FMT_ALERT_BODY, "%s\n\nQUE FAIRE\nTournez le bouton du four au maximum (au moins au-dessus de %d °C). La chauffe reprend toute seule et l'alerte disparaît.\n\nSI ÇA CONTINUE\nVérifiez que la porte est bien fermée. Sinon, une sécurité ou une résistance du four est peut-être en panne.\n\nPOURQUOI\nLe four garde son thermostat d'origine : réglé plus bas que l'écran, il coupe la chauffe.\n\nMESURES (3 MIN)\nChauffe en marche %d %% du temps, montée attendue +%.1f °C, mesurée %+.1f °C. Température %.1f °C, consigne %d °C.%s", "%s\n\nWHAT TO DO\nTurn the oven knob to maximum (at least above %d °C). The heating resumes on its own and the alert goes away.\n\nIF IT GOES ON\nCheck that the door is closed. Otherwise a safety cut-out or a heating element of the oven may have failed.\n\nWHY\nThe oven keeps its original thermostat: set lower than the screen, it cuts the heating.\n\nMEASUREMENTS (3 MIN)\nHeating on %d %% of the time, expected rise +%.1f °C, measured %+.1f °C. Temperature %.1f °C, target %d °C.%s", \
+    "%s\n\nWAS TUN\nDen Drehknopf des Ofens auf Maximum stellen (mindestens über %d °C). Die Heizung läuft von selbst wieder an und die Warnung verschwindet.\n\nWENN ES ANHÄLT\nPrüfen, ob die Tür geschlossen ist. Sonst ist vielleicht eine Sicherung oder ein Heizelement des Ofens defekt.\n\nWARUM\nDer Ofen hat noch seinen eigenen Thermostat: Ist er niedriger eingestellt als der Bildschirm, schaltet er die Heizung ab.\n\nMESSWERTE (3 MIN)\nHeizung %d %% der Zeit an, erwarteter Anstieg +%.1f °C, gemessen %+.1f °C. Temperatur %.1f °C, Sollwert %d °C.%s", \
+    "%s\n\nWAS MACHE\nDr Knopf vum Ofe ufs Maximum drähje (mindeschtens iwwer %d °C). D'Heizung geht vun ellein widder àn un d'Wàrnung verschwindt.\n\nWENN'S WITTERSCHT GEHT\nLüeje, ob d'Dier züe isch. Sunscht isch villicht e Sicherung oder e Heizwiderstànd vum Ofe kàputt.\n\nWÀRUM\nDr Ofe het noch sini eigene Thermostat: wenn er nidriger iigstellt isch àls dr Bildschirm, stellt er d'Heizung àb.\n\nMESSWERT (3 MIN)\nHeizung %d %% vun dr Zitt àn, erwàrtet +%.1f °C, gmesse %+.1f °C. Temperatür %.1f °C, Sollwert %d °C.%s", \
+    "%s\n\nQUÉ HACER\nGire el mando del horno al máximo (al menos por encima de %d °C). El calor vuelve solo y la alerta desaparece.\n\nSI CONTINÚA\nCompruebe que la puerta está cerrada. Si no, puede que haya fallado un seguro o una resistencia del horno.\n\nPOR QUÉ\nEl horno conserva su termostato original: si está más bajo que la pantalla, corta el calor.\n\nMEDIDAS (3 MIN)\nCalor activo el %d %% del tiempo, subida esperada +%.1f °C, medida %+.1f °C. Temperatura %.1f °C, consigna %d °C.%s", \
+    "%s\n\nO QUE FAZER\nRode o botão do forno para o máximo (pelo menos acima de %d °C). O aquecimento recomeça sozinho e o alerta desaparece.\n\nSE CONTINUAR\nVerifique se a porta está fechada. Caso contrário, uma proteção ou uma resistência do forno pode estar avariada.\n\nPORQUÊ\nO forno mantém o termóstato original: se estiver mais baixo do que o ecrã, corta o aquecimento.\n\nMEDIÇÕES (3 MIN)\nAquecimento ligado %d %% do tempo, subida esperada +%.1f °C, medida %+.1f °C. Temperatura %.1f °C, objetivo %d °C.%s", \
+    "%s\n\nCOSA FARE\nRuoti la manopola del forno al massimo (almeno sopra %d °C). Il calore riprende da solo e l’allarme scompare.\n\nSE CONTINUA\nControlli che la porta sia chiusa. Altrimenti una sicurezza o una resistenza del forno può essere guasta.\n\nPERCHÉ\nIl forno conserva il suo termostato originale: se è più basso dello schermo, interrompe il calore.\n\nMISURE (3 MIN)\nCalore attivo il %d %% del tempo, salita attesa +%.1f °C, misurata %+.1f °C. Temperatura %.1f °C, impostazione %d °C.%s", \
+    "%s\n\nŠTO UČINITI\nOkrenite gumb pećnice na maksimum (barem iznad %d °C). Grijanje se samo nastavlja i upozorenje nestaje.\n\nAKO SE NASTAVI\nProvjerite jesu li vrata zatvorena. Ako jesu, možda je u kvaru osigurač ili grijač pećnice.\n\nZAŠTO\nPećnica je zadržala izvorni termostat: ako je postavljen niže od zaslona, prekida grijanje.\n\nMJERENJA (3 MIN)\nGrijanje uključeno %d %% vremena, očekivani porast +%.1f °C, izmjereni %+.1f °C. Temperatura %.1f °C, zadano %d °C.%s", \
+    "%s\n\nЩО РОБИТИ\nПоверніть ручку духовки на максимум (принаймні вище %d °C). Нагрів відновиться сам, і попередження зникне.\n\nЯКЩО НЕ МИНАЄ\nПеревірте, чи зачинені дверцята. Якщо так, можливо, несправний запобіжник або нагрівач духовки.\n\nЧОМУ\nДуховка має свій штатний термостат: якщо його виставлено нижче, ніж на екрані, він вимикає нагрів.\n\nВИМІРИ (3 ХВ)\nНагрів увімкнено %d %% часу, очікуване зростання +%.1f °C, виміряне %+.1f °C. Температура %.1f °C, задано %d °C.%s") \
   X(S_ALERT_SIM_NOTE, \
     "\n\nSimulation : le thermostat d'origine est émulé (réglage \"Thermostat " \
     "d'origine (simulation)\" dans Home Assistant).", \
@@ -691,22 +623,6 @@
     "Banda di rumore", \
     "Pojas šuma", \
     "Смуга шуму") \
-  X(S_FMT_AT_POWER,     "Puissance d'essai : %d %%", "Test power: %d %%", \
-    "Testleistung: %d %%", \
-    "Teschtleischtung: %d %%", \
-    "Potencia de prueba: %d %%", \
-    "Potência de teste: %d %%", \
-    "Potenza di prova: %d %%", \
-    "Snaga testa: %d %%", \
-    "Потужність тесту: %d %%") \
-  X(S_FMT_AT_BAND,      "Bande de bruit : %.1f °C",  "Noise band: %.1f °C", \
-    "Rauschband: %.1f °C", \
-    "Rüschband: %.1f °C", \
-    "Banda de ruido: %.1f °C", \
-    "Banda de ruído: %.1f °C", \
-    "Banda di rumore: %.1f °C", \
-    "Pojas šuma: %.1f °C", \
-    "Смуга шуму: %.1f °C") \
   X(S_AT_BTN_START,     "LANCER L'ESSAI",     "START TEST", \
     "TEST STARTEN", \
     "TESCHT STARTE", \
@@ -755,7 +671,7 @@
     "FORNO SPENTO", \
     "PEĆNICA ISKLJUČENA", \
     "ДУХОВКУ ВИМКНЕНО") \
-  X(S_FMT_AT_PW_CONVECTION, "chaleur pulsée %d W", "convection %d W", \
+  X(S_FMT_AT_PW_CONVECTION, "circulaire %d W", "convection %d W", \
     "Umluft %d W", \
     "Umluft %d W", \
     "convección %d W", \
@@ -1055,14 +971,14 @@
     "Impostazioni", \
     "Postavke", \
     "Налаштування") \
-  X(S_SET_TAB_OVEN,     "Four",     "Oven", \
-    "Ofen", \
-    "Ofe", \
-    "Horno", \
-    "Forno", \
-    "Forno", \
-    "Pećnica", \
-    "Духовка") \
+  X(S_SET_TAB_OVEN, "Puissance", "Power", \
+    "Leistung", \
+    "Leischtung", \
+    "Potencia", \
+    "Potência", \
+    "Potenza", \
+    "Snaga", \
+    "Потужність") \
   X(S_SET_TAB_INFO,     "Infos",    "Info", \
     "Info", \
     "Infos", \
@@ -1103,14 +1019,14 @@
     "Wi-Fi", \
     "Wi-Fi", \
     "Wi-Fi") \
-  X(S_MENU_BT,          "Sonde BT", "BT probe", \
-    "BT-Sonde", \
-    "BT-Sond", \
-    "Sonda BT", \
-    "Sonda BT", \
-    "Sonda BT", \
-    "BT sonda", \
-    "BT-зонд") \
+  X(S_MENU_BT, "Sonde", "Probe", \
+    "Sonde", \
+    "Sond", \
+    "Sonda", \
+    "Sonda", \
+    "Sonda", \
+    "Sonda", \
+    "Зонд") \
   X(S_SET_SAVED_NOTE,   "Réglages enregistrés automatiquement", "Settings saved automatically", \
     "Einstellungen werden automatisch gespeichert", \
     "Istellunge wäre automàtisch gspeichert", \
@@ -1130,8 +1046,8 @@
     "Svjetlina", \
     "Яскравість") \
   X(S_SET_TOUCH,        "Sensibilité tactile", "Touch sensitivity", \
-    "Touch-Empfindlichkeit", \
-    "Empfindlichkeit vum Bildschirm", \
+    "Empfindlichkeit", \
+    "Empfindlichkeit", \
     "Sensibilidad táctil", \
     "Sensibilidade tátil", \
     "Sensibilità tattile", \
@@ -1221,54 +1137,54 @@
     "Neve di Natale", \
     "Božićni snijeg", \
     "Різдвяний сніг") \
-  X(S_THEME_COPPER,     "Copper",   "Copper", \
+  X(S_THEME_COPPER,    "Cuivre", "Copper", \
     "Kupfer", \
     "Kupfer", \
-    "Copper", \
-    "Copper", \
-    "Copper", \
-    "Copper", \
-    "Copper") \
-  X(S_THEME_RUBY,       "Ruby",     "Ruby", \
+    "Cobre", \
+    "Cobre", \
+    "Rame", \
+    "Bakar", \
+    "Мідь") \
+  X(S_THEME_RUBY,      "Rubis", "Ruby", \
     "Rubin", \
     "Rubin", \
-    "Ruby", \
-    "Ruby", \
-    "Ruby", \
-    "Ruby", \
-    "Ruby") \
-  X(S_THEME_GLACIER,    "Glacier",  "Glacier", \
+    "Rubí", \
+    "Rubi", \
+    "Rubino", \
+    "Rubin", \
+    "Рубін") \
+  X(S_THEME_GLACIER,   "Glacier", "Glacier", \
     "Gletscher", \
     "Gletscher", \
-    "Glacier", \
-    "Glacier", \
-    "Glacier", \
-    "Glacier", \
-    "Glacier") \
-  X(S_THEME_EMERALD,    "Emerald",  "Emerald", \
+    "Glaciar", \
+    "Glaciar", \
+    "Ghiaccio", \
+    "Ledenjak", \
+    "Льодовик") \
+  X(S_THEME_EMERALD,   "Émeraude", "Emerald", \
     "Smaragd", \
     "Smaragd", \
-    "Emerald", \
-    "Emerald", \
-    "Emerald", \
-    "Emerald", \
-    "Emerald") \
-  X(S_THEME_AMETHYST,   "Amethyst", "Amethyst", \
+    "Esmeralda", \
+    "Esmeralda", \
+    "Smeraldo", \
+    "Smaragd", \
+    "Смарагд") \
+  X(S_THEME_AMETHYST,  "Améthyste", "Amethyst", \
     "Amethyst", \
     "Amethyst", \
-    "Amethyst", \
-    "Amethyst", \
-    "Amethyst", \
-    "Amethyst", \
-    "Amethyst") \
-  X(S_THEME_GOLD,       "Gold",     "Gold", \
+    "Amatista", \
+    "Ametista", \
+    "Ametista", \
+    "Ametist", \
+    "Аметист") \
+  X(S_THEME_GOLD,      "Or", "Gold", \
     "Gold", \
     "Gold", \
-    "Gold", \
-    "Gold", \
-    "Gold", \
-    "Gold", \
-    "Gold") \
+    "Oro", \
+    "Ouro", \
+    "Oro", \
+    "Zlato", \
+    "Золото") \
   X(S_THEME_CUSTOM,     "Couleur libre", "Custom color", \
     "Freie Farbe", \
     "Freiji Fàrb", \
@@ -1279,7 +1195,7 @@
     "Свій колір") \
   \
   /* ---- Settings > Oven ---- */ \
-  X(S_OVEN_CONVECTION,  "Chaleur pulsée", "Convection", \
+  X(S_OVEN_CONVECTION,  "Circulaire", "Convection", \
     "Umluft", \
     "Umluft", \
     "Convección", \
@@ -1291,7 +1207,7 @@
     "Grill", \
     "Grill", \
     "Grill", \
-    "Grelhador", \
+    "Grelha", \
     "Grill", \
     "Grill", \
     "Гриль") \
@@ -1303,6 +1219,30 @@
     "Calore inferiore", \
     "Donji grijač", \
     "Нижній нагрів") \
+  X(S_MODE_FAN, "Ventilo", "Fan", \
+    "Lüfter", \
+    "Lüfter", \
+    "Ventil.", \
+    "Ventil.", \
+    "Ventola", \
+    "Ventil.", \
+    "Вентил.") \
+  X(S_MODE_CONVECTION, "Circulaire", "Hot air", \
+    "Umluft", \
+    "Umluft", \
+    "Aire", \
+    "Ventilado", \
+    "Ventilato", \
+    "Zrak", \
+    "Обдув") \
+  X(S_MODE_BOTTOM, "Sole", "Bottom", \
+    "Unten", \
+    "Unterhitz", \
+    "Inferior", \
+    "Inferior", \
+    "Inferiore", \
+    "Donji", \
+    "Низ") \
   X(S_OVEN_RELAY_MIN,   "Durée minimale des relais", "Minimum relay time", \
     "Minimale Relaiszeit", \
     "Kürzeschti Relaiszitt", \
@@ -1311,10 +1251,10 @@
     "Tempo minimo dei relè", \
     "Minimalno vrijeme releja", \
     "Мінімальний час реле") \
-  X(S_POWER_UNPLUGGED,  "Débranchée",     "Disconnected", \
+  X(S_POWER_UNPLUGGED,  "Débranchée",     "Unplugged", \
     "Getrennt", \
     "Àbgsteckt", \
-    "Desconectada", \
+    "Inactiva", \
     "Desligada", \
     "Scollegata", \
     "Isključeno", \
@@ -1379,18 +1319,18 @@
     "Wi-Fi\nSeñal\nDirección IP\nMAC\nHome Assist.\nEncendido\nReinicio\nSonda\nPantalla", \
     "Wi-Fi\nSinal\nEndereço IP\nMAC\nHome Assist.\nLigado há\nReinício\nSonda\nEcrã", \
     "Wi-Fi\nSegnale\nIndirizzo IP\nMAC\nHome Assist.\nAcceso da\nRiavvio\nSonda\nSchermo", \
-    "Wi-Fi\nSignal\nIP adresa\nMAC\nHome Assist.\nRadi\nPonovno pokr.\nSonda\nZaslon", \
+    "Wi-Fi\nSignal\nIP adresa\nMAC\nHome Assist.\nRadi\nPokretanje\nSonda\nZaslon", \
     "Wi-Fi\nСигнал\nIP-адреса\nMAC\nHome Assist.\nПрацює\nПерезапуск\nЗонд\nЕкран") \
   X(S_FMT_INFO_SYSTEM, \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d cœurs\n%d MHz : %s\n%u Mo (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d cores\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d Kerne\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d Kärn\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d núcleos\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d núcleos\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d core\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d jezgre\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
-    "%s\n%s\nv%s, %s\nESP32-S3 v%d.%d, %d ядра\n%d МГц: %s\n%u МБ (QIO)\n%s\n%s\n%d.%d.%d") \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d cœurs\n%d MHz : %s\n%u Mo (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d cores\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d Kerne\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d Kärn\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d núcl.\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d núcl.\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d core\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d jezgre\n%d MHz: %s\n%u MB (QIO)\n%s\n%s\n%d.%d.%d", \
+    "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d ядра\n%d МГц: %s\n%u МБ (QIO)\n%s\n%s\n%d.%d.%d") \
   X(S_FMT_MEM_USED,     "%s / %s (%d %%)",   "%s / %s (%d %%)", \
     "%s / %s (%d %%)", \
     "%s / %s (%d %%)", \
@@ -1486,7 +1426,7 @@
     "Software (OTA, reset)", \
     "Software (OTA, reset)", \
     "Softver (OTA, reset)", \
-    "Програмний (OTA, reset)") \
+    "ПЗ (OTA, скид.)") \
   X(S_RST_PANIC,        "Erreur (panique)",      "Error (panic)", \
     "Fehler (Panik)", \
     "Fehler (Pànik)", \
@@ -1759,7 +1699,7 @@
     "Задано %d°") \
   X(S_INFO_CHART_POWER, "PUISSANCE DES RÉSISTANCES, EN W (10 MIN)", "HEATING ELEMENT POWER, IN W (10 MIN)", \
     "LEISTUNG DER HEIZELEMENTE, IN W (10 MIN)", \
-    "LEISCHTUNG VUN DE HEIZWIDERSTÄND, IN W (10 MIN)", \
+    "HEIZLEISCHTUNG, IN W (10 MIN)", \
     "POTENCIA DE LAS RESISTENCIAS, EN W (10 MIN)", \
     "POTÊNCIA DAS RESISTÊNCIAS, EM W (10 MIN)", \
     "POTENZA DELLE RESISTENZE, IN W (10 MIN)", \
@@ -1853,8 +1793,8 @@
     "Kp\nKi\nKd\nIntegral máx.\nPotencia\nError", \
     "Kp\nKi\nKd\nIntegral máx.\nPotência\nErro", \
     "Kp\nKi\nKd\nIntegrale max\nPotenza\nErrore", \
-    "Kp\nKi\nKd\nMaks. integral\nSnaga\nOdstupanje", \
-    "Kp\nKi\nKd\nМакс. інтеграл\nПотужність\nПохибка") \
+    "Kp\nKi\nKd\nMaks. int.\nSnaga\nOdstupanje", \
+    "Kp\nKi\nKd\nМакс. інт.\nПотужність\nПохибка") \
   X(S_INFO_PID_LABELS_R, \
     "Régulation\nDemande\nTerme P\nTerme I\nTerme D\nRelais mini", \
     "Control\nDemand\nP term\nI term\nD term\nRelay min", \
@@ -1864,7 +1804,7 @@
     "Regulação\nPedido\nTermo P\nTermo I\nTermo D\nRelé mín.", \
     "Regolazione\nRichiesta\nTermine P\nTermine I\nTermine D\nRelè min.", \
     "Regulacija\nZahtjev\nČlan P\nČlan I\nČlan D\nMin. relej", \
-    "Регулювання\nЗапит\nЧлен P\nЧлен I\nЧлен D\nМін. реле") \
+    "Регулятор\nЗапит\nЧлен P\nЧлен I\nЧлен D\nМін. реле") \
   X(S_FMT_PID_GAINS, \
     "%.3f%s\n%.5f\n%.2f\n%.0f %% (pertes x%.2f)\n%d W\n%+.1f °C", \
     "%.3f%s\n%.5f\n%.2f\n%.0f %% (losses x%.2f)\n%d W\n%+.1f °C", \
@@ -1907,6 +1847,14 @@
     "ULTIMI ERRORI", \
     "ZADNJE GREŠKE", \
     "ОСТАННІ ПОМИЛКИ") \
+  X(S_INFO_LOG,         "JOURNAL", "EVENT LOG", \
+    "PROTOKOLL", \
+    "PROTOKOLL", \
+    "REGISTRO", \
+    "REGISTO", \
+    "REGISTRO", \
+    "DNEVNIK", \
+    "ЖУРНАЛ") \
   X(S_INFO_NO_ERRORS,   "Aucune erreur depuis le démarrage", "No error since startup", \
     "Kein Fehler seit dem Start", \
     "Kenner Fehler sitt em Stàrt", \
@@ -1940,6 +1888,14 @@
     "NOVITÀ DI QUESTA VERSIONE", \
     "NOVOSTI U OVOJ VERZIJI", \
     "НОВЕ В ЦІЙ ВЕРСІЇ") \
+  X(S_INFO_CHANGES_ALL, "TOUT VOIR", "SHOW ALL", \
+    "ALLE ANZEIGEN", \
+    "ÀLLES ZEIGE", \
+    "VER TODO", \
+    "VER TUDO", \
+    "MOSTRA TUTTO", \
+    "PRIKAŽI SVE", \
+    "ПОКАЗАТИ ВСЕ") \
   \
   /* ---- Settings > Info: reset and restart buttons ---- */ \
   X(S_RESET_ALL,        "TOUT RÉINITIALISER",     "RESET EVERYTHING", \
@@ -2040,14 +1996,30 @@
     "Connesso a %s", \
     "Povezano s %s", \
     "Підключено до %s") \
-  X(S_FMT_WIFI_DETAIL, "IP %s   signal %d dBm", "IP %s   signal %d dBm", \
-    "IP %s   Signal %d dBm", \
-    "IP %s   Signal %d dBm", \
-    "IP %s   señal %d dBm", \
-    "IP %s   sinal %d dBm", \
-    "IP %s   segnale %d dBm", \
-    "IP %s   signal %d dBm", \
-    "IP %s   сигнал %d дБм") \
+  X(S_WIFI_SIG_GOOD, "Bonne réception", "Good signal", \
+    "Guter Empfang", \
+    "Güeter Empfàng", \
+    "Buena señal", \
+    "Bom sinal", \
+    "Buon segnale", \
+    "Dobar signal", \
+    "Добрий сигнал") \
+  X(S_WIFI_SIG_FAIR, "Réception moyenne", "Fair signal", \
+    "Mittlerer Empfang", \
+    "Mittlerer Empfàng", \
+    "Señal media", \
+    "Sinal médio", \
+    "Segnale medio", \
+    "Srednji signal", \
+    "Середній сигнал") \
+  X(S_WIFI_SIG_LOW, "Réception faible", "Weak signal", \
+    "Schwacher Empfang", \
+    "Schwàcher Empfàng", \
+    "Señal débil", \
+    "Sinal fraco", \
+    "Segnale debole", \
+    "Slab signal", \
+    "Слабкий сигнал") \
   X(S_FMT_WIFI_CONNECTING, "Connexion à %s...", "Connecting to %s...", \
     "Verbinde mit %s...", \
     "Verbind mit %s...", \
@@ -2180,12 +2152,12 @@
     "Mrežno vrijeme: ručna postavka zamijenit će se pri sljedećoj sinkr.", \
     "Час мережі: ручне налаштування заміниться при наступній синхр.") \
   X(S_MENU_TIME,      "Date et heure", "Date & time", \
-    "Datum & Uhrzeit", \
+    "Datum & Zeit", \
     "Dàtum un Zitt", \
     "Fecha y hora", \
     "Data e hora", \
     "Data e ora", \
-    "Datum i vrijeme", \
+    "Datum i sat", \
     "Дата і час") \
   X(S_ST_DAY,         "Jour", "Day", \
     "Tag", \
@@ -2269,14 +2241,6 @@
     "Очікування синхронізації часу...  %d с") \
   \
   /* ---- Bluetooth probe page: state, values, battery ---- */ \
-  X(S_PROBE_TITLE,      "Sonde Bluetooth",       "Bluetooth probe", \
-    "Bluetooth-Sonde", \
-    "Bluetooth-Sond", \
-    "Sonda Bluetooth", \
-    "Sonda Bluetooth", \
-    "Sonda Bluetooth", \
-    "Bluetooth sonda", \
-    "Bluetooth-зонд") \
   X(S_PROBE_NONE,       "Aucune sonde associée", "No probe paired", \
     "Keine Sonde gekoppelt", \
     "Kenni Sond verbunde", \
@@ -2319,24 +2283,22 @@
     "Bluetooth non riuscito all’avvio precedente: ascolto sospeso fino alla prossima scansione.", \
     "Bluetooth nije uspio pri prošlom pokretanju: slušanje pauzirano do sljedećeg skeniranja.", \
     "Bluetooth не запустився минулого разу: прослуховування призупинено до наступного сканування.") \
-  X(S_PROBE_HINT, \
-    "Lancer un scan, puis toucher la sonde dans la liste pour l'associer.", \
-    "Run a scan, then tap the probe in the list to pair it.", \
-    "Scan starten, dann die Sonde in der Liste antippen, um sie zu koppeln.", \
-    "E Scan stàrte, noh d'Sond in dr Lischt àlànge fer sie z'verbinde.", \
-    "Inicie un escaneo y toque la sonda en la lista para asociarla.", \
-    "Inicie uma pesquisa e toque na sonda na lista para a associar.", \
-    "Avvia una scansione, poi tocca la sonda nell’elenco per associarla.", \
-    "Pokrenite skeniranje, zatim dodirnite sondu na popisu da je uparite.", \
-    "Запустіть сканування, потім торкніться зонда у списку, щоб під’єднати його.") \
-  X(S_FMT_PROBE_SEEN,   "signal %d dBm, vue il y a %u s", "signal %d dBm, seen %u s ago", \
-    "Signal %d dBm, gesehen vor %u s", \
-    "Signal %d dBm, gsehn vor %u s", \
-    "señal %d dBm, vista hace %u s", \
-    "sinal %d dBm, vista há %u s", \
-    "segnale %d dBm, vista %u s fa", \
-    "signal %d dBm, viđena prije %u s", \
-    "сигнал %d дБм, бачено %u с тому") \
+  X(S_PROBE_HINT, "Allumez la sonde, touchez CHERCHER, puis touchez son nom dans la liste.", "Turn the probe on, tap SEARCH, then tap its name in the list.", \
+    "Sonde einschalten, SUCHEN antippen, dann ihren Namen in der Liste antippen.", \
+    "D'Sond ànmàche, SUECHE àntippe, noh ihre Nàme in dr Lischt àntippe.", \
+    "Encienda la sonda, toque BUSCAR y luego su nombre en la lista.", \
+    "Ligue a sonda, toque em PROCURAR e depois no nome dela na lista.", \
+    "Accendi la sonda, tocca CERCA, poi il suo nome nell’elenco.", \
+    "Uključite sondu, dodirnite TRAŽI, zatim njezin naziv na popisu.", \
+    "Увімкніть зонд, торкніться ШУКАТИ, потім його назви у списку.") \
+  X(S_FMT_PROBE_SEEN, "vue il y a %u s", "seen %u s ago", \
+    "gesehen vor %u s", \
+    "gsehn vor %u s", \
+    "vista hace %u s", \
+    "vista há %u s", \
+    "vista %u s fa", \
+    "viđena prije %u s", \
+    "бачено %u с тому") \
   X(S_PROBE_NOT_SEEN,   "pas encore vue depuis le démarrage", "not seen since startup", \
     "seit dem Start noch nicht gesehen", \
     "sitt em Stàrt noch nit gsehn", \
@@ -2499,22 +2461,22 @@
     "ЗАБУТИ") \
   \
   /* ---- Bluetooth probe page: scan, new device found ---- */ \
-  X(S_BLE_TITLE,        "BLUETOOTH À PROXIMITÉ", "NEARBY BLUETOOTH", \
-    "BLUETOOTH IN DER NÄHE", \
-    "BLUETOOTH IN DR NÄCHI", \
-    "BLUETOOTH CERCANO", \
-    "BLUETOOTH PRÓXIMO", \
-    "BLUETOOTH VICINI", \
-    "BLUETOOTH U BLIZINI", \
-    "BLUETOOTH ПОРУЧ") \
-  X(S_BLE_BTN_SCAN,     "SCANNER",   "SCAN", \
+  X(S_BLE_TITLE, "APPAREILS À PROXIMITÉ", "NEARBY DEVICES", \
+    "GERÄTE IN DER NÄHE", \
+    "GERÄTE IN DR NÄCHI", \
+    "DISPOSITIVOS CERCANOS", \
+    "DISPOSITIVOS PRÓXIMOS", \
+    "DISPOSITIVI VICINI", \
+    "UREĐAJI U BLIZINI", \
+    "ПРИСТРОЇ ПОРУЧ") \
+  X(S_BLE_BTN_SCAN, "CHERCHER", "SEARCH", \
     "SUCHEN", \
     "SUECHE", \
-    "ESCANEAR", \
-    "PESQUISAR", \
-    "SCANSIONA", \
-    "SKENIRAJ", \
-    "СКАНУВАТИ") \
+    "BUSCAR", \
+    "PROCURAR", \
+    "CERCA", \
+    "TRAŽI", \
+    "ШУКАТИ") \
   X(S_BLE_BTN_SCANNING, "RECHERCHE", "SEARCHING", \
     "SUCHE LÄUFT", \
     "SUECHT...", \
@@ -2523,16 +2485,14 @@
     "RICERCA", \
     "TRAŽENJE", \
     "ПОШУК") \
-  X(S_BLE_IDLE, \
-    "Appuyer sur SCANNER pour lister les appareils proches.", \
-    "Press SCAN to list nearby devices.", \
-    "SUCHEN drücken, um Geräte in der Nähe aufzulisten.", \
-    "SUECHE drucke fer d'Geräte in dr Nächi z'sehn.", \
-    "Pulse ESCANEAR para listar los dispositivos cercanos.", \
-    "Toque em PESQUISAR para listar os dispositivos próximos.", \
-    "Premi SCANSIONA per elencare i dispositivi vicini.", \
-    "Pritisnite SKENIRAJ za popis uređaja u blizini.", \
-    "Натисніть СКАНУВАТИ, щоб побачити пристрої поруч.") \
+  X(S_BLE_IDLE, "Touchez CHERCHER pour trouver une sonde.", "Tap SEARCH to find a probe.", \
+    "SUCHEN antippen, um eine Sonde zu finden.", \
+    "SUECHE àntippe fer e Sond z'finde.", \
+    "Toque BUSCAR para encontrar una sonda.", \
+    "Toque em PROCURAR para encontrar uma sonda.", \
+    "Tocca CERCA per trovare una sonda.", \
+    "Dodirnite TRAŽI da pronađete sondu.", \
+    "Торкніться ШУКАТИ, щоб знайти зонд.") \
   X(S_FMT_BLE_RUNNING,  "Recherche en cours : %d s, %d appareils vus", "Searching: %d s, %d devices seen", \
     "Suche läuft: %d s, %d Geräte gesehen", \
     "Suech lauft: %d s, %d Geräte gsehn", \
@@ -2549,14 +2509,6 @@
     "%d dispositivi trovati: %d con nome, %d senza nome", \
     "Pronađeno uređaja: %d (%d s imenom, %d bez imena)", \
     "Знайдено пристроїв: %d (з назвою: %d, без назви: %d)") \
-  X(S_BLE_NONE,         "Aucun appareil nommé", "No named device", \
-    "Kein Gerät mit Namen", \
-    "Kenn Gerät mit Nàme", \
-    "Ningún dispositivo con nombre", \
-    "Nenhum dispositivo com nome", \
-    "Nessun dispositivo con nome", \
-    "Nema uređaja s imenom", \
-    "Немає пристроїв із назвою") \
   X(S_BLE_UNNAMED,      "(sans nom)", "(no name)", \
     "(ohne Namen)", \
     "(ohne Nàme)", \

@@ -4,10 +4,10 @@
   icons/grill.png      : oven with a zigzag heating element at the top
   icons/bottom.png     : oven with a heating element at the bottom
   icons/spectrum.png   : rainbow bar for the free-color slider
-  icons/*_s.png        : 18 px versions (relay status, top bar)
-  icons/bottom_v*.png  : bottom element heating, animated heat waves (top bar)
-  icons/grill_v*.png   : grill heating, animated heat waves (top bar)
-  icons/fan_r*.png     : rotating fan, 8 positions (top bar)
+  icons/bottom_v*.png  : bottom element heating, animated heat waves, 6 frames
+  icons/grill_v*.png   : grill heating, animated heat waves, 6 frames
+  icons/fan_r*.png     : convection, rotating fan, 8 positions
+  icons/blades_r*.png  : same fan without the circle
   icons/flake_*.png    : snowflakes (soft and crystal, + 12 rotation frames) for the Christmas theme
   icons/autotune_s.png : PID autotune, sparkles (top bar, 18 px)
 
@@ -33,9 +33,7 @@ def new_canvas():
     return img, ImageDraw.Draw(img)
 
 
-def save(img, name, small=False):
-    if small:  # 18 px version for the top bar (relay status)
-        img.resize((18, 18), Image.LANCZOS).save(os.path.join(FOLDER, name.replace(".png", "_s.png")))
+def save(img, name):
     img = img.resize((SIZE, SIZE), Image.LANCZOS)
     img.save(os.path.join(FOLDER, name))
 
@@ -45,11 +43,12 @@ def frame(d):
     d.rounded_rectangle([m, m, T - m, T - m], radius=34, outline=(255, 255), width=STROKE)
 
 
-def fan(offset=0.0):
+def fan(offset=0.0, ring=True):
     img, d = new_canvas()
     c = T / 2
     r = T / 2 - STROKE / 2 - 4
-    d.ellipse([c - r, c - r, c + r, c + r], outline=(255, 255), width=STROKE)
+    if ring:
+        d.ellipse([c - r, c - r, c + r, c + r], outline=(255, 255), width=STROKE)
     # Three blades: ellipses rotated around the center
     for angle in (0, 120, 240):
         blade = Image.new("LA", (T, T), (255, 0))
@@ -58,18 +57,20 @@ def fan(offset=0.0):
         blade = blade.rotate(angle + 25 + offset, resample=Image.BICUBIC, center=(c, c))
         img.alpha_composite(blade)
     d.ellipse([c - 15, c - 15, c + 15, c + 15], fill=(255, 255))
+    if not ring:   # alone, the blades take the room of the circle
+        m = T // 5
+        img = img.crop((m, m, T - m, T - m)).resize((T, T), Image.LANCZOS)
     return img
 
 
 def fan_icons():
-    save(fan(), "fan.png", small=True)
-    # Rotating fan (top bar, 18 px): 8 blade positions over 120 deg
-    # (3 blades -> the pattern repeats every 120 deg), drawn large then
-    # downscaled: smooth rotation with a perfectly still circle (no LVGL
-    # image rotation, which makes such a small icon jitter)
+    save(fan(), "fan.png")
+    # Rotating fan: 8 blade positions over 120 deg (3 blades -> the pattern
+    # repeats every 120 deg), drawn large then downscaled: smooth rotation with
+    # a perfectly still circle (no LVGL image rotation, which jitters)
     for k in range(8):
-        fan(-k * 15.0).resize((18, 18), Image.LANCZOS).save(
-            os.path.join(FOLDER, f"fan_r{k}.png"))
+        save(fan(-k * 15.0), f"fan_r{k}.png")
+        save(fan(-k * 15.0, ring=False), f"blades_r{k}.png")
 
 
 def grill():
@@ -82,7 +83,7 @@ def grill():
     x0, x1, n = 48, T - 48, 8                 # 8 segments -> 9 points
     pts = [(x0 + (x1 - x0) * i / n, y_top if i % 2 == 0 else y_bot) for i in range(n + 1)]
     d.line(pts, fill=(255, 255), width=STROKE, joint="curve")
-    save(img, "grill.png", small=True)
+    save(img, "grill.png")
 
 
 def bottom():
@@ -91,7 +92,7 @@ def bottom():
     # Straight element at the bottom of the oven
     y = T - 70
     d.line([(64, y), (T - 64, y)], fill=(255, 255), width=STROKE + 2)
-    save(img, "bottom.png", small=True)
+    save(img, "bottom.png")
 
 
 def spectrum(w=404, h=14):
@@ -153,8 +154,8 @@ def flakes():
             r.resize((size, size), Image.LANCZOS).save(os.path.join(FOLDER, f"flake_crystal_{size}_r{k}.png"))
 
 
-def bottom_waves(n_frames=3):
-    """Bottom element heating (top bar, 18 px): heat waves rising above the
+def bottom_waves(n_frames=6):
+    """Bottom element heating (animated): heat waves rising above the
     element. n_frames shifted frames, played in a loop."""
     y_elem = T - 70
     for k in range(n_frames):
@@ -174,11 +175,11 @@ def bottom_waves(n_frames=3):
                 pts.append((x0 + math.sin(i / 12 * 2 * math.pi) * 14, y))
             alpha = int(255 * (1.0 - phase * 0.6))   # fades out as it rises
             d.line(pts, fill=(255, alpha), width=STROKE - 3, joint="curve")
-        img.resize((18, 18), Image.LANCZOS).save(os.path.join(FOLDER, f"bottom_v{k}.png"))
+        save(img, f"bottom_v{k}.png")
 
 
-def grill_waves(n_frames=3):
-    """Grill heating (18 px): heat waves descending below the element."""
+def grill_waves(n_frames=6):
+    """Grill heating (animated): heat waves descending below the element."""
     y_top, y_bot = 60, 92
     for k in range(n_frames):
         img, d = new_canvas()
@@ -194,7 +195,7 @@ def grill_waves(n_frames=3):
                 continue
             pts = [(xc + math.sin(i / 12 * 2 * math.pi) * 14, high + (low - high) * i / 12) for i in range(13)]
             d.line(pts, fill=(255, int(255 * (1.0 - phase * 0.6))), width=STROKE - 3, joint="curve")
-        img.resize((18, 18), Image.LANCZOS).save(os.path.join(FOLDER, f"grill_v{k}.png"))
+        save(img, f"grill_v{k}.png")
 
 
 def autotune():

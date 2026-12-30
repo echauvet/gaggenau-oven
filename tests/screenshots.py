@@ -3,6 +3,10 @@
 Needs an instrumented build (diag_ui action: page change, screen capture,
 quiet mode). The language in use is restored at the end.
 
+The screen always tells that a test runs: blue pill first (tap to start, or
+automatic after START_AFTER_S), then the red "TAP TO CANCEL" pill, hidden only
+for the instant of each picture. A tap on it stops everything.
+
     python tests/screenshots.py OUT_DIR [lang ...] [--pages main,probe] [--host four-g.local]
 
 lang: fr en de als es pt it hr uk (default: all). Files: OUT_DIR/<lang>_<page>.png
@@ -27,6 +31,40 @@ PAGES = [("main", "main"), ("menu", "menu"), ("settings", "settings"), ("lang", 
          ("theme", "theme"), ("wifi", "wifi"), ("probe", "probe"), ("alarm", None), ("info", "info"),
          ("autotune", "autotune"), ("alert", "alert"), ("order", None)]
 W, H = 480, 320
+START_AFTER_S = 15
+
+
+class Cancelled(Exception):
+    """The user tapped the pill"""
+
+
+async def wait_start(ui):
+    """Blue pill: tapped, or countdown over"""
+    for _ in range(START_AFTER_S + 5):
+        if (await ui("arm", str(START_AFTER_S))).get("go"):
+            return
+        await asyncio.sleep(1)
+
+
+async def announce(ui, text="SCREENSHOTS"):
+    """Nature of the test shown 1 s, then nothing over the screen;
+    a touch anywhere still cancels (diag_pill.h)"""
+    await ui("quiet", "0")
+    await ui("label", text)
+    await asyncio.sleep(1)
+    await ui("quiet", "1")
+
+
+async def capture(ui) -> bytes:
+    """RGB565 picture of the screen (the first part takes the picture)"""
+    await asyncio.sleep(0.15)
+    raw, at = bytearray(), 0
+    while at < W * H:   # runs of a color: count - 1, RGB565 big-endian
+        r = await ui("shot", str(at))
+        data, at = base64.b64decode(r["data"]), r["next"]
+        for i in range(0, len(data), 3):
+            raw += bytes((data[i + 2], data[i + 1])) * (data[i] + 1)
+    return bytes(raw)
 
 
 def png(raw: bytes) -> bytes:
@@ -60,19 +98,37 @@ async def main(out: str, langs: list[str], pages: list[str], host: str) -> None:
     before = states.get(sel.key)
 
     async def ui(cmd, arg=""):
-        r = await c.execute_service(svc["diag_ui"], {"cmd": cmd, "arg": arg}, return_response=True, timeout=10)
+        for attempt in range(6):   # link lost (Wi-Fi): connected again, same command sent again
+            try:
+                r = await c.execute_service(svc["diag_ui"], {"cmd": cmd, "arg": arg}, return_response=True, timeout=10)
+                break
+            except (aioesphomeapi.APIConnectionError, asyncio.TimeoutError) as e:
+                if attempt == 5:
+                    raise
+                print(f"link lost ({type(e).__name__}), connecting again", flush=True)
+                await c.disconnect(force=True)
+                await asyncio.sleep(3)
+                try:
+                    await c.connect(login=True)
+                except aioesphomeapi.APIConnectionError:
+                    pass   # tried again by the next turn
         if r is None or not r.success:
             raise RuntimeError(f"diag_ui {cmd} failed")
-        return json.loads(r.response_data)
+        answer = json.loads(r.response_data)
+        if answer.get("cancelled"):
+            raise Cancelled
+        return answer
 
-    await ui("quiet", "1")   # no test pill on the captures
+    cancelled = False
     try:
+        await wait_start(ui)
         for lang in langs:
             c.select_command(sel.key, LANGS[lang])
             await asyncio.sleep(3)
             for name, page in PAGES:
                 if pages and name not in pages:
                     continue
+                await announce(ui, f"SCREENSHOT {name.upper()} ({lang.upper()})")
                 if name == "order":   # remote order window over the main screen
                     await ui("go", "main/none")
                     await asyncio.sleep(1.5)
@@ -84,19 +140,24 @@ async def main(out: str, langs: list[str], pages: list[str], host: str) -> None:
                     await ui("alarm", "1")
                 else:
                     await ui("go", page + "/none")
-                    if page == "probe":   # top of the page, whatever was scrolled before
+                    if page in ("probe", "info"):   # top of the page, whatever was scrolled before
                         await asyncio.sleep(0.5)
                         await ui("scroll", "0")
-                await asyncio.sleep(2.5)
-                raw = b"".join([base64.b64decode((await ui("shot", str(y)))["data"]) for y in range(0, H, 2)])
+                await asyncio.sleep(1.8)   # values refreshed every second
+                raw = await capture(ui)
                 with open(os.path.join(out, f"{lang}_{name}.png"), "wb") as f:
                     f.write(png(raw))
                 if page is None and name != "order":
                     await ui("alarm", "0")   # panel closed: not left over the next captures
             print(lang, "done", flush=True)
+    except Cancelled:
+        cancelled = True
+        print("cancelled from the screen", flush=True)
     finally:
-        await ui("go", "main/none")
-        await ui("quiet", "0")
+        if not cancelled:   # cancelled: the screen is left as it is
+            await ui("go", "main/none")
+            await ui("quiet", "0")
+            await ui("done", "pass")
         if before:
             c.select_command(sel.key, before)
         await asyncio.sleep(1)

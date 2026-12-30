@@ -47,6 +47,15 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
 - **Wi-Fi depuis 2026.12** : liste des réseaux d'ESPHome de taille fixe (`WIFI_NETWORK_COUNT`) ; les 5 places des
   réseaux mémorisés sont réservées par `esphome_ext/captive_portal/__init__.py` (`request_wifi_network_slots(5)`,
   à garder égal à `wifi_ui::MAX`, `static_assert` dans `wifi_ui.h`).
+- **Compiler sur `ech-build`** dès qu'elle répond (consigne du 2026-12-30 ; alias SSH, 32 cœurs, 1 min 20 s de zéro) :
+  sources envoyées dans `~/esphome-build/src`, `esphome -s repo_dir ~/esphome-build/src compile four.yaml`, puis
+  `four-g.bin` rapatrié et flashé d'ici (`esphome upload four.yaml --device four-g.local --file …`). `validate.py` :
+  variable `BUILD_INFO` = copie du `build_info_data.cpp` distant. Compilation locale en secours.
+  Commande compacte : `bash /c/esphb/tools/oven.sh build|flash|check|ship` (`ship` = version + les trois) ; sur la
+  machine, `~/esphome-build/bin/oven-build` compile et lance en parallèle `tests/i18n_check.py --fonts` (colonnes, `%`,
+  doublons, largeur des textes dans les 9 langues ; tableau `ROOM` à compléter pour un texte serré).
+  **Aperçu des pages sans le four** : `venv/bin/python bin/preview.py SORTIE.png fr,de page_main page_timer …` (dessin
+  statique d'après `four.yaml` : mise en page et chevauchements, pas les états dynamiques).
 - Par câble : `--device COM4` (UART CH343 sur le connecteur DEBUG). Nécessaire si l'OTA est cassé
   ou pour mettre à jour le bootloader (flash QIO / caches).
 - Log de compilation dans `flash.log` ; lancer la compile en arrière-plan.
@@ -93,7 +102,7 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   glissement (2 rendus complets). Pages « affichées » : `screen_shown()` (et pas `lv_screen_active()`).
   Fondus = rétroéclairage (`bl_fade.h`, via le wrapper de `fast_slide.h` + fin du splash) ; veille
   et réveil en fondu (`exit_sleep` : `bl_fade::restore_to(bright_before)`).
-  **Page `page_settime`** (« Date et heure », 1.2.22 : jour, mois, année, heure, minute + date en toutes lettres ;
+  **Page `page_settime`** (« Date et heure » : cinq rouleaux jour, mois, année, heure, minute (`settime_rolled`, 1.3.0) + date en toutes lettres ;
   aussi par la tuile « Date et heure » du menu Réglages, `settime_open_menu`, bouton ANNULER, pas de fermeture à la synchro
   NTP) : ouverte `settime_delay_s` (45 s) après le boot si pas de NTP (`ntp_ok`), se ferme à la
   synchro NTP ; heure proposée = `last_epoch` (mémorisé toutes les 10 min + à l'arrêt) + uptime ;
@@ -106,8 +115,8 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   Durées des fondus (`fade_ms`, `slide_ms`, `fade_sleep_in_ms`, `fade_sleep_out_ms`,
   `fade_settime_ms`) en tête de `four.yaml`. Ne jamais toucher `i18n_lang` avant `set_language`
   (sinon les pages ne sont pas traduites) ; les placeholders ne sont pas relabellisés.
-  Capture d'écran : `diag_ui shot` (2 lignes par appel, réponses API ≤ ~5 Ko), script
-  `shot.py` du scratchpad. Clavier LVGL aligné en bas par défaut → `align: TOP_LEFT`.
+  Capture d'écran : `diag_ui shot` (image compressée par plages de couleur, réponses API ≤ ~5 Ko ; noms Wi-Fi, IP et MAC
+  remplacés par des exemples : dépôt public), `tests/screenshots.py`. Clavier LVGL aligné en bas par défaut → `align: TOP_LEFT`.
   Lancement des tests : `validate.py` affiche d'abord une pastille bleue « toucher pour lancer » (`diag_ui arm`),
   départ à l'appui ou seul après 60 s (`START_AFTER_S`).
   **Menu Réglages** (`page_settings_menu`, 1.1.80) : balayage depuis l'écran principal → grille de 7
@@ -137,11 +146,24 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   Neige : rotations pré-calculées (12 images par cristal, `gen_icons.py`), déplacement seulement si
   le pixel change ; textes clignotants par fondu de couleur (`text_blink`, glyphes opaques).
   LVGL : dessin sur 2 cœurs (`esphome_ext/lvgl_dual_core`, retirer `lvgl_dual_core:` pour revenir),
-  30 images/s (`LVGL_FRAME_MS` 33, `anim_step.h`), courbes d'Infos dans des canvas (`charts.h`).
+  30 images/s (`LVGL_FRAME_MS` 33, `anim_step.h`), courbes d'Infos tracées directement (`chart_raster.h`, sans tâches LVGL : 118–531 ms de blocage → ≤ 15 ms) dans des canvas RGB565 opaques.
   Clignotements lissés (`anim_step.h`, `opa_step()`, `text_opa`, grille de 40 ms partagée) : un fondu continu redessine
   à chaque image (~70/s) — mesuré 40 % du cœur 1 sur l'écran principal. Infos : tableau « CPU par tâche »
   (`task_stats` dans `sysinfo.h`, compteurs FreeRTOS sur 2 s, loopTask scindé en temps de
   rafraîchissement LVGL — `LV_EVENT_REFR_START/READY` — et reste d'ESPHome) ; aussi instrumentation.
+- **Gros doigts, doigts secs, utilisateurs non initiés** (2026-12-30) : `firmware/ui/touch_assist.h` (perte de
+  signal < 50 ms ignorée, 20 px de glissement avant un défilement ; clic sonore aligné, `tap_up_ms`). Ordre des pages :
+  Écran → Son → Thème → Sonde → Wi-Fi → Puissance → Infos (techniques en dernier ; remplace les ordres cités plus haut).
+  Auto-réglage PID : ouvert depuis Puissance ; son icône n'apparaît sur l'écran principal que pendant un essai ou
+  avec un rapport non lu. Écran principal (`mode_icons.h`) : jauge de 176 px à gauche (degrés en grand, dixième en petit), état dessous, icônes Wi-Fi / HA du haut seulement si la liaison est perdue ; ventilateur sans cadre (tourne toujours, non coupable sur ce modèle), puis Circulaire / Sole / Grill sélectionnables, circulaire choisie = tourne avec le ventilateur (orange seulement quand sa résistance chauffe), sole et grill animés quand ils chauffent (script `element_set`, toujours au moins un mode : `elements_sync` remet l'air pulsé). Réglages Écran / Son / Puissance : boutons − / + (`level_step`), pas de curseurs. Pas de jargon hors
+  d'Infos, « Données reçues » et Puissance (dBm, IP, MAC, trames). Bouton d'Infos « JOURNAL », rouge
+  « DERNIÈRES ERREURS » seulement s'il y a une vraie erreur (`errors_any()`).
+- **Tout test automatique qui pilote l'écran se voit et s'annule** (consigne du 2026-12-30) : gros bouton
+  « DO NOT DISTURB » (`diag_pill.h`) avant de commencer, puis 1 s avant chaque test avec sa nature ; **rien sur l'écran** pendant
+  les glissements, mesures et captures (il fausse les mesures). Un toucher n'importe où annule, et un bouclier
+  invisible empêche ce toucher d'atteindre le four. Scripts : `wait_start` + `announce` + `capture` de
+  `tests/screenshots.py`. Test fou : **3 min** (consigne), `--stress N` pour plus long ;
+  `validate.py --seed N` rejoue la même séquence.
 - **`reboot_keep.h`** : courbes d'Infos + journal d'erreurs sauvés dans `on_shutdown` (OTA, REDÉMARRER) et toutes les `snapshot_period_s` en cuisson,
   horodatés NTP (`oven_rebootkeep_v1`) ; journal remis au boot, courbes à la synchro NTP avec le trou
   du redémarrage (abandonnées au-delà de 10 min). Coupure hors cuisson : courbes trop vieilles, abandonnées.
@@ -219,11 +241,12 @@ secrets.yaml            hors dépôt
 firmware/               en-têtes C++ inclus par four.yaml (`includes:`), par domaine
   core/                 i18n.h (textes, 9 langues), changelog.h, instrumentation.h, early_boot.h,
                         oven_name.h, sysinfo.h, errors.h, lv_prof_hooks.h, draw_prof.h
-  oven/                 resume.h, reboot_keep.h, pid_autotune.h, energy.h, charts.h
+  oven/                 resume.h, reboot_keep.h, pid_autotune.h, energy.h, charts.h, chart_raster.h
   bt/                   ble_scan.h (sondes, batterie, apprentissage), ble_link.h (connexions),
                         oui.h + oui_table.h (fabricant d'après la MAC)
   ui/                   fast_slide.h, anim_step.h (label_set, opa_step), bl_fade.h, gestures.h,
-                        splash.h, ota_view.h, perf_overlay.h, snow.h, wifi_ui.h, diag_pill.h, order_toast.h
+                        splash.h, ota_view.h, perf_overlay.h, snow.h, wifi_ui.h, diag_pill.h, order_toast.h,
+                        touch_assist.h, mode_icons.h
   audio/                beep.h, click.h, chime.h (inutilisé)
 esphome_ext/            copies locales de composants ESPHome (font, captive_portal, lvgl_dual_core)
 components/             lvgl_simd_esp32s3 (dessin SIMD)
@@ -231,7 +254,9 @@ icons/                  images (générées par tools/gen_*.py)
 tools/                  bump_version.py, github_pr.py, gen_icons / gen_logo / gen_menu_icons / gen_splash_icons,
                         gen_chime, gen_oui, gen_wiring (chemins relatifs à la racine du dépôt)
 tests/                  validate.py (+ perf_baseline.json), screenshots.py (captures, toutes langues),
-                        mcp_smoke.py (serveur MCP en lecture seule)
+                        mcp_smoke.py (serveur MCP en lecture seule), i18n_check.py, ui_check.py (pages, tailles des boutons,
+                        guide), ble_fuzz.py + host/ (décodeurs Bluetooth bombardés de trames abîmées ; sur ech-build :
+                        `PYTHONPATH=~/hosttools/zig CXX="…/venv/bin/python -m ziglang c++"`)
 mcp/                    serveur MCP (pilotage par IA), .mcp.json à la racine
 docs/                   images du README ; user-guide/ = guide PDF 9 langues (textes `guide_text.py`,
                         `gen_user_guide.py` reportlab + pikepdf, captures `screenshots/`, voir son README)
@@ -242,7 +267,8 @@ docs/                   images du README ; user-guide/ = guide PDF 9 langues (te
   et l'ajouter à `includes:` (l'ordre compte : `i18n.h` d'abord).
 - Commandes depuis la racine : `python tools/bump_version.py`, Python du Builder `-I tests/validate.py`,
   `tests/screenshots.py OUT [fr en ...] [--pages probe,alarm]` (build instrumenté), `tests/mcp_smoke.py`.
-  Guide : après de nouvelles captures dans `docs/user-guide/screenshots`, `gen_user_guide.py` (métadonnées
+  Guide : après de nouvelles captures dans `docs/user-guide/screenshots`, `gen_user_guide.py` avec
+  `C:\esphb\tools\pdfvenv\Scripts\python.exe` (reportlab, pikepdf ; métadonnées
   ENENSYS imposées par l'organisation, réécriture qpdf). Fichiers du dépôt en **LF** : écrire les patchs avec
   `read_bytes`/`write_bytes` (`write_text` sous Windows passe en CRLF).
 
@@ -319,7 +345,7 @@ docs/                   images du README ; user-guide/ = guide PDF 9 langues (te
 
 - Connecteur EXT (brochage de la documentation, choisi par l'utilisateur) :
   `1 +5V | 2 GND | 3 IO10 | 4 IO11 | 5 IO12 | 6 IO13 | 7 IO14 | 8 IO21`.
-- Résistances : chaleur pulsée 2200 W (CH1, toujours active en cuisson) ; sole 1200 W **ou** grill
+- Résistances : chaleur pulsée 2200 W (CH1, sélectionnable depuis 1.2.102 : `convection`) ; sole 1200 W **ou** grill
   (exclusifs, même relais CH2). Grill à 0 W dans le firmware : piloté pour l'instant par le bouton
   physique du four. Ventilateur hors relais (pulse et refroidit les parois).
 - Relais : module 2 voies, IN1 sur **IO11** (CH1) câblé ; **IN2/IO21 pas encore câblé** (8ᵉ fil manquant).
@@ -360,8 +386,8 @@ docs/                   images du README ; user-guide/ = guide PDF 9 langues (te
   « Cellier » A4:C1:38:32:3A:CC = LYWSD03MMC pvvx en BTHome v1. Seuil hors ligne réglable (Info,
   `probe_timeout_s` 10 s–5 min). Ligne unique sous la jauge, défilement vertical toutes les 5 s
   (`main_probe_box`). Dernier % connu affiché dès le retour. Liste de scan : appareils nommés.
-  **`changelog.h`** : nouveautés en anglais en bas d'Infos, **à mettre à jour à chaque version** ;
-  une chaîne par entrée (`FW_CHANGES[]`), un libellé chacune (`changes_fill`) : un seul long libellé
+  **`changelog.h`** : nouveautés en anglais en bas d'Infos, **à mettre à jour à chaque version**, nouvelles entrées d'une ligne (~60 caractères), 10 affichées puis bouton TOUT VOIR ;
+  une chaîne par entrée (`FW_CHANGES[]`), un libellé chacune (`changes_show`) : un seul long libellé
   faisait recalculer ses retours à la ligne depuis le début à chaque image (70 % d'un cœur au défilement).
 - **2 sondes Bluetooth max** (1.1.94+) : `ble_probe::P[2]` (struct `Probe`, ble_scan.h), clients
   `probe_client` / `probe_client2`, `max_connections: 2`. Slot 1 garde les clés d'origine
@@ -394,8 +420,8 @@ docs/                   images du README ; user-guide/ = guide PDF 9 langues (te
   interrupteur dans Infos, global `perf_overlay_on` mémorisé. Version firmware incrémentée à
   chaque compile par `tools/bump_version.py` (lancer avant la compile).
 - Écran de mise à jour : « Version actuelle vers nouvelle ». La nouvelle est lue dans la marque
-  `"\x01FOURG-VERSION:x.y.z|__DATE__ __TIME__|instrumentation\x02"` (`ota_view.h`, ~390 Ko
-  dans l'image) relue dans la partition cible à 35 % (le champ version de `esp_app_desc` =
+  `"\x01FOURG-VERSION:x.y.z|__DATE__ __TIME__|instrumentation\x02"` (`ota_view.h`, ~665 Ko
+  dans l'image, cherchée dans les 800 premiers : `SCAN_BYTES`) relue dans la partition cible à 45 % (le champ version de `esp_app_desc` =
   version ESPHome, réécrit à chaque compile). Puis **pause de 5 s** : versions + dates de
   compilation, mention d'instrumentation, décompte, bouton ANNULER (abort du backend OTA par
   accès au membre privé `backend_` → on_error « annulée », pas de redémarrage). Pendant la pause,

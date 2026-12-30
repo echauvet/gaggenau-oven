@@ -1,13 +1,50 @@
 // Main changes of the current release, shown at the bottom of the Info page
 // (after the errors), in English. Update at EACH release (user's request,
-// 2026-12-03): newest first, short lines.
-// One string per entry: one LVGL label each (changes_fill()), so the page
+// 2026-12-03): newest first, new entries of one line on the screen (about
+// 60 characters). The first 10 are shown, the others by a button.
+// One string per entry: one LVGL label each (changes_show()), so the page
 // only lays out and draws the entries in view while it scrolls.
 #pragma once
 
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Info: answers at once while cooking (charts drawn 20x faster).",
+    "- Info: charts and energy first, technical details below.",
+    "- PID autotune: - / + buttons instead of sliders.",
+    "- Main screen: more room around the time left.",
+    "- Date and time: day, hour and minute turn with the finger.",
+    "- Theme: color names in your language.",
+    "- Tip alarm: OK button in the color of the theme, red = errors.",
+    "- Timer: bigger digits, minutes go round past 59.",
+    "- Top bar: icons lined up, the most useful next to the clock.",
+    "- Start and OK buttons: solid color, no more visible bands.",
+    "- Main screen: bigger temperature, time left and clock.",
+    "- Top bar: Wi-Fi and Home Assistant icons only when lost.",
+    "- Main screen: smaller gauge, more room for modes and timer.",
+    "- Power page: big - / + buttons for each heating element.",
+    "- Main screen: convection can be switched off (grill or bottom only).",
+    "- Main screen: the fan has its own icon, it turns with the oven.",
+    "- Main screen: fan, grill and bottom icons move while they heat.",
+    "- Display and Sound: big - / + buttons instead of sliders.",
+    "- Wi-Fi and probe lists: taller rows and buttons.",
+    "- Touch: big or dry fingers no longer miss or double a tap.",
+    "- Main screen: named heating modes, setpoint and timer framed.",
+    "- Info: the log button turns red only when there are errors.",
+    "- Setpoint: 160 to 240 degrees in one touch, bigger buttons.",
+    "- Timer and clock: bigger buttons, wider rollers.",
+    "- Settings: everyday pages first, technical ones last.",
+    "- Plain words on the probe, Wi-Fi and thermostat pages.",
+    "- Update screen: the new version is shown again (was \"?\").",
+    "- Settings pages: solid colors only, no transparency.",
+    "- Info: no more blank above the charts.",
+    "- Info: buttons show or hide the error log and these notes.",
+    "- Startup sound: no longer missing at boot, 100 % by default.",
+    "- Bigger touch targets on every page.",
+    "- Main screen: the whole top right corner opens the settings.",
+    "- Sound: test buttons no longer move the volume slider.",
+    "- Info: reset / restart buttons no longer cover the notes.",
+    "- Section titles easier to read, buttons in the theme color.",
     "- Fix: abnormal rapid tip jumps are ignored for 4 minutes from the tip reading alone, regardless of oven state.",
     "- Built with ESPHome 2026.12.1 and ESP-IDF 6.1.1 (was 2026.11.3 / 5.5.6); a little more free internal RAM.",
     "- Fix: the screen could stay black when a page change came during the end of the boot animation (its fade took the dark level as the one to return to).",
@@ -219,16 +256,23 @@ static const char *const FW_CHANGES[] = {
     "- Scan list: named devices only.",
     "- Settings menu with icons; next page button; back to the main screen after 10 s idle.",
 };
+static constexpr uint32_t FW_CHANGES_COUNT = sizeof(FW_CHANGES) / sizeof(FW_CHANGES[0]);
+static constexpr uint32_t FW_CHANGES_SHORT = 10;   // shown first; the others on demand
 
-// Fills the release-notes box of the Info page, once. Text style (font, color,
-// line spacing) is inherited from the box; texts are static (no copy).
-static inline void changes_fill(lv_obj_t *box) {
-  if (lv_obj_get_child_count(box) != 0) return;
-  lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
-  lv_obj_set_style_pad_row(box, 3, 0);   // = text_line_space: same look as one text
-  for (const char *entry : FW_CHANGES) {
+// Shows the n newest entries in the release-notes box of the Info page: only
+// the missing labels are created, the ones in excess are deleted. Text style
+// (font, color, line spacing) is inherited from the box; texts are static (no copy).
+static inline void changes_show(lv_obj_t *box, uint32_t n) {
+  if (n > FW_CHANGES_COUNT) n = FW_CHANGES_COUNT;
+  uint32_t have = lv_obj_get_child_count(box);
+  if (have == 0) {
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(box, 3, 0);   // = text_line_space: same look as one text
+  }
+  for (; have > n; have--) lv_obj_delete(lv_obj_get_child(box, -1));
+  for (; have < n; have++) {
     lv_obj_t *l = lv_label_create(box);
     lv_obj_set_width(l, lv_pct(100));
-    lv_label_set_text_static(l, entry);
+    lv_label_set_text_static(l, FW_CHANGES[have]);
   }
 }

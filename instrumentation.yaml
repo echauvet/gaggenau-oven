@@ -20,7 +20,7 @@ esphome:
     # dispatch) routed to lv_prof_hooks.h -> sysinfo.h (lvprof). STYLE stays
     # off (called for every style lookup: far too frequent).
     - -DLV_USE_PROFILER=1
-    - -DLV_PROFILER_INCLUDE=\"C:/Users/Eric/esphome/firmware/core/lv_prof_hooks.h\"
+    - -DLV_PROFILER_INCLUDE=\"${repo_dir}/firmware/core/lv_prof_hooks.h\"
     - -DLV_PROFILER_REFR=1
     - -DLV_PROFILER_LAYOUT=1
     - -DLV_PROFILER_DRAW=1
@@ -58,7 +58,7 @@ api:
       then:
         - api.respond:
             data: !lambda |-
-              root["cancelled"] = diag_pill::keepalive(id(txt_12)->get_lv_font());
+              root["cancelled"] = diag_pill::keepalive(id(txt_b16)->get_lv_font());
               static bool attached = false;
               if (!attached) {   // first call, LVGL long set up
                 attached = true;
@@ -184,13 +184,13 @@ api:
               int n_scroll = 0;
               // "arm": waiting for the start (tap or countdown), not a test yet
               if (cmd == "arm") {
-                root["go"] = diag_pill::arm(id(txt_12)->get_lv_font(), (uint32_t) std::max(1, atoi(arg.c_str())));
+                root["go"] = diag_pill::arm(id(txt_b16)->get_lv_font(), (uint32_t) std::max(1, atoi(arg.c_str())));
                 root["cancelled"] = false;
                 root["ok"] = true;
                 return;
               }
               if (cmd == "quiet") diag_pill::quiet_ = arg == "1";   // before the pill shows
-              bool cancelled = diag_pill::keepalive(id(txt_12)->get_lv_font());
+              bool cancelled = diag_pill::keepalive(id(txt_b16)->get_lv_font());
               root["cancelled"] = cancelled;
               if (!cancelled && id(sleeping)) {
                 // The oven was asleep (dimmed screen): woken like by a touch,
@@ -202,6 +202,7 @@ api:
                 call.perform();
               }
               if (cancelled) {
+                snow::forced = false;
                 // cancelled by the user: the screen is theirs again
               } else if (cmd == "sleep_screen") {
                 gesture_go(id(page_sleep)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN);
@@ -280,15 +281,66 @@ api:
                     ok = true;
                   }
               } else if (cmd == "shot") {
-                // Screenshot of the page shown (+ top layer), sent in strips
-                // of 2 rows, base64 RGB565: arg = first row (0 takes the
-                // picture, kept in PSRAM until the last strip)
+                // Screenshot of the page shown (+ top layer), sent in parts:
+                // arg = first pixel (0 takes the picture, kept in PSRAM until
+                // the last part), "next" = first pixel of the next part
                 static lv_draw_buf_t *shot = nullptr;
                 int y0 = atoi(arg.c_str());
                 if (y0 == 0) {
                   if (shot == nullptr) shot = lv_draw_buf_create(480, 320, LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO);
                   if (shot != nullptr) {
+                    // Pictures are published: network names, IP and MAC
+                    // addresses replaced by examples, only for the snapshot
+                    std::vector<std::pair<lv_obj_t *, std::string>> kept;
+                    std::vector<std::string> names(1);
+                    wifi_ap_record_t ap;
+                    if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) names[0] = (const char *) ap.ssid;
+                    for (auto &it : wifi_ui::items_)
+                      if (it.ssid != names[0]) names.push_back(it.ssid);
+                    auto example = [&](std::string t) {
+                      size_t dots = t.size() > 3 && t.compare(t.size() - 3, 3, "...") == 0 ? t.size() - 3 : 0;
+                      for (size_t i = 0; i < names.size(); i++) {
+                        const std::string &n = names[i];
+                        if (n.empty()) continue;
+                        std::string to = i == 0 ? "Home" : "Network " + std::to_string(i + 1);
+                        if (dots && n.compare(0, dots, t, 0, dots) == 0) return to;   // name cut on the screen
+                        size_t at = t.find(n);
+                        if (at != std::string::npos && (i == 0 || t == n)) {
+                          t.replace(at, n.size(), to);
+                          break;
+                        }
+                      }
+                      for (size_t i = 0; i < t.size();) {
+                        size_t e = i;
+                        int dot = 0, colon = 0;
+                        while (e < t.size() && (isxdigit((uint8_t) t[e]) || t[e] == '.' || t[e] == ':')) {
+                          dot += t[e] == '.';
+                          colon += t[e] == ':';
+                          e++;
+                        }
+                        const char *to = dot == 3 && colon == 0 && e - i >= 7 ? "192.168.1.50"
+                                         : colon == 5 && e - i == 17 ? "AA:BB:CC:DD:EE:01" : nullptr;
+                        if (to != nullptr) {
+                          t.replace(i, e - i, to);
+                          e = i + strlen(to);
+                        }
+                        i = e + 1;
+                      }
+                      return t;
+                    };
+                    std::function<void(lv_obj_t *)> hide = [&](lv_obj_t *o) {
+                      if (lv_obj_check_type(o, &lv_label_class)) {
+                        std::string was = lv_label_get_text(o), now = example(was);
+                        if (now != was) {
+                          kept.push_back({o, was});
+                          lv_label_set_text(o, now.c_str());
+                        }
+                      }
+                      for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) hide(lv_obj_get_child(o, i));
+                    };
+                    hide(lv_screen_active());
                     lv_snapshot_take_to_draw_buf(lv_screen_active(), LV_COLOR_FORMAT_RGB565, shot);
+                    for (auto &k : kept) lv_label_set_text(k.first, k.second.c_str());
                     // top layer (splash, pill...) drawn over it (600 kB buffer,
                     // freed at once)
                     lv_draw_buf_t *top = lv_obj_get_child_count(lv_layer_top()) > 0
@@ -312,30 +364,25 @@ api:
                     if (top != nullptr) lv_draw_buf_destroy(top);
                   }
                 }
-                if (shot != nullptr && y0 >= 0 && y0 < 320) {
-                  int rows = std::min(2, 320 - y0);   // API answers are limited to ~5 kB
+                if (shot != nullptr && y0 >= 0 && y0 < 480 * 320) {
+                  // Runs of a color (count - 1, RGB565), up to 3.5 kB by answer
                   static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+                  auto px = [&](int n) { return ((const uint16_t *) (shot->data + n / 480 * shot->header.stride))[n % 480]; };
                   std::string out;
-                  out.reserve(480 * 2 * rows * 4 / 3 + 8);
-                  uint32_t acc = 0;
-                  int bits = 0;
-                  for (int y = y0; y < y0 + rows; y++) {
-                    const uint8_t *p = shot->data + y * shot->header.stride;
-                    for (int i = 0; i < 960; i++) {
-                      acc = (acc << 8) | p[i];
-                      bits += 8;
-                      while (bits >= 6) {
-                        bits -= 6;
-                        out += B64[(acc >> bits) & 63];
-                      }
-                    }
+                  out.reserve(4800);
+                  int n = y0;
+                  while (n < 480 * 320 && out.size() < 4700) {   // 3 bytes = 4 letters
+                    uint16_t c = px(n);
+                    int run = 1;
+                    while (run < 256 && n + run < 480 * 320 && px(n + run) == c) run++;
+                    uint32_t v = (uint32_t) (run - 1) << 16 | c;
+                    for (int sh = 18; sh >= 0; sh -= 6) out += B64[(v >> sh) & 63];
+                    n += run;
                   }
-                  if (bits > 0) out += B64[(acc << (6 - bits)) & 63];
-                  while (out.size() % 4) out += '=';
-                  root["rows"] = rows;
+                  root["next"] = n;
                   root["data"] = out;
                   ok = true;
-                  if (y0 + rows >= 320) {   // last strip: picture freed (300 kB)
+                  if (n >= 480 * 320) {   // last part: picture freed (300 kB)
                     lv_draw_buf_destroy(shot);
                     shot = nullptr;
                   }
@@ -587,10 +634,135 @@ api:
                 ok = true;
               } else if (cmd == "label") {
                 diag_pill::set_label(arg);
-                diag_pill::keepalive(id(txt_12)->get_lv_font());   // shown at once
+                diag_pill::keepalive(id(txt_b16)->get_lv_font());   // shown at once
                 ok = true;
               } else if (cmd == "done") {
                 diag_pill::finish(arg);
+                ok = true;
+              } else if (cmd == "splash_volume") {
+                // Boot sound volume (%), saved: no HA entity for it
+                id(volume_splash) = std::max(0, std::min(100, atoi(arg.c_str())));
+                id(apply_volumes).execute();
+                id(flash_commit).execute();
+                ok = true;
+              } else if (cmd == "info_changes") {
+                // Info: same as a tap on the release notes button (fold / unfold)
+                lv_obj_send_event(id(btn_changes), LV_EVENT_CLICKED, nullptr);
+                ok = true;
+              } else if (cmd == "info_log") {
+                // Info: same as a tap on the log button (fold / unfold)
+                lv_obj_send_event(id(btn_errors), LV_EVENT_CLICKED, nullptr);
+                ok = true;
+              } else if (cmd == "cooling") {
+                // Main screen as while cooling (fan icons, snow if enabled), whatever the temperature
+                snow::forced = arg == "1";
+                id(update_mode_icons).execute();
+                ok = true;
+              } else if (cmd == "layout") {
+                // Texts of the page shown, as really laid out: cut (dots or clip),
+                // out of their container, or over another text. "issues": up to 8
+                struct Lab { lv_obj_t *o; lv_area_t a; };
+                static std::vector<Lab> labs;
+                labs.clear();
+                JsonArray issues = root["issues"].to<JsonArray>();
+                auto note = [&](const char *kind, lv_obj_t *o, lv_obj_t *other) {
+                  if (issues.size() >= 8) return;
+                  std::string s = std::string(kind) + ": ";
+                  for (lv_obj_t *l : {o, other}) {
+                    if (l == nullptr) continue;
+                    if (l == other) s += " / ";
+                    std::string t = lv_label_get_text(l);
+                    size_t n = std::min<size_t>(t.size(), 40);
+                    while (n < t.size() && n > 0 && (t[n] & 0xC0) == 0x80) n--;   // whole UTF-8 letters
+                    s += t.substr(0, n);
+                  }
+                  issues.add(s);
+                };
+                std::function<void(lv_obj_t *, bool)> walk = [&](lv_obj_t *o, bool scrolls) {
+                  if (lv_obj_is_hidden(o)) return;
+                  if (lv_obj_check_type(o, &lv_label_class) && lv_label_get_text(o)[0] != 0) {
+                    lv_area_t a, p;
+                    lv_obj_get_coords(o, &a);
+                    lv_obj_get_coords(lv_obj_get_parent(o), &p);
+                    auto mode = lv_label_get_long_mode(o);
+                    if (mode == LV_LABEL_LONG_MODE_DOTS || mode == LV_LABEL_LONG_MODE_CLIP) {
+                      lv_point_t sz;
+                      lv_text_get_size(&sz, lv_label_get_text(o), lv_obj_get_style_text_font(o, LV_PART_MAIN),
+                                       lv_obj_get_style_text_letter_space(o, LV_PART_MAIN),
+                                       lv_obj_get_style_text_line_space(o, LV_PART_MAIN), LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+                      if (sz.x > lv_obj_get_content_width(o) + 1) note("cut", o, nullptr);
+                    }
+                    if (a.x1 < p.x1 - 2 || a.x2 > p.x2 + 2) note("out of its box", o, nullptr);
+                    else if (!scrolls && (a.y1 < -2 || a.y2 > 322)) note("out of the screen", o, nullptr);
+                    if (!scrolls) labs.push_back({o, a});
+                  }
+                  bool sc = scrolls || (lv_obj_is_scrollable(o) && lv_obj_get_scroll_top(o) + lv_obj_get_scroll_bottom(o) > 0);
+                  for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) walk(lv_obj_get_child(o, i), sc);
+                };
+                lv_obj_update_layout(lv_screen_active());
+                walk(lv_screen_active(), false);
+                // Line boxes hold some air, much of it with the big digits: trimmed
+                // on one-line texts; then only a real overlap counts (half of a line)
+                for (auto &l : labs) {
+                  int line = lv_font_get_line_height(lv_obj_get_style_text_font(l.o, LV_PART_MAIN));
+                  if (l.a.y2 - l.a.y1 > line * 3 / 2) continue;
+                  l.a.y1 += line * 18 / 100;
+                  l.a.y2 -= line * 22 / 100;
+                }
+                for (size_t i = 0; i < labs.size(); i++)
+                  for (size_t j = i + 1; j < labs.size(); j++) {
+                    lv_area_t &a = labs[i].a, &b = labs[j].a;
+                    int w = std::min(a.x2, b.x2) - std::max(a.x1, b.x1), h = std::min(a.y2, b.y2) - std::max(a.y1, b.y1);
+                    int hmin = std::min(a.y2 - a.y1, b.y2 - b.y1);
+                    if (w > 4 && h * 2 > hmin) note("overlap", labs[i].o, labs[j].o);
+                  }
+                root["labels"] = labs.size();
+                ok = true;
+              } else if (cmd == "info_confirm") {
+                // Info: confirmation texts of reset / restart ("1") or normal
+                // ones ("0"), for screenshots: nothing is armed
+                bool on = arg == "1";
+                label_set(id(lbl_reset), tr(on ? S_RESET_CONFIRM : S_RESET_ALL));
+                label_set(id(lbl_reboot), tr(on ? S_REBOOT_CONFIRM : S_REBOOT));
+              } else if (cmd == "wheel") {
+                // Roller n of the page put on a row, as with the finger
+                // (event sent): arg = "n:row"; answers the row of each one
+                // and the sentence below. Nothing is applied without OK
+                int which = -1, row = 0, k = 0;
+                sscanf(arg.c_str(), "%d:%d", &which, &row);
+                std::vector<lv_obj_t *> wheels;
+                std::function<void(lv_obj_t *)> find = [&](lv_obj_t *o) {
+                  if (lv_obj_check_type(o, &lv_roller_class)) wheels.push_back(o);
+                  for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) find(lv_obj_get_child(o, i));
+                };
+                find(lv_screen_active());
+                if (which >= 0 && which < (int) wheels.size()) {
+                  lv_roller_set_selected(wheels[which], row, LV_ANIM_OFF);
+                  lv_obj_send_event(wheels[which], LV_EVENT_VALUE_CHANGED, nullptr);
+                }
+                JsonArray rows = root["rows"].to<JsonArray>();
+                for (lv_obj_t *w : wheels) {
+                  rows.add((int) lv_roller_get_selected(w));
+                  k++;
+                }
+                root["text"] = std::string(lv_label_get_text(
+                    lv_screen_active() == id(page_settime)->obj ? id(lbl_st_words) : id(lbl_tmr_summary)));
+                ok = k > 0;
+              } else if (cmd == "roll") {
+                // Every roller of the page turned by arg rows (smoothness).
+                // No event sent: nothing is set by it
+                int n = 0;
+                std::function<void(lv_obj_t *)> turn = [&](lv_obj_t *o) {
+                  if (lv_obj_check_type(o, &lv_roller_class)) {
+                    int last = (int) lv_roller_get_option_count(o) - 1;
+                    int to = (int) lv_roller_get_selected(o) + atoi(arg.c_str());
+                    lv_roller_set_selected(o, std::max(0, std::min(last, to)), LV_ANIM_ON);
+                    n++;
+                  }
+                  for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) turn(lv_obj_get_child(o, i));
+                };
+                turn(lv_screen_active());
+                root["rollers"] = n;
                 ok = true;
               } else if (cmd == "scroll") {
                 bool down = arg == "down";
