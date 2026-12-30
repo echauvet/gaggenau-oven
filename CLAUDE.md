@@ -47,6 +47,10 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
 - **Wi-Fi depuis 2026.12** : liste des réseaux d'ESPHome de taille fixe (`WIFI_NETWORK_COUNT`) ; les 5 places des
   réseaux mémorisés sont réservées par `esphome_ext/captive_portal/__init__.py` (`request_wifi_network_slots(5)`,
   à garder égal à `wifi_ui::MAX`, `static_assert` dans `wifi_ui.h`).
+- **Compiler sur `ech-build`** dès qu'elle répond (consigne du 2026-12-30 ; alias SSH, 32 cœurs, 1 min 20 s de zéro) :
+  sources envoyées dans `~/esphome-build/src`, `esphome -s repo_dir ~/esphome-build/src compile four.yaml`, puis
+  `four-g.bin` rapatrié et flashé d'ici (`esphome upload four.yaml --device four-g.local --file …`). `validate.py` :
+  variable `BUILD_INFO` = copie du `build_info_data.cpp` distant. Compilation locale en secours.
 - Par câble : `--device COM4` (UART CH343 sur le connecteur DEBUG). Nécessaire si l'OTA est cassé
   ou pour mettre à jour le bootloader (flash QIO / caches).
 - Log de compilation dans `flash.log` ; lancer la compile en arrière-plan.

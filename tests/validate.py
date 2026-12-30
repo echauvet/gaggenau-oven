@@ -58,7 +58,9 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 HOST = "four-g.local"
 HERE = os.path.dirname(os.path.abspath(__file__))
-BUILD_INFO = r"C:\esphb\RjadVoik\build\four-g\src\esphome\core\build_info_data.cpp"
+# (compiled on another machine: path of its copy in the BUILD_INFO variable)
+BUILD_INFO = os.environ.get("BUILD_INFO",
+                            r"C:\esphb\RjadVoik\build\four-g\src\esphome\core\build_info_data.cpp")
 BASELINE = os.path.join(HERE, "perf_baseline.json")
 
 MIN_FREE_SRAM_KB = 50

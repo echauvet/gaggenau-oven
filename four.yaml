@@ -114,7 +114,7 @@ substitutions:
   fade_splash_out_ms: "1000"  # end of the boot splash -> first page
   # Boot splash sound volume, in % (0 = silent): first value of the setting
   # of the Sound page ("Startup"), then that setting rules
-  splash_volume: "70"
+  splash_volume: "100"
   fade_menu_idle_ms: "1000"   # settings menu left alone -> main page
   # Seconds without a touch on the settings menu before going back to the
   # main page
@@ -197,6 +197,9 @@ substitutions:
   probe_rotate_s: "5"
   # Device battery under this (%): its battery blinks on the main screen
   bat_blink_pct: "10"
+  # Folder of this repository, for the build paths that must be absolute. On
+  # another machine: esphome -s repo_dir /path/to/repo compile four.yaml
+  repo_dir: C:/Users/Eric/esphome
   # Log level compiled in: WARN for normal use (less CPU / USB load);
   # DEBUG / VERBOSE to investigate (more flash, slower).
   log_level: WARN
@@ -230,7 +233,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.83"
+    version: "1.2.90"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -710,7 +713,7 @@ esp32:
     components:
       # Espressif ESP32-S3 SIMD assembly for LVGL (see the folder)
       - name: lvgl_simd_esp32s3
-        path: C:/Users/Eric/esphome/components/lvgl_simd_esp32s3
+        path: ${repo_dir}/components/lvgl_simd_esp32s3
 
 # Log level: BUILD SETTINGS at the top (log_level)
 logger:
@@ -3247,6 +3250,15 @@ script:
           lv_obj_set_style_bg_grad_color(id(btn_start), L, CHK);
           lv_obj_set_style_shadow_color(id(btn_start), D, CHK);
 
+          lv_obj_set_style_border_color(id(btn_start), A, LV_PART_MAIN);   // outline when stopped
+
+          // Confirm buttons of the time and Wi-Fi password pages
+          for (auto *b : {id(btn_st_ok), id(btn_wp_go)}) {
+            lv_obj_set_style_bg_color(b, D, LV_PART_MAIN);
+            lv_obj_set_style_bg_color(b, lv_color_darken(D, LV_OPA_30),
+                                      (lv_style_selector_t) LV_PART_MAIN | (lv_style_selector_t) LV_STATE_PRESSED);
+          }
+
           // Progress bars (main screen, OTA update)
           lv_obj_set_style_bg_color(id(bar_progress), D, LV_PART_INDICATOR);
           lv_obj_set_style_bg_grad_color(id(bar_progress), L, LV_PART_INDICATOR);
@@ -3455,8 +3467,14 @@ script:
       - wait_until:
           condition:
             lambda: return id(volume_splash) <= 0 || id(spk)->is_running();
-          timeout: 1s
-      - lambda: splash::run();
+          # Ends as soon as the speaker runs. Its start needs the main loop,
+          # which only turns once every component is set up: 1 s was already
+          # over by then at boot (measured: 1.07 s), hence no sound
+          timeout: 4s
+      - lambda: |-
+          if (id(volume_splash) > 0 && !id(spk)->is_running())
+            ESP_LOGW("splash", "No startup sound: speaker not ready");
+          splash::run();
       # Sound computed and fed by a task on core 0 (splash.h), the loop
       # (core 1, LVGL) only waits for its end
       - if:
@@ -4222,15 +4240,23 @@ script:
           EXT_RAM_BSS_ATTR static char err[ERRORS_MAX * ERRORS_LEN + 16];   // in PSRAM
           errors_text(err, sizeof(err));
           label_set(id(lbl_errors), err);
-          // Release notes right under the errors (their height varies)
           changes_fill(id(info_changes));
+          id(info_tail_layout).execute();
+
+  # Info: end of the scroll, stacked under the errors (their height varies):
+  # release notes button, release notes (when unfolded), reset / restart row.
+  # Folded or not = the HIDDEN flag, never lv_obj_is_visible(): that one is
+  # also false when the notes are merely scrolled out of view, which put the
+  # reset / restart row over them.
+  - id: info_tail_layout
+    then:
+      - lambda: |-
+          lv_obj_t *notes = id(info_changes), *button = id(btn_changes);
           lv_obj_update_layout(id(lbl_errors));
-          lv_obj_align_to(id(lbl_changes_t), id(lbl_errors), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
-          lv_obj_align_to(id(info_changes), id(lbl_changes_t), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 6);
-          if (lv_obj_is_visible(id(info_changes)))
-            lv_obj_align_to(id(info_actions), id(info_changes), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
-          else
-            lv_obj_align_to(id(info_actions), id(lbl_changes_t), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
+          lv_obj_align_to(button, id(lbl_errors), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
+          lv_obj_align_to(notes, button, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 10);
+          lv_obj_align_to(id(info_actions), lv_obj_is_hidden(notes) ? button : notes,
+                          LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
 
   # ---- Bluetooth probe page (ble_scan.h) ---------------------------------------
   # State of the paired probe, temperatures, raw data, scan and device list
@@ -5335,8 +5361,8 @@ script:
           snprintf(b, sizeof(b), "%d°", id(alarm_hi_edit));
           label_set(id(lbl_alarm_hi), b);
           // bound off: value dimmed, switch off
-          lv_obj_set_style_text_color(id(lbl_alarm_lo), lv_color_hex(id(alarm_lo_on) ? 0x5A9BFF : 0x3A3F4A), LV_PART_MAIN);
-          lv_obj_set_style_text_color(id(lbl_alarm_hi), lv_color_hex(id(alarm_hi_on) ? 0xFF8A2B : 0x3A3F4A), LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(lbl_alarm_lo), lv_color_hex(id(alarm_lo_on) ? 0x5A9BFF : 0x7D8391), LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(lbl_alarm_hi), lv_color_hex(id(alarm_hi_on) ? 0xFF8A2B : 0x7D8391), LV_PART_MAIN);
           if (id(alarm_lo_on)) lv_obj_add_state(id(sw_alarm_lo), LV_STATE_CHECKED);
           else                 lv_obj_remove_state(id(sw_alarm_lo), LV_STATE_CHECKED);
           if (id(alarm_hi_on)) lv_obj_add_state(id(sw_alarm_hi), LV_STATE_CHECKED);
@@ -6756,43 +6782,26 @@ lvgl:
             src: ic_bottom_s
             image_recolor: 0x3A3F4A
             image_recolor_opa: 100%
-        - button:
+        - label:
             align: TOP_RIGHT
-            x: -128
-            y: 4
-            width: 32
-            height: 32
-            radius: 16
-            bg_opa: 0%
-            shadow_width: 0
-            border_width: 0
-            pressed:
-              bg_color: 0x1E222B
-              bg_opa: 100%
-            widgets:
-              - label:
-                  align: CENTER
-                  text: "\uF013"
-                  text_font: montserrat_16
-                  text_color: 0x7D8391
-            on_click:
-              - script.execute: open_menu
-        # Bluetooth probe: state like the Wi-Fi (update_probe_icon); opens the
-        # settings menu
-        - button:
+            x: -136
+            y: 11
+            text: "\uF013"
+            text_font: montserrat_16
+            text_color: 0x7D8391
+        # Bluetooth probe: state like the Wi-Fi (update_probe_icon)
+        - obj:
             align: TOP_RIGHT
             x: -80
             y: 4
             width: 24
             height: 34         # icon at the top, the state dots just under it
-            radius: 12
+            radius: 0
             pad_all: 0
             bg_opa: 0%
-            shadow_width: 0
+            scrollable: false
+            clickable: false
             border_width: 0
-            pressed:
-              bg_color: 0x1E222B
-              bg_opa: 100%
             widgets:
               - label:
                   id: lbl_bt
@@ -6854,8 +6863,6 @@ lvgl:
                         pad_all: 0
                         clickable: false
                         hidden: true
-            on_click:
-              - script.execute: open_menu
         # Home Assistant connected (light gray, like Wi-Fi) / not connected (dark)
         - label:
             id: lbl_ha
@@ -6865,11 +6872,6 @@ lvgl:
             text: "\uF015"
             text_font: montserrat_16
             text_color: 0x3A3F4A
-            # Tap: settings menu
-            clickable: true
-            ext_click_area: 10
-            on_click:
-              - script.execute: open_menu
         - label:
             id: lbl_wifi
             align: TOP_RIGHT
@@ -6878,11 +6880,6 @@ lvgl:
             text: ""
             text_font: montserrat_14
             text_color: 0x7D8391
-            # Tap: settings menu
-            clickable: true
-            ext_click_area: 10
-            on_click:
-              - script.execute: open_menu
         - label:
             id: lbl_clock
             align: TOP_RIGHT
@@ -6891,9 +6888,22 @@ lvgl:
             text: "--:--"
             text_font: num_16
             text_color: 0xC9CDD6
-            # Tap: settings menu
-            clickable: true
-            ext_click_area: 10
+        # Touch zone of the whole bar (relays, gear, Home Assistant, Bluetooth,
+        # Wi-Fi, clock): one target for the settings menu, the icons are too
+        # small and too close to be aimed at in a kitchen
+        - button:
+            align: TOP_RIGHT
+            x: 0
+            y: 0
+            width: 230
+            height: 46
+            radius: 14
+            bg_color: 0x1E222B
+            bg_opa: 0%
+            border_width: 0
+            shadow_width: 0
+            pressed:
+              bg_opa: 35%
             on_click:
               - script.execute: open_menu
 
@@ -7228,6 +7238,7 @@ lvgl:
             width: 36
             height: 36
             radius: 18
+            ext_click_area: 8
             bg_color: 0x1E222B
             bg_opa: 0%
             border_width: 0
@@ -7278,6 +7289,7 @@ lvgl:
             width: 36
             height: 36
             radius: 18
+            ext_click_area: 8
             bg_color: 0x3A1418
             bg_opa: 0%
             border_width: 0
@@ -7435,11 +7447,11 @@ lvgl:
         - label:
             id: lbl_c_time_title
             x: 258
-            y: 140
+            y: 137
             text: !lambda "return std::string(tr(S_TIME_DURATION));"
-            text_font: txt_12
+            text_font: txt_14
             text_color: 0x7D8391
-            text_letter_space: 3
+            text_letter_space: 2
         - label:
             id: lbl_c_time
             x: 252
@@ -7498,9 +7510,10 @@ lvgl:
             width: 464
             height: 50
             radius: 25
+            ext_click_area: 8
             checkable: true
             bg_color: 0x1E222B
-            border_width: 1
+            border_width: 2
             border_color: 0x2E333E
             shadow_width: 0
             layout:
@@ -7525,7 +7538,7 @@ lvgl:
               - label:
                   id: lbl_start
                   text: !lambda "return std::string(tr(S_BTN_START));"
-                  text_font: txt_14
+                  text_font: txt_b16
                   text_letter_space: 2
             on_value:
               - if:
@@ -7715,10 +7728,11 @@ lvgl:
       widgets:
         - button:
             x: 8
-            y: 8
-            width: 44
-            height: 36
-            radius: 18
+            y: 4
+            width: 52
+            height: 42
+            radius: 21
+            ext_click_area: 12
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -7733,8 +7747,8 @@ lvgl:
             on_click:
               - script.execute: close_subpage
         - label:
-            x: 62
-            y: 17
+            x: 70
+            y: 16
             text: !lambda "return std::string(tr(S_ALERT_TITLE));"
             text_font: txt_16
             text_color: 0xE8EAF0
@@ -7837,10 +7851,11 @@ lvgl:
       widgets:
         - button:
             x: 8
-            y: 8
-            width: 44
-            height: 36
-            radius: 18
+            y: 4
+            width: 52
+            height: 42
+            radius: 21
+            ext_click_area: 12
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -7855,8 +7870,8 @@ lvgl:
             on_click:
               - script.execute: close_subpage
         - label:
-            x: 62
-            y: 17
+            x: 70
+            y: 16
             text: !lambda "return std::string(tr(S_AT_TITLE));"
             text_font: txt_16
             text_color: 0xE8EAF0
@@ -8045,10 +8060,11 @@ lvgl:
       widgets:
         - button:
             x: 8
-            y: 8
-            width: 44
-            height: 36
-            radius: 18
+            y: 4
+            width: 52
+            height: 42
+            radius: 21
+            ext_click_area: 12
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -8063,8 +8079,8 @@ lvgl:
             on_click:
               - script.execute: close_subpage
         - label:
-            x: 62
-            y: 17
+            x: 70
+            y: 16
             text: !lambda "return std::string(tr(S_SETPOINT));"
             text_font: txt_16
             text_color: 0xE8EAF0
@@ -8216,10 +8232,11 @@ lvgl:
       widgets:
         - button:
             x: 8
-            y: 8
-            width: 44
-            height: 36
-            radius: 18
+            y: 4
+            width: 52
+            height: 42
+            radius: 21
+            ext_click_area: 12
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -8234,8 +8251,8 @@ lvgl:
             on_click:
               - script.execute: close_subpage
         - label:
-            x: 62
-            y: 17
+            x: 70
+            y: 16
             text: !lambda "return std::string(tr(S_TMR_TITLE));"
             text_font: txt_16
             text_color: 0xE8EAF0
@@ -8276,7 +8293,7 @@ lvgl:
                     - "3"
                     - "4"
                   text_font: txt_28
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_align: CENTER
                   bg_opa: 0%
                   border_width: 0
@@ -8361,7 +8378,7 @@ lvgl:
                     - "58"
                     - "59"
                   text_font: txt_28
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_align: CENTER
                   bg_opa: 0%
                   border_width: 0
@@ -8603,10 +8620,11 @@ lvgl:
       widgets:
         - button:
             x: 8
-            y: 8
-            width: 44
-            height: 36
-            radius: 18
+            y: 4
+            width: 52
+            height: 42
+            radius: 21
+            ext_click_area: 12
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -8621,8 +8639,8 @@ lvgl:
             on_click:
               - script.execute: close_hub
         - label:
-            x: 62
-            y: 17
+            x: 70
+            y: 16
             text: !lambda "return std::string(tr(S_WIFI_TITLE));"
             text_font: txt_16
             text_color: 0xE8EAF0
@@ -8633,10 +8651,11 @@ lvgl:
         - button:
             align: TOP_RIGHT
             x: -8
-            y: 8
+            y: 4
             width: SIZE_CONTENT
-            height: 36
-            radius: 18
+            height: 42
+            radius: 21
+            ext_click_area: 12
             pad_left: 16
             pad_right: 14
             layout:
@@ -8733,14 +8752,15 @@ lvgl:
             y: 138
             text: !lambda "return std::string(tr(S_WIFI_NEARBY));"
             text_font: txt_12
-            text_color: 0x5A606C
+            text_color: 0x8A8F98
             text_letter_space: 3
         - button:
-            x: 340
-            y: 130
-            width: 132
-            height: 30
-            radius: 15
+            x: 332
+            y: 126
+            width: 140
+            height: 38
+            radius: 19
+            ext_click_area: 2
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -8790,10 +8810,11 @@ lvgl:
       widgets:
         - button:
             x: 8
-            y: 8
-            width: 44
-            height: 36
-            radius: 18
+            y: 4
+            width: 52
+            height: 42
+            radius: 21
+            ext_click_area: 12
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -8811,9 +8832,9 @@ lvgl:
                              LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
         - label:
             id: lbl_wp_title
-            x: 62
-            y: 17
-            width: 290
+            x: 70
+            y: 16
+            width: 282
             long_mode: DOT
             text: ""
             text_font: txt_16
@@ -8821,10 +8842,10 @@ lvgl:
         - button:
             id: btn_wp_forget
             x: 360
-            y: 8
+            y: 4
             width: 112
-            height: 36
-            radius: 18
+            height: 42
+            radius: 21
             bg_color: 0x3A1418
             border_width: 1
             border_color: 0xFF4D5E
@@ -8877,6 +8898,7 @@ lvgl:
             on_click:
               - lambda: lv_textarea_set_password_mode(id(ta_wp), !lv_textarea_get_password_mode(id(ta_wp)));
         - button:
+            id: btn_wp_go
             x: 364
             y: 52
             width: 108
@@ -9568,6 +9590,7 @@ lvgl:
                   if (id(settime_from_menu)) gesture_go(id(page_settings_menu)->obj, LV_SCREEN_LOAD_ANIM_FADE_IN);
                   else splash::show_idle(tr(S_SPLASH_NO_TIME));
         - button:
+            id: btn_st_ok
             x: 252
             y: 254
             width: 212
@@ -9611,10 +9634,11 @@ lvgl:
       widgets:
         - button:
             x: 8
-            y: 8
-            width: 44
-            height: 36
-            radius: 18
+            y: 4
+            width: 52
+            height: 42
+            radius: 21
+            ext_click_area: 12
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -9632,8 +9656,8 @@ lvgl:
                   animation: FADE_IN
                   time: ${fade_ms}ms
         - label:
-            x: 62
-            y: 17
+            x: 70
+            y: 16
             text: !lambda "return std::string(tr(S_SET_TITLE));"
             text_font: txt_16
             text_color: 0xE8EAF0
@@ -9989,10 +10013,11 @@ lvgl:
       widgets:
         - button:
             x: 8
-            y: 8
-            width: 44
-            height: 36
-            radius: 18
+            y: 4
+            width: 52
+            height: 42
+            radius: 21
+            ext_click_area: 12
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -10010,8 +10035,8 @@ lvgl:
                   animation: FADE_IN
                   time: ${fade_ms}ms
         - label:
-            x: 62
-            y: 17
+            x: 70
+            y: 16
             text: !lambda "return std::string(tr(S_SET_TAB_SCREEN));"
             text_font: txt_16
             text_color: 0xE8EAF0
@@ -10022,10 +10047,11 @@ lvgl:
         - button:
             align: TOP_RIGHT
             x: -8
-            y: 8
+            y: 4
             width: SIZE_CONTENT
-            height: 36
-            radius: 18
+            height: 42
+            radius: 21
+            ext_click_area: 12
             pad_left: 16
             pad_right: 14
             layout:
@@ -10057,7 +10083,7 @@ lvgl:
             x: 8
             y: 52
             width: 464
-            height: 96
+            height: 88
             radius: 16
             bg_color: 0x161920
             border_width: 1
@@ -10082,7 +10108,7 @@ lvgl:
               - slider:
                   id: slider_bright
                   x: 30
-                  y: 62
+                  y: 58
                   width: 404
                   height: 8
                   min_value: 10
@@ -10116,9 +10142,9 @@ lvgl:
         # ---- Touch sensitivity card ----------------------------------------
         - obj:
             x: 8
-            y: 154
+            y: 144
             width: 464
-            height: 96
+            height: 88
             radius: 16
             bg_color: 0x161920
             border_width: 1
@@ -10143,7 +10169,7 @@ lvgl:
               - slider:
                   id: slider_sens
                   x: 30
-                  y: 62
+                  y: 58
                   width: 404
                   height: 8
                   min_value: 1
@@ -10178,9 +10204,9 @@ lvgl:
         # Language names always in their own language (not in i18n.h)
         - obj:
             x: 8
-            y: 256
+            y: 236
             width: 464
-            height: 42
+            height: 62
             radius: 16
             bg_color: 0x161920
             border_width: 1
@@ -10197,10 +10223,10 @@ lvgl:
               # Current language (its own name), opens the language page
               - button:
                   align: RIGHT_MID
-                  x: -10
-                  width: 170
-                  height: 30
-                  radius: 15
+                  x: -8
+                  width: 190
+                  height: 46
+                  radius: 23
                   bg_color: 0x22262F
                   shadow_width: 0
                   pressed:
@@ -10223,7 +10249,7 @@ lvgl:
             y: -4
             text: !lambda "return std::string(tr(S_SET_BRIGHTNESS_NOTE));"
             text_font: txt_12
-            text_color: 0x5A606C
+            text_color: 0x8A8F98
 
     # =======================================================================
     # Settings > Sound page: volumes (preheat, end of cooking, keys, boot)
@@ -10245,10 +10271,11 @@ lvgl:
       widgets:
         - button:
             x: 8
-            y: 8
-            width: 44
-            height: 36
-            radius: 18
+            y: 4
+            width: 52
+            height: 42
+            radius: 21
+            ext_click_area: 12
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -10266,8 +10293,8 @@ lvgl:
                   animation: FADE_IN
                   time: ${fade_ms}ms
         - label:
-            x: 62
-            y: 17
+            x: 70
+            y: 16
             text: !lambda "return std::string(tr(S_SET_TAB_SOUND));"
             text_font: txt_16
             text_color: 0xE8EAF0
@@ -10278,10 +10305,11 @@ lvgl:
         - button:
             align: TOP_RIGHT
             x: -8
-            y: 8
+            y: 4
             width: SIZE_CONTENT
-            height: 36
-            radius: 18
+            height: 42
+            radius: 21
+            ext_click_area: 12
             pad_left: 16
             pad_right: 14
             layout:
@@ -10330,19 +10358,20 @@ lvgl:
               - label:
                   id: lbl_vol_chime
                   align: TOP_RIGHT
-                  x: -74
+                  x: -106
                   y: 7
                   text: "70 %"
                   text_font: txt_16
                   text_color: 0xFF8A2B
-              # Play button: tests the sound at this volume
+              # Play button: tests the sound at this volume. Beside the slider, clear
+              # of its 20 px touch margin (apply_theme)
               - button:
                   align: TOP_RIGHT
-                  x: -14
-                  y: 4
-                  width: 46
-                  height: 30
-                  radius: 19
+                  x: -6
+                  y: 5
+                  width: 76
+                  height: 46
+                  radius: 23
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
@@ -10360,8 +10389,8 @@ lvgl:
               - slider:
                   id: slider_vol_chime
                   x: 30
-                  y: 41
-                  width: 404
+                  y: 38
+                  width: 326
                   height: 8
                   min_value: 0
                   max_value: 100
@@ -10411,19 +10440,20 @@ lvgl:
               - label:
                   id: lbl_vol_done
                   align: TOP_RIGHT
-                  x: -74
+                  x: -106
                   y: 7
                   text: "80 %"
                   text_font: txt_16
                   text_color: 0xFF8A2B
-              # Play button: tests the sound at this volume
+              # Play button: tests the sound at this volume. Beside the slider, clear
+              # of its 20 px touch margin (apply_theme)
               - button:
                   align: TOP_RIGHT
-                  x: -14
-                  y: 4
-                  width: 46
-                  height: 30
-                  radius: 19
+                  x: -6
+                  y: 5
+                  width: 76
+                  height: 46
+                  radius: 23
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
@@ -10441,8 +10471,8 @@ lvgl:
               - slider:
                   id: slider_vol_done
                   x: 30
-                  y: 41
-                  width: 404
+                  y: 38
+                  width: 326
                   height: 8
                   min_value: 0
                   max_value: 100
@@ -10492,19 +10522,20 @@ lvgl:
               - label:
                   id: lbl_vol_click
                   align: TOP_RIGHT
-                  x: -74
+                  x: -106
                   y: 7
                   text: "80 %"
                   text_font: txt_16
                   text_color: 0xFF8A2B
-              # Play button: tests the sound at this volume
+              # Play button: tests the sound at this volume. Beside the slider, clear
+              # of its 20 px touch margin (apply_theme)
               - button:
                   align: TOP_RIGHT
-                  x: -14
-                  y: 4
-                  width: 46
-                  height: 30
-                  radius: 19
+                  x: -6
+                  y: 5
+                  width: 76
+                  height: 46
+                  radius: 23
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
@@ -10522,8 +10553,8 @@ lvgl:
               - slider:
                   id: slider_vol_click
                   x: 30
-                  y: 41
-                  width: 404
+                  y: 38
+                  width: 326
                   height: 8
                   min_value: 0
                   max_value: 100
@@ -10572,19 +10603,20 @@ lvgl:
               - label:
                   id: lbl_vol_splash
                   align: TOP_RIGHT
-                  x: -74
+                  x: -106
                   y: 7
                   text: "80 %"
                   text_font: txt_16
                   text_color: 0xFF8A2B
-              # Play button: tests the sound at this volume
+              # Play button: tests the sound at this volume. Beside the slider, clear
+              # of its 20 px touch margin (apply_theme)
               - button:
                   align: TOP_RIGHT
-                  x: -14
-                  y: 4
-                  width: 46
-                  height: 30
-                  radius: 19
+                  x: -6
+                  y: 5
+                  width: 76
+                  height: 46
+                  radius: 23
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
@@ -10602,8 +10634,8 @@ lvgl:
               - slider:
                   id: slider_vol_splash
                   x: 30
-                  y: 41
-                  width: 404
+                  y: 38
+                  width: 326
                   height: 8
                   min_value: 0
                   max_value: 100
@@ -10635,7 +10667,7 @@ lvgl:
             y: -4
             text: !lambda "return std::string(tr(S_SND_SAVED_NOTE));"
             text_font: txt_12
-            text_color: 0x5A606C
+            text_color: 0x8A8F98
 
     # =======================================================================
     # Settings > Theme page: accent color, Christmas snow
@@ -10657,10 +10689,11 @@ lvgl:
       widgets:
         - button:
             x: 8
-            y: 8
-            width: 44
-            height: 36
-            radius: 18
+            y: 4
+            width: 52
+            height: 42
+            radius: 21
+            ext_click_area: 12
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -10678,8 +10711,8 @@ lvgl:
                   animation: FADE_IN
                   time: ${fade_ms}ms
         - label:
-            x: 62
-            y: 17
+            x: 70
+            y: 16
             text: !lambda "return std::string(tr(S_SET_TAB_THEME));"
             text_font: txt_16
             text_color: 0xE8EAF0
@@ -10690,10 +10723,11 @@ lvgl:
         - button:
             align: TOP_RIGHT
             x: -8
-            y: 8
+            y: 4
             width: SIZE_CONTENT
-            height: 36
-            radius: 18
+            height: 42
+            radius: 21
+            ext_click_area: 12
             pad_left: 16
             pad_right: 14
             layout:
@@ -10747,7 +10781,7 @@ lvgl:
               # Christmas edition
               - label:
                   align: TOP_RIGHT
-                  x: -80
+                  x: -94
                   y: 20
                   text: !lambda "return std::string(tr(S_THEME_SNOW));"
                   text_font: txt_14
@@ -10756,9 +10790,10 @@ lvgl:
                   id: sw_snow
                   align: TOP_RIGHT
                   x: -16
-                  y: 14
-                  width: 52
-                  height: 28
+                  y: 10
+                  width: 64
+                  height: 36
+                  ext_click_area: 12
                   bg_color: 0x22262F
                   knob:
                     bg_color: 0xFFFFFF
@@ -10912,7 +10947,7 @@ lvgl:
             y: -10
             text: !lambda "return std::string(tr(S_SET_SAVED_NOTE));"
             text_font: txt_12
-            text_color: 0x5A606C
+            text_color: 0x8A8F98
 
     # =======================================================================
     # Settings > Oven page: heating element power, minimum relay time
@@ -10934,10 +10969,11 @@ lvgl:
       widgets:
         - button:
             x: 8
-            y: 8
-            width: 44
-            height: 36
-            radius: 18
+            y: 4
+            width: 52
+            height: 42
+            radius: 21
+            ext_click_area: 12
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -10955,8 +10991,8 @@ lvgl:
                   animation: FADE_IN
                   time: ${fade_ms}ms
         - label:
-            x: 62
-            y: 17
+            x: 70
+            y: 16
             text: !lambda "return std::string(tr(S_SET_TAB_OVEN));"
             text_font: txt_16
             text_color: 0xE8EAF0
@@ -10967,10 +11003,11 @@ lvgl:
         - button:
             align: TOP_RIGHT
             x: -8
-            y: 8
+            y: 4
             width: SIZE_CONTENT
-            height: 36
-            radius: 18
+            height: 42
+            radius: 21
+            ext_click_area: 12
             pad_left: 16
             pad_right: 14
             layout:
@@ -11190,7 +11227,7 @@ lvgl:
             y: -4
             text: !lambda "return std::string(tr(S_SET_SAVED_NOTE));"
             text_font: txt_12
-            text_color: 0x5A606C
+            text_color: 0x8A8F98
 
     # =======================================================================
     # Bluetooth probe page (menu tile, probe line of the main screen): state,
@@ -11217,10 +11254,11 @@ lvgl:
       widgets:
         - button:
             x: 8
-            y: 8
-            width: 44
-            height: 36
-            radius: 18
+            y: 4
+            width: 52
+            height: 42
+            radius: 21
+            ext_click_area: 12
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -11235,9 +11273,9 @@ lvgl:
             on_click:
               - script.execute: close_hub
         - label:
-            x: 62
-            y: 17
-            text: !lambda "return std::string(tr(S_PROBE_TITLE));"
+            x: 70
+            y: 16
+            text: !lambda "return std::string(tr(S_MENU_BT));"   # short: 3 slots beside it
             text_font: txt_16
             text_color: 0xE8EAF0
             text_letter_space: 1
@@ -11247,10 +11285,11 @@ lvgl:
             id: btn_pr_slot1
             align: TOP_RIGHT
             x: -206
-            y: 8
+            y: 4
             width: 50
-            height: 36
-            radius: 18
+            height: 42
+            radius: 21
+            ext_click_area: 3
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -11274,10 +11313,11 @@ lvgl:
             id: btn_pr_slot2
             align: TOP_RIGHT
             x: -150
-            y: 8
+            y: 4
             width: 50
-            height: 36
-            radius: 18
+            height: 42
+            radius: 21
+            ext_click_area: 3
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -11301,10 +11341,11 @@ lvgl:
             id: btn_pr_slot3
             align: TOP_RIGHT
             x: -94
-            y: 8
+            y: 4
             width: 50
-            height: 36
-            radius: 18
+            height: 42
+            radius: 21
+            ext_click_area: 3
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -11328,10 +11369,11 @@ lvgl:
         - button:
             align: TOP_RIGHT
             x: -8
-            y: 8
+            y: 4
             width: SIZE_CONTENT
-            height: 36
-            radius: 18
+            height: 42
+            radius: 21
+            ext_click_area: 3
             pad_left: 16
             pad_right: 14
             layout:
@@ -11427,11 +11469,11 @@ lvgl:
                     - button:
                         id: btn_pr_forget
                         align: TOP_RIGHT
-                        x: -12
-                        y: 18
-                        width: 100
-                        height: 34
-                        radius: 17
+                        x: -8
+                        y: 11
+                        width: 104
+                        height: 48
+                        radius: 24
                         bg_color: 0x3A1418
                         border_width: 1
                         border_color: 0xFF4D5E
@@ -11468,7 +11510,7 @@ lvgl:
                         y: 8
                         text: !lambda "return std::string(tr(S_PROBE_TEMPS));"
                         text_font: txt_12
-                        text_color: 0x5A606C
+                        text_color: 0x8A8F98
                         text_letter_space: 2
                     - label:
                         id: lbl_pr_c1
@@ -11531,7 +11573,7 @@ lvgl:
                         y: 68
                         text: ""
                         text_font: txt_12
-                        text_color: 0x5A606C
+                        text_color: 0x8A8F98
                     # Estimated battery life, below the raw level
                     - label:
                         id: lbl_pr_life
@@ -11548,7 +11590,7 @@ lvgl:
                         text: ""
                         text_font: txt_12
                         text_line_space: 2
-                        text_color: 0x5A606C
+                        text_color: 0x8A8F98
 
               # ---- Received data: last frames of the slot shown, 10 lines in view,
               # scrolls inside (below the view: pr_scroll scrolls to it) ------------------
@@ -11569,7 +11611,7 @@ lvgl:
                         y: 8
                         text: !lambda "return std::string(tr(S_PROBE_FRAMES_TITLE));"
                         text_font: txt_12
-                        text_color: 0x5A606C
+                        text_color: 0x8A8F98
                         text_letter_space: 3
                     - obj:
                         x: 6
@@ -11612,16 +11654,17 @@ lvgl:
                         y: 8
                         text: !lambda "return std::string(tr(S_BLE_TITLE));"
                         text_font: txt_12
-                        text_color: 0x5A606C
+                        text_color: 0x8A8F98
                         text_letter_space: 3
                     - button:
                         id: btn_ble_scan
                         align: TOP_RIGHT
-                        x: -10
-                        y: 10
-                        width: 110
-                        height: 24
-                        radius: 12
+                        x: -4
+                        y: 2
+                        width: 116
+                        height: 40
+                        radius: 20
+                        ext_click_area: 3
                         bg_color: 0x22262F
                         shadow_width: 0
                         checked:
@@ -11651,7 +11694,7 @@ lvgl:
                         id: lbl_ble_status
                         x: 14
                         y: 25
-                        width: 320
+                        width: 326
                         height: 16
                         long_mode: CLIP
                         text: !lambda "return std::string(tr(S_BLE_IDLE));"
@@ -11680,7 +11723,7 @@ lvgl:
                   y: 12
                   text: !lambda "return std::string(tr(S_BLE_TITLE));"
                   text_font: txt_12
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_letter_space: 3
               - label:
                   id: lbl_ble_list_status
@@ -11696,9 +11739,10 @@ lvgl:
                   align: TOP_RIGHT
                   x: -8
                   y: 8
-                  width: 40
-                  height: 36
-                  radius: 18
+                  width: 56
+                  height: 42
+                  radius: 21
+                  ext_click_area: 8
                   bg_color: 0x1E222B
                   border_width: 0
                   shadow_width: 0
@@ -11734,15 +11778,16 @@ lvgl:
                   y: 14
                   text: !lambda "return std::string(tr(S_PROBE_ALARM_TITLE));"
                   text_font: txt_12
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_letter_space: 3
               - button:
                   align: TOP_RIGHT
                   x: -8
                   y: 8
-                  width: 40
-                  height: 36
-                  radius: 18
+                  width: 56
+                  height: 42
+                  radius: 21
+                  ext_click_area: 8
                   bg_color: 0x1E222B
                   border_width: 0
                   shadow_width: 0
@@ -11820,9 +11865,10 @@ lvgl:
               - switch:
                   id: sw_alarm_lo
                   x: 300
-                  y: 75
-                  width: 52
-                  height: 28
+                  y: 69
+                  width: 72
+                  height: 40
+                  ext_click_area: 14
                   bg_color: 0x22262F
                   knob:
                     bg_color: 0xFFFFFF
@@ -11893,9 +11939,10 @@ lvgl:
               - switch:
                   id: sw_alarm_hi
                   x: 300
-                  y: 151
-                  width: 52
-                  height: 28
+                  y: 145
+                  width: 72
+                  height: 40
+                  ext_click_area: 14
                   bg_color: 0x22262F
                   knob:
                     bg_color: 0xFFFFFF
@@ -11949,10 +11996,11 @@ lvgl:
       widgets:
         - button:
             x: 8
-            y: 8
-            width: 44
-            height: 36
-            radius: 18
+            y: 4
+            width: 52
+            height: 42
+            radius: 21
+            ext_click_area: 12
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -11970,8 +12018,8 @@ lvgl:
                   animation: FADE_IN
                   time: ${fade_ms}ms
         - label:
-            x: 62
-            y: 17
+            x: 70
+            y: 16
             text: !lambda "return std::string(tr(S_SET_TAB_INFO));"
             text_font: txt_16
             text_color: 0xE8EAF0
@@ -11999,7 +12047,7 @@ lvgl:
                   y: 10
                   text: !lambda "return std::string(tr(S_OVEN_NAME));"
                   text_font: txt_12
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_letter_space: 3
               - label:
                   id: lbl_oven_name
@@ -12012,10 +12060,10 @@ lvgl:
                   text_color: 0xE8EAF0
               - button:
                   x: 322
-                  y: 12
-                  width: 110
-                  height: 34
-                  radius: 17
+                  y: 6
+                  width: 118
+                  height: 42
+                  radius: 21
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
@@ -12036,14 +12084,14 @@ lvgl:
                   y: 56
                   text: !lambda "return std::string(tr(S_INFO_SYSTEM));"
                   text_font: txt_12
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_letter_space: 3
               - label:
-                  x: 240
+                  x: 246
                   y: 56
                   text: !lambda "return std::string(tr(S_INFO_NETWORK));"
                   text_font: txt_12
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_letter_space: 3
               - label:
                   x: 16
@@ -12058,16 +12106,16 @@ lvgl:
                   id: lbl_inf_l
                   x: 98
                   y: 78
-                  width: 136
+                  width: 141
                   long_mode: CLIP
                   text: "-"
                   text_font: txt_12
                   text_line_space: 4
                   text_color: 0xE8EAF0
               - label:
-                  x: 240
+                  x: 246
                   y: 78
-                  width: 76
+                  width: 81
                   long_mode: CLIP
                   text: !lambda "return std::string(tr(S_INFO_NETWORK_LABELS));"
                   text_font: txt_12
@@ -12075,9 +12123,9 @@ lvgl:
                   text_color: 0x7D8391
               - label:
                   id: lbl_inf_r
-                  x: 318
+                  x: 328
                   y: 78
-                  width: 140
+                  width: 132
                   long_mode: CLIP
                   text: "-"
                   text_font: txt_12
@@ -12089,7 +12137,7 @@ lvgl:
                   y: 260
                   text: !lambda "return std::string(tr(S_INFO_HW));"
                   text_font: txt_12
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_letter_space: 3
               - label:
                   x: 16
@@ -12106,10 +12154,11 @@ lvgl:
                   text_color: 0x9AA0AD
               - switch:
                   id: sw_probe
-                  x: 380
-                  y: 284
-                  width: 52
-                  height: 28
+                  x: 368
+                  y: 280
+                  width: 64
+                  height: 36
+                  ext_click_area: 5
                   bg_color: 0x22262F
                   knob:
                     bg_color: 0xFFFFFF
@@ -12134,10 +12183,11 @@ lvgl:
                   text_color: 0x9AA0AD
               - switch:
                   id: sw_relays
-                  x: 380
-                  y: 330
-                  width: 52
-                  height: 28
+                  x: 368
+                  y: 326
+                  width: 64
+                  height: 36
+                  ext_click_area: 5
                   bg_color: 0x22262F
                   knob:
                     bg_color: 0xFFFFFF
@@ -12169,6 +12219,7 @@ lvgl:
                   y: 402
                   width: 396
                   height: 8
+                  ext_click_area: 12
                   min_value: 1
                   max_value: 30
                   value: 12
@@ -12203,10 +12254,11 @@ lvgl:
                   text_color: 0x9AA0AD
               - switch:
                   id: sw_perf
-                  x: 380
-                  y: 430
-                  width: 52
-                  height: 28
+                  x: 368
+                  y: 426
+                  width: 64
+                  height: 36
+                  ext_click_area: 5
                   bg_color: 0x22262F
                   knob:
                     bg_color: 0xFFFFFF
@@ -12222,7 +12274,7 @@ lvgl:
                   y: 470
                   text: !lambda "return std::string(tr(S_INFO_TASKS_TITLE));"
                   text_font: txt_12
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_letter_space: 3
               - obj:
                   x: 16
@@ -12269,7 +12321,7 @@ lvgl:
                   y: 920
                   text: !lambda "return std::string(tr(S_INFO_CHART_TEMP));"
                   text_font: txt_12
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_letter_space: 3
               - obj:
                   x: 16
@@ -12341,7 +12393,7 @@ lvgl:
                         y: 2
                         text: "-"
                         text_font: txt_12
-                        text_color: 0x5A606C
+                        text_color: 0x8A8F98
                     - label:
                         id: lbl_g_tmin
                         align: BOTTOM_RIGHT
@@ -12349,13 +12401,13 @@ lvgl:
                         y: -2
                         text: "-"
                         text_font: txt_12
-                        text_color: 0x5A606C
+                        text_color: 0x8A8F98
               - label:
                   x: 16
                   y: 1028
                   text: !lambda "return std::string(tr(S_INFO_CHART_POWER));"
                   text_font: txt_12
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_letter_space: 3
               - obj:
                   x: 16
@@ -12423,14 +12475,14 @@ lvgl:
                         y: 2
                         text: "-"
                         text_font: txt_12
-                        text_color: 0x5A606C
+                        text_color: 0x8A8F98
               # ---- Energy use (estimated from the relays) --------------------------
               - label:
                   x: 16
                   y: 1106
                   text: !lambda "return std::string(tr(S_INFO_ENERGY));"
                   text_font: txt_12
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_letter_space: 3
               - label:
                   id: lbl_energy
@@ -12445,10 +12497,10 @@ lvgl:
               - button:
                   id: btn_total_reset
                   x: 288
-                  y: 1100
+                  y: 1138
                   width: 160
-                  height: 30
-                  radius: 15
+                  height: 42
+                  radius: 21
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
@@ -12474,7 +12526,7 @@ lvgl:
                   y: 1182
                   text: !lambda "return std::string(tr(S_INFO_PID));"
                   text_font: txt_12
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_letter_space: 3
               - label:
                   x: 16
@@ -12519,7 +12571,7 @@ lvgl:
                   y: 1328
                   text: !lambda "return std::string(tr(S_INFO_ERRORS));"
                   text_font: txt_12
-                  text_color: 0x5A606C
+                  text_color: 0x8A8F98
                   text_letter_space: 3
               - label:
                   id: lbl_errors
@@ -12532,14 +12584,14 @@ lvgl:
                   text_line_space: 3
                   text_color: 0x9AA0AD
               # ---- Main changes of this release (changelog.h, in English) ----
-              # Placed under the errors (their height varies: update_info)
+              # Folds / unfolds the notes below. Placed by info_tail_layout
               - button:
-                  id: lbl_changes_t
+                  id: btn_changes
                   x: 16
                   y: 1446
                   width: 432
-                  height: 34
-                  radius: 17
+                  height: 44
+                  radius: 22
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
@@ -12555,12 +12607,8 @@ lvgl:
                         text_letter_space: 2
                   on_click:
                     - lambda: |-
-                        bool show = lv_obj_is_visible(id(info_changes));
-                        lv_obj_set_hidden(id(info_changes), show);
-                        if (show)
-                          lv_obj_align_to(id(info_actions), id(lbl_changes_t), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
-                        else
-                          lv_obj_align_to(id(info_actions), id(info_changes), LV_ALIGN_OUT_BOTTOM_LEFT, 0, 18);
+                        lv_obj_set_hidden(id(info_changes), !lv_obj_is_hidden(id(info_changes)));
+                    - script.execute: info_tail_layout
               # One label per entry (changes_fill, filled by update_info): a
               # single 13 KB label had its line breaks re-walked from the top
               # for every drawn chunk (70 % of a core while scrolling). The
@@ -12581,7 +12629,8 @@ lvgl:
                   text_font: txt_12
                   text_line_space: 3
                   text_color: 0x9AA0AD
-              # End of the scroll: maintenance actions on one line
+              # End of the scroll: maintenance actions on one line. Their
+              # confirmation texts are long: wrapped on 2 centered lines
               - obj:
                   id: info_actions
                   x: 16
@@ -12618,8 +12667,9 @@ lvgl:
                           - label:
                               id: lbl_reset
                               align: CENTER
-                              width: 208
-                              long_mode: CLIP
+                              width: 186
+                              long_mode: WRAP
+                              text_align: CENTER
                               text: !lambda "return std::string(tr(S_RESET_ALL));"
                               text_font: txt_12
                               text_color: 0xFFFFFF
@@ -12646,6 +12696,9 @@ lvgl:
                           - label:
                               id: lbl_reboot
                               align: CENTER
+                              width: 186
+                              long_mode: WRAP
+                              text_align: CENTER
                               text: !lambda "return std::string(tr(S_REBOOT));"
                               text_font: txt_12
                               text_color: 0xE8EAF0

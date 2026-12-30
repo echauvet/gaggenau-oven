@@ -2269,14 +2269,6 @@
     "Очікування синхронізації часу...  %d с") \
   \
   /* ---- Bluetooth probe page: state, values, battery ---- */ \
-  X(S_PROBE_TITLE,      "Sonde Bluetooth",       "Bluetooth probe", \
-    "Bluetooth-Sonde", \
-    "Bluetooth-Sond", \
-    "Sonda Bluetooth", \
-    "Sonda Bluetooth", \
-    "Sonda Bluetooth", \
-    "Bluetooth sonda", \
-    "Bluetooth-зонд") \
   X(S_PROBE_NONE,       "Aucune sonde associée", "No probe paired", \
     "Keine Sonde gekoppelt", \
     "Kenni Sond verbunde", \

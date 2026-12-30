@@ -20,7 +20,7 @@ esphome:
     # dispatch) routed to lv_prof_hooks.h -> sysinfo.h (lvprof). STYLE stays
     # off (called for every style lookup: far too frequent).
     - -DLV_USE_PROFILER=1
-    - -DLV_PROFILER_INCLUDE=\"C:/Users/Eric/esphome/firmware/core/lv_prof_hooks.h\"
+    - -DLV_PROFILER_INCLUDE=\"${repo_dir}/firmware/core/lv_prof_hooks.h\"
     - -DLV_PROFILER_REFR=1
     - -DLV_PROFILER_LAYOUT=1
     - -DLV_PROFILER_DRAW=1
@@ -592,6 +592,21 @@ api:
               } else if (cmd == "done") {
                 diag_pill::finish(arg);
                 ok = true;
+              } else if (cmd == "splash_volume") {
+                // Boot sound volume (%), saved: no HA entity for it
+                id(volume_splash) = std::max(0, std::min(100, atoi(arg.c_str())));
+                id(apply_volumes).execute();
+                id(flash_commit).execute();
+                ok = true;
+              } else if (cmd == "info_changes") {
+                // Info: same as a tap on the release notes button (fold / unfold)
+                lv_obj_send_event(id(btn_changes), LV_EVENT_CLICKED, nullptr);
+              } else if (cmd == "info_confirm") {
+                // Info: confirmation texts of reset / restart ("1") or normal
+                // ones ("0"), for screenshots: nothing is armed
+                bool on = arg == "1";
+                label_set(id(lbl_reset), tr(on ? S_RESET_CONFIRM : S_RESET_ALL));
+                label_set(id(lbl_reboot), tr(on ? S_REBOOT_CONFIRM : S_REBOOT));
               } else if (cmd == "scroll") {
                 bool down = arg == "down";
                 // arg = a number: scroll to that y (screenshots of a part)

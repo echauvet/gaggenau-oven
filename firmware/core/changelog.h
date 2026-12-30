@@ -8,6 +8,11 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Fix: the startup sound could be missing at boot (speaker not given enough time to start); its default volume is now 100 %.",
+    "- Bigger touch targets on every page (back and next buttons, switches, small buttons); the whole top right corner of the main screen opens the settings.",
+    "- Fix: Sound: the lower half of a test button moved the volume slider instead of playing the sound.",
+    "- Section titles easier to read; start, time and Wi-Fi buttons follow the theme color.",
+    "- Fix: Info: the reset and restart buttons no longer cover the version changes; their texts are centered and fit.",
     "- Info: the version changes are available from a separate button.",
     "- Info: the full lower area is now available for scrolling.",
     "- Info: reset and restart actions are now side by side at the end of the scroll.",
