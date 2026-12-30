@@ -54,7 +54,7 @@ T["en"] = {
         "The first time, or after a full reset, the screen guides you:",
         ("Power", "Switch the oven's power on. The Gaggenau logo appears, with a sound."),
         ("Language", "Touch your language. You can change it later in {SET_TITLE} > {SET_TAB_SCREEN}."),
-        ("Wi-Fi (recommended)", "On your phone, join the network “GAGGENAU OVEN xxxx” (no password). A page opens by itself; if not, go to http://192.168.4.1. Choose the language, the name of the oven, then your home network and its password. The oven connects and sets its clock."),
+        ("Wi-Fi (recommended)", "A connected oven saves time and brings consistency to your cooking. Not your thing? Do not connect it: go to step 4. On your phone, join the network “GAGGENAU OVEN xxxx” (no password). A page opens by itself; if not, go to http://192.168.4.1. Choose the language, the name of the oven, then your home network and its password. The oven connects and sets its clock."),
         ("Without Wi-Fi", "Turn the wheels to set the date and time, then touch {BTN_OK}. With {SETTIME_LATER}, the screen waits: touch it when you are ready to set the time."),
     ]),
     "cook": ("Cooking a dish", [
@@ -121,7 +121,7 @@ T["als"] = {
         "Bim erschte Mol, oder wenn àlles zruckgsetzt worre isch, fiehrt Eich dr Bildschirm:",
         ("Strom", "Dr Strom vum Ofe iischàlte. S'Gaggenau-Logo kummt, mit eme Klàng."),
         ("Sproch", "Eiri Sproch àlànge. Speter kànn mr se unter {SET_TITLE} > {SET_TAB_SCREEN} ändere."),
-        ("Wi-Fi (empfohle)", "Mit'm Händy ins Netz „GAGGENAU OVEN xxxx“ gehn (ohne Pàsswort). E Sitt geht vun ellein uf; sunscht uf http://192.168.4.1 gehn. D'Sproch wähle, dr Nàme vum Ofe, dernoh Eier Netz un sin Pàsswort. Dr Ofe verbindt sich un stellt sini Uhr."),
+        ("Wi-Fi (empfohle)", "E verbundener Ofe spàrt Zitt un bringt Genauigkeit in's Koche. Isch des nix fer Eich? No verbinde ne nit: witterscht mit Schritt 4. Mit'm Händy ins Netz „GAGGENAU OVEN xxxx“ gehn (ohne Pàsswort). E Sitt geht vun ellein uf; sunscht uf http://192.168.4.1 gehn. D'Sproch wähle, dr Nàme vum Ofe, dernoh Eier Netz un sin Pàsswort. Dr Ofe verbindt sich un stellt sini Uhr."),
         ("Ohne Wi-Fi", "D'Rädle drähje fer Dàtum un Zitt, dernoh {BTN_OK} àlànge. Mit {SETTIME_LATER} wàrtet dr Bildschirm: ne àlànge, wenn Ihr d'Zitt iistelle welle."),
     ]),
     "cook": ("Ebbs koche", [
@@ -188,7 +188,7 @@ T["fr"] = {
         "La première fois, ou après une réinitialisation complète, l'écran vous guide :",
         ("Courant", "Mettez le four sous tension. Le logo Gaggenau apparaît, avec un son."),
         ("Langue", "Touchez votre langue. Vous pourrez la changer dans {SET_TITLE} > {SET_TAB_SCREEN}."),
-        ("Wi-Fi (conseillé)", "Sur votre téléphone, rejoignez le réseau « GAGGENAU OVEN xxxx » (sans mot de passe). Une page s'ouvre toute seule ; sinon, allez sur http://192.168.4.1. Choisissez la langue, le nom du four, puis votre réseau et son mot de passe. Le four se connecte et se met à l'heure."),
+        ("Wi-Fi (conseillé)", "Un four connecté fait gagner du temps et apporte de la rigueur. Si ce n'est pas votre truc, ne le connectez pas : passez à l'étape 4. Sur votre téléphone, rejoignez le réseau « GAGGENAU OVEN xxxx » (sans mot de passe). Une page s'ouvre toute seule ; sinon, allez sur http://192.168.4.1. Choisissez la langue, le nom du four, puis votre réseau et son mot de passe. Le four se connecte et se met à l'heure."),
         ("Sans Wi-Fi", "Tournez les rouleaux pour régler la date et l'heure, puis touchez {BTN_OK}. Avec {SETTIME_LATER}, l'écran attend : touchez-le quand vous voudrez régler l'heure."),
     ]),
     "cook": ("Cuire un plat", [
@@ -255,7 +255,7 @@ T["de"] = {
         "Beim ersten Mal oder nach einem vollständigen Zurücksetzen führt Sie der Bildschirm:",
         ("Strom", "Schalten Sie den Strom des Ofens ein. Das Gaggenau-Logo erscheint, begleitet von einem Klang."),
         ("Sprache", "Berühren Sie Ihre Sprache. Sie können sie später unter {SET_TITLE} > {SET_TAB_SCREEN} ändern."),
-        ("Wi-Fi (empfohlen)", "Verbinden Sie Ihr Handy mit dem Netz „GAGGENAU OVEN xxxx“ (ohne Passwort). Eine Seite öffnet sich von selbst; falls nicht, rufen Sie http://192.168.4.1 auf. Wählen Sie die Sprache, den Namen des Ofens, dann Ihr Heimnetz und dessen Passwort. Der Ofen verbindet sich und stellt seine Uhr."),
+        ("Wi-Fi (empfohlen)", "Ein vernetzter Ofen spart Zeit und bringt Genauigkeit in die Küche. Nicht Ihr Ding? Dann verbinden Sie ihn nicht: weiter mit Schritt 4. Verbinden Sie Ihr Handy mit dem Netz „GAGGENAU OVEN xxxx“ (ohne Passwort). Eine Seite öffnet sich von selbst; falls nicht, rufen Sie http://192.168.4.1 auf. Wählen Sie die Sprache, den Namen des Ofens, dann Ihr Heimnetz und dessen Passwort. Der Ofen verbindet sich und stellt seine Uhr."),
         ("Ohne Wi-Fi", "Stellen Sie Datum und Uhrzeit mit den Rädchen ein und berühren Sie {BTN_OK}. Mit {SETTIME_LATER} wartet der Bildschirm: Berühren Sie ihn, wenn Sie die Uhrzeit einstellen möchten."),
     ]),
     "cook": ("Ein Gericht garen", [
@@ -322,7 +322,7 @@ T["es"] = {
         "La primera vez, o tras un restablecimiento completo, la pantalla le guía:",
         ("Corriente", "Conecte la corriente del horno. Aparece el logotipo de Gaggenau, con un sonido."),
         ("Idioma", "Toque su idioma. Podrá cambiarlo en {SET_TITLE} > {SET_TAB_SCREEN}."),
-        ("Wi-Fi (recomendado)", "En su teléfono, conéctese a la red «GAGGENAU OVEN xxxx» (sin contraseña). Se abre una página; si no, vaya a http://192.168.4.1. Elija el idioma, el nombre del horno y después su red y la contraseña. El horno se conecta y se pone en hora."),
+        ("Wi-Fi (recomendado)", "Un horno conectado ahorra tiempo y aporta rigor. Si no es lo suyo, no lo conecte: pase al paso 4. En su teléfono, conéctese a la red «GAGGENAU OVEN xxxx» (sin contraseña). Se abre una página; si no, vaya a http://192.168.4.1. Elija el idioma, el nombre del horno y después su red y la contraseña. El horno se conecta y se pone en hora."),
         ("Sin Wi-Fi", "Gire las ruedas para ajustar la fecha y la hora, y toque {BTN_OK}. Con {SETTIME_LATER}, la pantalla espera: tóquela cuando quiera ajustar la hora."),
     ]),
     "cook": ("Cocinar un plato", [
@@ -389,7 +389,7 @@ T["pt"] = {
         "Da primeira vez, ou depois de uma reposição completa, o ecrã indica-lhe o que fazer:",
         ("Corrente", "Ligue a corrente do forno. Aparece o logótipo da Gaggenau, com um som."),
         ("Idioma", "Toque no seu idioma. Pode alterá-lo mais tarde em {SET_TITLE} > {SET_TAB_SCREEN}."),
-        ("Wi-Fi (recomendado)", "No telemóvel, ligue-se à rede «GAGGENAU OVEN xxxx» (sem palavra-passe). Abre-se uma página; se não abrir, vá a http://192.168.4.1. Escolha o idioma, o nome do forno e depois a sua rede e a palavra-passe. O forno liga-se à rede e acerta a hora."),
+        ("Wi-Fi (recomendado)", "Um forno ligado à rede poupa tempo e traz rigor. Se não é o seu género, não o ligue à rede: avance para o passo 4. No telemóvel, ligue-se à rede «GAGGENAU OVEN xxxx» (sem palavra-passe). Abre-se uma página; se não abrir, vá a http://192.168.4.1. Escolha o idioma, o nome do forno e depois a sua rede e a palavra-passe. O forno liga-se à rede e acerta a hora."),
         ("Sem Wi-Fi", "Rode as rodas para acertar a data e a hora e toque em {BTN_OK}. Com {SETTIME_LATER}, o ecrã fica à espera: toque nele quando quiser acertar a hora."),
     ]),
     "cook": ("Cozinhar um prato", [
@@ -456,7 +456,7 @@ T["it"] = {
         "La prima volta, o dopo un ripristino completo, lo schermo vi guida:",
         ("Corrente", "Date corrente al forno. Compare il logo Gaggenau, con un suono."),
         ("Lingua", "Toccate la vostra lingua. Potrete cambiarla in {SET_TITLE} > {SET_TAB_SCREEN}."),
-        ("Wi-Fi (consigliato)", "Con lo smartphone collegatevi alla rete «GAGGENAU OVEN xxxx» (senza password). Si apre una pagina; altrimenti andate su http://192.168.4.1. Scegliete la lingua, il nome del forno, poi la vostra rete e la sua password. Il forno si collega e regola l'ora."),
+        ("Wi-Fi (consigliato)", "Un forno connesso fa risparmiare tempo e porta rigore. Se non fa per voi, non collegatelo: passate al punto 4. Con lo smartphone collegatevi alla rete «GAGGENAU OVEN xxxx» (senza password). Si apre una pagina; altrimenti andate su http://192.168.4.1. Scegliete la lingua, il nome del forno, poi la vostra rete e la sua password. Il forno si collega e regola l'ora."),
         ("Senza Wi-Fi", "Girate le rotelle per impostare la data e l'ora, poi toccate {BTN_OK}. Con {SETTIME_LATER} lo schermo aspetta: toccatelo quando volete impostare l'ora."),
     ]),
     "cook": ("Cuocere un piatto", [
@@ -523,7 +523,7 @@ T["hr"] = {
         "Prvi put, ili nakon potpunog resetiranja, zaslon vas vodi:",
         ("Struja", "Uključite struju pećnice. Pojavljuje se logotip Gaggenau, uz zvuk."),
         ("Jezik", "Dodirnite svoj jezik. Kasnije ga možete promijeniti u {SET_TITLE} > {SET_TAB_SCREEN}."),
-        ("Wi-Fi (preporučeno)", "Mobitelom se spojite na mrežu „GAGGENAU OVEN xxxx” (bez lozinke). Stranica se otvara sama; ako se ne otvori, idite na http://192.168.4.1. Odaberite jezik, naziv pećnice, zatim svoju mrežu i njezinu lozinku. Pećnica se spaja i namješta sat."),
+        ("Wi-Fi (preporučeno)", "Povezana pećnica štedi vrijeme i donosi preciznost. Ako to nije za vas, nemojte je povezivati: prijeđite na 4. korak. Mobitelom se spojite na mrežu „GAGGENAU OVEN xxxx” (bez lozinke). Stranica se otvara sama; ako se ne otvori, idite na http://192.168.4.1. Odaberite jezik, naziv pećnice, zatim svoju mrežu i njezinu lozinku. Pećnica se spaja i namješta sat."),
         ("Bez Wi-Fija", "Okretanjem kotačića namjestite datum i vrijeme, zatim dodirnite {BTN_OK}. Uz {SETTIME_LATER} zaslon čeka: dodirnite ga kad želite namjestiti vrijeme."),
     ]),
     "cook": ("Pečenje jela", [
@@ -590,7 +590,7 @@ T["uk"] = {
         "Уперше або після повного скидання екран підкаже вам, що робити:",
         ("Живлення", "Увімкніть живлення духовки. З'явиться логотип Gaggenau і пролунає звук."),
         ("Мова", "Торкніться своєї мови. Згодом її можна змінити в {SET_TITLE} > {SET_TAB_SCREEN}."),
-        ("Wi-Fi (рекомендовано)", "На телефоні під'єднайтеся до мережі «GAGGENAU OVEN xxxx» (без пароля). Сторінка відкриється сама; якщо ні, перейдіть на http://192.168.4.1. Виберіть мову, назву духовки, а потім свою мережу та її пароль. Духовка під'єднається й сама встановить час."),
+        ("Wi-Fi (рекомендовано)", "Під'єднана до мережі духовка заощаджує час і додає точності. Якщо це не для вас, не під'єднуйте її: переходьте до кроку 4. На телефоні під'єднайтеся до мережі «GAGGENAU OVEN xxxx» (без пароля). Сторінка відкриється сама; якщо ні, перейдіть на http://192.168.4.1. Виберіть мову, назву духовки, а потім свою мережу та її пароль. Духовка під'єднається й сама встановить час."),
         ("Без Wi-Fi", "Прокрутіть коліщата, щоб встановити дату й час, і торкніться {BTN_OK}. Якщо вибрати {SETTIME_LATER}, екран чекатиме: торкніться його, коли захочете встановити час."),
     ]),
     "cook": ("Як приготувати страву", [
