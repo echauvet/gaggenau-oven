@@ -28,7 +28,6 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (BaseDocTemplate, DocIf, Flowable, Frame, HRFlowable, Image, KeepTogether,
                                 NextPageTemplate, PageBreak, PageTemplate, Paragraph, Spacer, Table,
                                 TableStyle)
-from reportlab.platypus.tableofcontents import TableOfContents
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -70,11 +69,7 @@ ST = {
     "h1sub": ParagraphStyle("h1sub", fontName="Body", fontSize=12, leading=16, textColor=COPPER, spaceAfter=10),
     "h2": ParagraphStyle("h2", fontName="Body-Light", fontSize=17, leading=22, textColor=INK, spaceBefore=4,
                          spaceAfter=4),
-    "toch": ParagraphStyle("toch", fontName="Body-Light", fontSize=16, leading=22, textColor=INK, spaceAfter=8),
-    "tochd": ParagraphStyle("tochd", fontName="Body-Light", fontSize=16, leading=22, textColor=colors.white),
-    "toc0": ParagraphStyle("toc0", fontName="Body-Bold", fontSize=10.5, leading=15, spaceBefore=7, textColor=INK),
-    "toc1": ParagraphStyle("toc1", fontName="Body", fontSize=8.6, leading=12, leftIndent=10 * mm,
-                           textColor=GREY),
+    "contents": ParagraphStyle("contents", fontName="Body-Light", fontSize=16, leading=22, textColor=colors.white),
     "cover_t": ParagraphStyle("cover_t", fontName="Body-Light", fontSize=46, leading=54, textColor=colors.white),
     "cover_s": ParagraphStyle("cover_s", fontName="Body", fontSize=10, leading=17, textColor=SILVER),
     "cover_v": ParagraphStyle("cover_v", fontName="Body", fontSize=8.5, leading=13, textColor=SILVER),
@@ -103,7 +98,7 @@ def fill(text: str, labels: dict) -> str:
 
 
 class Anchor(Flowable):
-    """Zero-size marker: TOC entry and PDF bookmark at the place it is drawn."""
+    """Zero-size marker: contents entry and PDF bookmark at the place it is drawn."""
 
     def __init__(self, level: int, text: str, key: str):
         super().__init__()
@@ -126,14 +121,78 @@ class Anchor(Flowable):
         self.canv.addOutlineEntry(self.text, self.key, level=self.level, closed=self.level == 0)
 
 
-class LanguageTiles(Flowable):
+class Contents(Flowable):
+    """Base of the two contents pages. Their page numbers come from the previous
+    pass: the document is built again until they no longer change."""
+
+    COLS, GAP = 3, 7 * mm
+
+    def __init__(self, pages: dict):
+        super().__init__()
+        self.pages = pages          # {anchor key: page}, filled by Guide.afterFlowable()
+        self.before = None
+
+    def isIndexing(self):
+        return 1
+
+    def beforeBuild(self):
+        self.before = dict(self.pages)
+
+    def afterBuild(self):
+        pass
+
+    def notify(self, _kind, _stuff):
+        pass
+
+    def isSatisfied(self):
+        return self.before == self.pages
+
+
+class ChapterList(Contents):
+    """Every chapter of every language on one page, each line opens its chapter."""
+
+    ROW_H, HEAD_H = 4.35 * mm, 8 * mm
+
+    def wrap(self, avail_w, _avail_h):
+        self.col_w = (avail_w - (self.COLS - 1) * self.GAP) / self.COLS
+        self.block_h = self.HEAD_H + len(SECTIONS) * self.ROW_H
+        rows = -(-len(ORDER) // self.COLS)
+        self.width, self.height = avail_w, rows * self.block_h + (rows - 1) * self.GAP
+        return self.width, self.height
+
+    def line(self, x, y, text, key, font, size, color):
+        """One clickable line: chapter on the left (smaller if too long), page on the right."""
+        c = self.canv
+        room = self.col_w - 7 * mm
+        size = min(size, size * room / c.stringWidth(text, font, size))
+        c.setFont(font, size)
+        c.setFillColor(color)
+        c.drawString(x, y, text)
+        c.setFillColor(COPPER)
+        c.drawRightString(x + self.col_w, y, str(self.pages.get(key, "")))
+        c.linkRect(text, key, (x, y - 1.2 * mm, x + self.col_w, y + self.ROW_H - 1.2 * mm), relative=1, thickness=0)
+
+    def draw(self):
+        c = self.canv
+        for i, lang in enumerate(ORDER):
+            x = (i % self.COLS) * (self.col_w + self.GAP)
+            y = self.height - (i // self.COLS) * (self.block_h + self.GAP) - 4.5 * mm
+            self.line(x, y, T[lang]["lang"], f"lang_{lang}", "Body-Light", 14, colors.white)
+            c.setStrokeColor(colors.HexColor("#3A3A3D"))
+            c.setLineWidth(0.5)
+            c.line(x, y - 2 * mm, x + self.col_w, y - 2 * mm)
+            for n, (key, _shots) in enumerate(SECTIONS):
+                self.line(x, y - self.HEAD_H + 1.2 * mm - n * self.ROW_H, T[lang][key][0], f"{lang}_{key}", "Body", 8, SILVER)
+
+
+class LanguageTiles(Contents):
     """General contents: one picture per language (its main screen) with its page, a click opens its part."""
 
-    COLS, GAP, TEXT_H = 3, 7 * mm, 17 * mm
+    TEXT_H = 17 * mm
 
     def __init__(self, shot_dir: Path, pages: dict):
-        super().__init__()
-        self.shot_dir, self.pages = shot_dir, pages   # pages: {anchor key: page}, filled by the previous pass
+        super().__init__(pages)
+        self.shot_dir = shot_dir
 
     def wrap(self, avail_w, _avail_h):
         self.tile_w = (avail_w - (self.COLS - 1) * self.GAP) / self.COLS
@@ -224,10 +283,7 @@ class Guide(BaseDocTemplate):
     def afterFlowable(self, flowable):
         if isinstance(flowable, Anchor):
             self.pages[flowable.key] = self.page
-            if flowable.key == "contents":
-                return   # the contents do not list themselves
-            self.notify("TOCEntry", (flowable.level, flowable.text, self.page, flowable.key))
-            if flowable.level == 0:
+            if flowable.key.startswith("lang_"):
                 self.header = flowable.text
                 self.contents = T[flowable.key.removeprefix("lang_")]["contents"]
 
@@ -274,10 +330,9 @@ def story(shot_dir: Path, version: str, date: str, pages: dict) -> list:
           Spacer(1, 8 * mm), Paragraph(f"EB 838 · WT32-SC01 Plus · Firmware {version} · {date}", ST["cover_v"]),
           PageBreak()]
 
-    toc = TableOfContents(levelStyles=[ST["toc0"], ST["toc1"]], dotsMinLevel=0)
     title = " · ".join(dict.fromkeys(T[l]["contents"] for l in ORDER))   # each word once
-    s += [Anchor(0, title, "contents"), Paragraph(escape(title), ST["tochd"]), Spacer(1, 8 * mm),
-          LanguageTiles(shot_dir, pages), NextPageTemplate("body"), PageBreak(), Paragraph(escape(title), ST["toch"]), toc]
+    s += [Anchor(0, title, "contents"), Paragraph(escape(title), ST["contents"]), Spacer(1, 8 * mm),
+          LanguageTiles(shot_dir, pages), PageBreak(), ChapterList(pages), NextPageTemplate("body")]
 
     for lang in ORDER:
         t = T[lang]
