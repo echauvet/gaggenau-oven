@@ -561,13 +561,12 @@ def story(shot_dir: Path, version: str, date: str, pages: dict) -> list:
     missing += sorted({p.name for lang in ORDER for p in portal_shots(lang, shot_dir) if not p.exists()})
     if missing:
         sys.exit("missing screenshots: " + ", ".join(missing))
-    s = [Spacer(1, 22 * mm), Paragraph("Gaggenau Oven", ST["cover_t"]),
-         HRFlowable(width=18 * mm, thickness=1.2, color=COPPER, hAlign="LEFT", spaceBefore=6 * mm, spaceAfter=14 * mm)]
-    cover = shot_dir / f"{ORDER[0]}_main.png"
-    if cover.exists():
-        s.append(Image(str(cover), width=PAGE_W - 2 * MARGIN, height=(PAGE_W - 2 * MARGIN) * 320 / 480))
-    s += [Spacer(1, 14 * mm), Paragraph(" · ".join(escape(T[l]["title"]) for l in ORDER), ST["cover_s"]),
-          Spacer(1, 8 * mm), Paragraph(f"EB 838 · WT32-SC01 Plus · Firmware {version} · {date}", ST["cover_v"]),
+    s = [Spacer(1, 4 * mm), Paragraph("Gaggenau Oven", ST["cover_t"]),
+         HRFlowable(width=18 * mm, thickness=1.2, color=COPPER, hAlign="LEFT", spaceBefore=5 * mm, spaceAfter=6 * mm),
+         Image(str(HERE / "cover.jpg"), width=PAGE_W, height=PAGE_W * 1640 / 2000),   # edge to edge (gen_cover.py)
+         Spacer(1, 6 * mm), Paragraph(" · ".join(escape(T[l]["title"]) for l in ORDER), ST["cover_s"]),
+          Spacer(1, 4 * mm), Paragraph(f"EB 838 · WT32-SC01 Plus · Firmware {version} · {date}<br/>"
+                                       "Illustration: the actual oven may look different.", ST["cover_v"]),
           PageBreak()]
 
     title = " · ".join(dict.fromkeys(T[l]["contents"] for l in ORDER))   # each word once

@@ -10,6 +10,7 @@ what was touched to open it.
 |---|---|
 | `guide_text.py` | Texts of every language. `{KEY}` = screen label `S_KEY` read from `firmware/core/i18n.h` |
 | `gen_user_guide.py` | Builds the PDF (reportlab, then a full qpdf rewrite with pikepdf) |
+| `gen_cover.py` | Draws the oven of the cover, `cover.jpg` (an illustration, with `screenshots/en_main.png` in its panel) |
 | `screenshots/` | Screen captures `<lang>_<page>.png`, from `tests/screenshots.py` |
 
 Rebuild (needs `pip install reportlab pikepdf tzdata`):
