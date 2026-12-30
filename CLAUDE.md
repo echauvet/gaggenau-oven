@@ -269,7 +269,8 @@ docs/                   images du README ; user-guide/ = guide PDF 9 langues (te
   `tests/screenshots.py OUT [fr en ...] [--pages probe,alarm]` (build instrumenté), `tests/mcp_smoke.py`.
   Guide : après de nouvelles captures dans `docs/user-guide/screenshots`, `gen_user_guide.py` avec
   `C:\esphb\tools\pdfvenv\Scripts\python.exe` (reportlab, pikepdf ; métadonnées
-  ENENSYS imposées par l'organisation, réécriture qpdf). Fichiers du dépôt en **LF** : écrire les patchs avec
+  ENENSYS imposées par l'organisation, réécriture qpdf ; sections typées, étapes / repères / dépannage et renvois cliquables : `SECTIONS`, `MARKS`, `LABEL_LINKS`,
+  `TITLE_LINKS` ; 6 pages par langue ; `ui_check.py` ensuite ; un même mot pour une même chose à l'écran et dans le guide). Fichiers du dépôt en **LF** : écrire les patchs avec
   `read_bytes`/`write_bytes` (`write_text` sous Windows passe en CRLF).
 
 ## Règles de code (consigne de l'utilisateur, 2026-12-12)
