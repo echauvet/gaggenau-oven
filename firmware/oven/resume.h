@@ -14,7 +14,8 @@
 struct CookingSnapshot {
   uint8_t active;        // 1 = a cooking session is to be resumed
   uint8_t reached;       // preheat finished
-  uint8_t grill;         // grill element selected
+  uint8_t grill;         // bit 0: grill selected; bit 1: convection NOT selected
+                         // (0 in older snapshots: convection was always on)
   uint8_t bottom;        // bottom element selected
   int32_t elapsed_s;     // cooking time already elapsed
   int32_t remaining_s;   // time left on the timer

@@ -9,6 +9,11 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Main screen: convection can be switched off (grill or bottom only).",
+    "- Main screen: the fan has its own icon, it turns with the oven.",
+    "- Main screen: fan, grill and bottom icons move while they heat.",
+    "- Display and Sound: big - / + buttons instead of sliders.",
+    "- Wi-Fi and probe lists: taller rows and buttons.",
     "- Touch: big or dry fingers no longer miss or double a tap.",
     "- Main screen: named heating modes, setpoint and timer framed.",
     "- Info: the log button turns red only when there are errors.",

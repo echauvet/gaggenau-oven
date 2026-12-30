@@ -155,7 +155,7 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   signal < 50 ms ignorée, 20 px de glissement avant un défilement ; clic sonore aligné, `tap_up_ms`). Ordre des pages :
   Écran → Son → Thème → Sonde → Wi-Fi → Puissance → Infos (techniques en dernier ; remplace les ordres cités plus haut).
   Auto-réglage PID : ouvert depuis Puissance ; son icône n'apparaît sur l'écran principal que pendant un essai ou
-  avec un rapport non lu. Mini-icônes de relais visibles seulement en chauffe / refroidissement. Pas de jargon hors
+  avec un rapport non lu. Écran principal (`mode_icons.h`) : ventilateur sans cadre (tourne toujours, non coupable sur ce modèle), puis air pulsé / grill / sole sélectionnables, icônes animées quand la résistance chauffe (script `element_set`, toujours au moins un mode : `elements_sync` remet l'air pulsé). Réglages Écran / Son : boutons − / + (`level_step`), pas de curseurs. Pas de jargon hors
   d'Infos, « Données reçues » et Puissance (dBm, IP, MAC, trames). Bouton d'Infos « JOURNAL », rouge
   « DERNIÈRES ERREURS » seulement s'il y a une vraie erreur (`errors_any()`).
 - **Tout test automatique qui pilote l'écran se voit et s'annule** (consigne du 2026-12-30) : pastille bleue
@@ -244,7 +244,7 @@ firmware/               en-têtes C++ inclus par four.yaml (`includes:`), par do
                         oui.h + oui_table.h (fabricant d'après la MAC)
   ui/                   fast_slide.h, anim_step.h (label_set, opa_step), bl_fade.h, gestures.h,
                         splash.h, ota_view.h, perf_overlay.h, snow.h, wifi_ui.h, diag_pill.h, order_toast.h,
-                        touch_assist.h
+                        touch_assist.h, mode_icons.h
   audio/                beep.h, click.h, chime.h (inutilisé)
 esphome_ext/            copies locales de composants ESPHome (font, captive_portal, lvgl_dual_core)
 components/             lvgl_simd_esp32s3 (dessin SIMD)
@@ -340,7 +340,7 @@ docs/                   images du README ; user-guide/ = guide PDF 9 langues (te
 
 - Connecteur EXT (brochage de la documentation, choisi par l'utilisateur) :
   `1 +5V | 2 GND | 3 IO10 | 4 IO11 | 5 IO12 | 6 IO13 | 7 IO14 | 8 IO21`.
-- Résistances : chaleur pulsée 2200 W (CH1, toujours active en cuisson) ; sole 1200 W **ou** grill
+- Résistances : chaleur pulsée 2200 W (CH1, sélectionnable depuis 1.2.102 : `convection`) ; sole 1200 W **ou** grill
   (exclusifs, même relais CH2). Grill à 0 W dans le firmware : piloté pour l'instant par le bouton
   physique du four. Ventilateur hors relais (pulse et refroidit les parois).
 - Relais : module 2 voies, IN1 sur **IO11** (CH1) câblé ; **IN2/IO21 pas encore câblé** (8ᵉ fil manquant).

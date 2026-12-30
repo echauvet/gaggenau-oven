@@ -16,10 +16,11 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LANGS = ["fr", "en", "de", "als", "es", "pt", "it", "hr", "uk"]
 # Same text as another key in some languages: these labels are set by key
-BY_KEY = {"S_MODE_FAN", "S_MODE_BOTTOM"}
+BY_KEY = {"S_MODE_FAN", "S_MODE_CONVECTION", "S_MODE_BOTTOM"}
 # key: (Inter weight, size, room in pixels, letter spacing)
 ROOM = {
-    "S_MODE_FAN": (500, 12, 70, 0), "S_OVEN_GRILL": (500, 12, 66, 0), "S_MODE_BOTTOM": (500, 12, 66, 0),
+    "S_MODE_FAN": (500, 12, 46, 0), "S_MODE_CONVECTION": (500, 12, 54, 0),
+    "S_OVEN_GRILL": (500, 12, 54, 0), "S_MODE_BOTTOM": (500, 12, 54, 0),
     "S_SET_TAB_SCREEN": (500, 14, 104, 0), "S_SET_TAB_SOUND": (500, 14, 104, 0),
     "S_SET_TAB_THEME": (500, 14, 104, 0), "S_MENU_TIME": (500, 14, 104, 0), "S_MENU_BT": (500, 14, 104, 0),
     "S_MENU_WIFI": (500, 14, 104, 0), "S_SET_TAB_OVEN": (500, 14, 104, 0), "S_SET_TAB_INFO": (500, 14, 104, 0),
@@ -27,6 +28,11 @@ ROOM = {
     "S_ST_HOUR": (500, 16, 104, 0), "S_ST_MINUTE": (500, 16, 104, 0),
     "S_BTN_OK": (700, 16, 200, 2), "S_BLE_BTN_SCAN": (500, 12, 104, 1), "S_BLE_BTN_SCANNING": (500, 12, 104, 1),
     "S_BLE_IDLE": (500, 12, 326, 0), "S_INFO_LOG": (500, 12, 410, 2), "S_INFO_ERRORS": (500, 12, 410, 2),
+    # rows with - / + buttons (Display, Sound)
+    "S_SET_BRIGHTNESS": (500, 16, 172, 0), "S_SET_TOUCH": (500, 16, 172, 0),
+    "S_SND_PREHEAT": (500, 16, 170, 0), "S_SND_DONE": (500, 16, 170, 0),
+    "S_SND_KEYS": (500, 16, 170, 0), "S_SND_SPLASH": (500, 16, 170, 0),
+    "S_WIFI_DISCONNECT": (500, 12, 146, 1), "S_WIFI_REFRESH": (500, 12, 146, 1), "S_WIFI_CONNECT": (500, 12, 120, 1),
     # header of the Power page: beside the page title and the next page button
     "S_AT_TITLE": (500, 14, 172, 0),
 }

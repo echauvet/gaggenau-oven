@@ -2571,12 +2571,14 @@ static inline void rows_update(uint32_t accent) {
       const ble_scan::Device *d = v[i];   // named (device_list())
       std::string nm = ble_scan::clean(d->name);
       int s = slot_of(d->mac);
-      char info[64], tag[24] = "", sig[12];
+      char info[96], tag[24] = "", sig[40];
       if (s >= 0) snprintf(tag, sizeof(tag), tr(S_FMT_BLE_IN_SLOT), s + 1);
       else if (d->later) snprintf(tag, sizeof(tag), "%s", tr(S_BLE_LATER));   // proposed earlier
       if (d->rssi == ble_scan::NOT_HEARD) snprintf(sig, sizeof(sig), "--");
-      else snprintf(sig, sizeof(sig), "%d dBm", d->rssi);
-      snprintf(info, sizeof(info), "%s%s%s   %s", tag, tag[0] ? "   " : "", sig, d->mac);
+      else snprintf(sig, sizeof(sig), "%s", tr(d->rssi >= -65 ? S_WIFI_SIG_GOOD : d->rssi >= -80 ? S_WIFI_SIG_FAIR : S_WIFI_SIG_LOW));
+      // End of the address only: enough to tell two probes of the same name apart
+      size_t ml = strlen(d->mac);
+      snprintf(info, sizeof(info), "%s%s%s   %s", tag, tag[0] ? "   " : "", sig, d->mac + (ml > 5 ? ml - 5 : 0));
       label_set(r.name, nm.c_str());
       label_set(r.info, info);
       lv_color_t c = lv_color_hex(s == sel ? accent : (s >= 0 ? 0x5A606C : 0xE8EAF0));

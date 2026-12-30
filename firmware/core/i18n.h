@@ -1062,8 +1062,8 @@
     "Svjetlina", \
     "Яскравість") \
   X(S_SET_TOUCH,        "Sensibilité tactile", "Touch sensitivity", \
-    "Touch-Empfindlichkeit", \
-    "Empfindlichkeit vum Bildschirm", \
+    "Empfindlichkeit", \
+    "Empfindlichkeit", \
     "Sensibilidad táctil", \
     "Sensibilidade tátil", \
     "Sensibilità tattile", \
@@ -1223,7 +1223,7 @@
     "Grill", \
     "Grill", \
     "Grill", \
-    "Grelhador", \
+    "Grelha", \
     "Grill", \
     "Grill", \
     "Гриль") \
@@ -1235,16 +1235,24 @@
     "Calore inferiore", \
     "Donji grijač", \
     "Нижній нагрів") \
-  X(S_MODE_FAN, "Air pulsé", "Fan", \
+  X(S_MODE_FAN, "Ventilo", "Fan", \
+    "Lüfter", \
+    "Lüfter", \
+    "Ventil.", \
+    "Ventil.", \
+    "Ventola", \
+    "Ventil.", \
+    "Вентил.") \
+  X(S_MODE_CONVECTION, "Air pulsé", "Hot air", \
     "Umluft", \
     "Umluft", \
     "Aire", \
     "Ventilado", \
     "Ventilato", \
-    "Vrući zrak", \
+    "Zrak", \
     "Обдув") \
   X(S_MODE_BOTTOM, "Sole", "Bottom", \
-    "Unterhitze", \
+    "Unten", \
     "Unterhitz", \
     "Inferior", \
     "Inferior", \

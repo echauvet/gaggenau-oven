@@ -233,7 +233,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.2.99"
+    version: "1.2.102"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -254,6 +254,7 @@ esphome:
     - firmware/audio/beep.h
     - firmware/core/sysinfo.h
     - firmware/ui/gestures.h
+    - firmware/ui/mode_icons.h   # animated heating mode icons (main screen)
     - firmware/ui/touch_assist.h   # touch tolerant to big / dry fingers
     - firmware/oven/resume.h
     - firmware/core/errors.h
@@ -425,7 +426,7 @@ esphome:
             // Wi-Fi: remembered networks given to ESPHome before it starts
             // (or Wi-Fi left off if it was turned off from the page)
             wifi_ui::boot();
-            wifi_ui::rows_build(id(wf_panel), 0, 0, 464, 150, 44, id(txt_16)->get_lv_font(),
+            wifi_ui::rows_build(id(wf_panel), 0, 0, 464, 140, 54, id(txt_16)->get_lv_font(),
                                 id(txt_12)->get_lv_font(),
                                 [](const std::string &ssid, bool saved, bool auth, bool long_press) {
                                   id(wifi_pick).execute(ssid, saved, auth, long_press);
@@ -452,6 +453,25 @@ esphome:
             lv_timer_set_period(lv_display_get_refr_timer(lv_display_get_default()), LVGL_FRAME_MS);
             lv_timer_set_period(lv_anim_get_timer(), LVGL_FRAME_MS);
             touch_assist::setup();
+            // Mode icons: fan 120 deg in 0.32 s, heat waves one cycle in 0.72 s
+            mode_icons::setup(mode_icons::CONVECTION, id(img_m_convection), id(ic_fan)->get_lv_image_dsc(), OPA_STEP_MS,
+                              {id(ic_fan_r0)->get_lv_image_dsc(), id(ic_fan_r1)->get_lv_image_dsc(),
+                                id(ic_fan_r2)->get_lv_image_dsc(), id(ic_fan_r3)->get_lv_image_dsc(),
+                                id(ic_fan_r4)->get_lv_image_dsc(), id(ic_fan_r5)->get_lv_image_dsc(),
+                                id(ic_fan_r6)->get_lv_image_dsc(), id(ic_fan_r7)->get_lv_image_dsc()});
+            mode_icons::setup(mode_icons::FAN, id(img_m_fan), id(ic_blades_r0)->get_lv_image_dsc(), OPA_STEP_MS,
+                              {id(ic_blades_r0)->get_lv_image_dsc(), id(ic_blades_r1)->get_lv_image_dsc(),
+                                id(ic_blades_r2)->get_lv_image_dsc(), id(ic_blades_r3)->get_lv_image_dsc(),
+                                id(ic_blades_r4)->get_lv_image_dsc(), id(ic_blades_r5)->get_lv_image_dsc(),
+                                id(ic_blades_r6)->get_lv_image_dsc(), id(ic_blades_r7)->get_lv_image_dsc()});
+            mode_icons::setup(mode_icons::GRILL, id(img_m_grill), id(ic_grill)->get_lv_image_dsc(), 3 * OPA_STEP_MS,
+                              {id(ic_grill_v0)->get_lv_image_dsc(), id(ic_grill_v1)->get_lv_image_dsc(),
+                                id(ic_grill_v2)->get_lv_image_dsc(), id(ic_grill_v3)->get_lv_image_dsc(),
+                                id(ic_grill_v4)->get_lv_image_dsc(), id(ic_grill_v5)->get_lv_image_dsc()});
+            mode_icons::setup(mode_icons::BOTTOM, id(img_m_bottom), id(ic_bottom)->get_lv_image_dsc(), 3 * OPA_STEP_MS,
+                              {id(ic_bottom_v0)->get_lv_image_dsc(), id(ic_bottom_v1)->get_lv_image_dsc(),
+                                id(ic_bottom_v2)->get_lv_image_dsc(), id(ic_bottom_v3)->get_lv_image_dsc(),
+                                id(ic_bottom_v4)->get_lv_image_dsc(), id(ic_bottom_v5)->get_lv_image_dsc()});
             // Timer digits (56 px): LVGL adds font_h / 4 = 16 px of extra draw
             // area around a label (for italic glyphs). Ours never overflow,
             // and that margin overlapped the gauge: each blink of the
@@ -531,7 +551,7 @@ esphome:
           }
           if (ble_probe::guard_tripped)
             ESP_LOGE("ble", "Bluetooth crashed at the previous boot: listening to the probes suspended");
-          ble_probe::rows_build(id(ble_list), 8, 52, 448, 206, 46, 6, id(txt_16)->get_lv_font(),
+          ble_probe::rows_build(id(ble_list), 8, 56, 448, 202, 56, 6, id(txt_16)->get_lv_font(),
                                 id(txt_12)->get_lv_font());
       - script.execute: apply_volumes
       - script.execute: apply_powers
@@ -541,8 +561,7 @@ esphome:
       # Last cooking settings (setpoint, timer, mode)
       - lambda: |-
           if (id(grill) && id(bottom)) id(bottom) = false;   // one second element only
-          if (id(grill)) lv_obj_add_state(id(btn_grill), LV_STATE_CHECKED);
-          if (id(bottom)) lv_obj_add_state(id(btn_bottom), LV_STATE_CHECKED);
+          id(elements_sync).execute();
       - script.execute:
           id: setpoint_set
           value: !lambda return id(setpoint);
@@ -1679,7 +1698,13 @@ globals:
     type: int
     restore_value: true
     initial_value: "${def_timer_min}"
-  # Cooking options (convection is always on), saved
+  # Heating modes chosen on the main screen, saved (element_set: at least one,
+  # grill and bottom heat exclusive). relay_convection below is the heat
+  # demand of the modulation, whatever the mode; CH1 also needs `convection`
+  - id: convection
+    type: bool
+    restore_value: true
+    initial_value: "true"
   - id: grill
     type: bool
     restore_value: true
@@ -1937,7 +1962,7 @@ interval:
           }
           charts_relay(id(relay_convection));   // orange chart background (Info page)
           // Power switched on by the relays, every second (square wave chart)
-          charts_power((id(relay_convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0) +
+          charts_power((id(relay_convection) && id(convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0) +
                        (id(relay_bottom) ? id(p_bottom) : 0));
           // Resume snapshot (power loss): every snapshot_period_s while cooking,
           // 5x less often while still hot afterwards (virtual probe cooling)
@@ -1957,7 +1982,7 @@ interval:
           }
           // Running cycle energy use (kWh): power of closed relays, 1 s
           if (id(heating)) {
-            id(cycle_kwh_running) += ((id(relay_convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
+            id(cycle_kwh_running) += ((id(relay_convection) && id(convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
                                       + (id(relay_bottom) ? id(p_bottom) : 0)) / 3600000.0f;
           }
           // ---- Original thermostat cutting out: 3-min energy balance ----
@@ -1976,7 +2001,7 @@ interval:
               bad_windows = 0;
             } else {
               if (n == 0) { t0 = t; expected = 0.0f; on = 0; }
-              float pw = (id(relay_convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
+              float pw = (id(relay_convection) && id(convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
                        + (id(relay_bottom) ? id(p_bottom) : 0);
               expected += (pw - (float) ${oven_loss_w_per_c} * id(loss_factor) * (t - 20.0f)) / (float) ${oven_heat_j_per_c};
               if (id(relay_convection)) on++;
@@ -2496,7 +2521,7 @@ sensor:
     accuracy_decimals: 0
     update_interval: 1s
     lambda: |-
-      return (float) ((id(relay_convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
+      return (float) ((id(relay_convection) && id(convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
                     + (id(relay_bottom) ? id(p_bottom) : 0));
   - platform: template
     name: "Last cycle energy"
@@ -2595,7 +2620,7 @@ sensor:
       //    ~300 °C on convection alone)
       static float p_elem = 0.0f;
       float &t = id(temp_sim);
-      float p = (id(relay_convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
+      float p = (id(relay_convection) && id(convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
               + (id(relay_bottom) ? id(p_bottom) : 0);
       // Emulated original thermostat (5 °C hysteresis): cuts all heating elements
       static bool thermo_open = false;
@@ -2728,17 +2753,9 @@ switch:
           id: wake_on_order
           kind: 1
       - lambda: |-
-          if (id(p_grill) == 0) return;  // element disconnected
-          id(grill) = true;
-          lv_obj_add_state(id(btn_grill), LV_STATE_CHECKED);
-          id(bottom) = false;            // one second element: grill OR bottom heat
-          lv_obj_remove_state(id(btn_bottom), LV_STATE_CHECKED);
-      - script.execute: update_state
+          id(element_set).execute(1, true);
     turn_off_action:
-      - lambda: |-
-          id(grill) = false;
-          lv_obj_remove_state(id(btn_grill), LV_STATE_CHECKED);
-      - script.execute: update_state
+      - script.execute: { id: element_set, which: 1, enable: false }
       - script.execute:
           id: wake_on_order
           kind: 1
@@ -2754,17 +2771,9 @@ switch:
           id: wake_on_order
           kind: 2
       - lambda: |-
-          if (id(p_bottom) == 0) return;  // element disconnected
-          id(bottom) = true;
-          lv_obj_add_state(id(btn_bottom), LV_STATE_CHECKED);
-          id(grill) = false;             // one second element: grill OR bottom heat
-          lv_obj_remove_state(id(btn_grill), LV_STATE_CHECKED);
-      - script.execute: update_state
+          id(element_set).execute(2, true);
     turn_off_action:
-      - lambda: |-
-          id(bottom) = false;
-          lv_obj_remove_state(id(btn_bottom), LV_STATE_CHECKED);
-      - script.execute: update_state
+      - script.execute: { id: element_set, which: 2, enable: false }
       - script.execute:
           id: wake_on_order
           kind: 2
@@ -2937,7 +2946,6 @@ number:
     set_action:
       - lambda: |-
           id(touch_sensitivity) = (int) x;
-          lv_slider_set_value(id(slider_sens), (int) x, LV_ANIM_OFF);
           char b[4];
           snprintf(b, sizeof(b), "%d", (int) x);
           label_set(id(lbl_sens), b);
@@ -3072,7 +3080,7 @@ binary_sensor:
   - platform: template
     name: "Convection relay"
     icon: mdi:fan
-    lambda: return id(relay_convection);
+    lambda: return id(relay_convection) && id(convection);
   - platform: template
     name: "Grill relay"
     icon: mdi:grill
@@ -3249,13 +3257,12 @@ script:
           lv_obj_set_style_shadow_color(id(arc_current), A, LV_PART_KNOB);
           lv_obj_set_style_text_color(id(lbl_arc_sp), A, LV_PART_MAIN);
 
-          // Cooking modes: convection (always on) + grill / bottom heat options (checked)
-          lv_obj_set_style_bg_image_recolor(id(ind_fan), A, LV_PART_MAIN);
-          for (auto *b : {id(btn_grill), id(btn_bottom)})
+          // Cooking modes: convection + grill / bottom heat options (checked)
+          for (auto *b : {id(btn_convection), id(btn_grill), id(btn_bottom)})
           {
-            lv_obj_set_style_bg_image_recolor(b, A, CHK);
             lv_obj_set_style_border_color(b, A, CHK);
           }
+          id(update_mode_icons).execute();
 
           // Start button
           lv_obj_set_style_bg_color(id(btn_start), D, CHK);
@@ -3281,7 +3288,7 @@ script:
           lv_obj_set_style_anim_duration(id(bar_progress), 1000, LV_PART_MAIN);
 
           // Sliders
-          lv_obj_t *sliders[] = {id(slider_bright), id(slider_sens), id(slider_vol_chime), id(slider_vol_done), id(slider_vol_click), id(slider_vol_splash), id(slider_sp), id(slider_p_convection), id(slider_p_grill), id(slider_p_bottom), id(slider_t_min), id(slider_at_p), id(slider_at_b)};
+          lv_obj_t *sliders[] = {id(slider_sp), id(slider_p_convection), id(slider_p_grill), id(slider_p_bottom), id(slider_t_min), id(slider_at_p), id(slider_at_b)};
           for (auto *s : sliders) {
             lv_obj_set_style_bg_color(s, D, LV_PART_INDICATOR);
             lv_obj_set_style_bg_grad_color(s, L, LV_PART_INDICATOR);
@@ -3386,6 +3393,7 @@ script:
           for (lv_obj_t *p : pages) i18n_relabel(p, from, to);
           // short mode names: in some languages the same text as another key
           label_set(id(lbl_m_fan), tr(S_MODE_FAN));
+          label_set(id(lbl_m_convection), tr(S_MODE_CONVECTION));
           label_set(id(lbl_m_grill), tr(S_OVEN_GRILL));
           label_set(id(lbl_m_bottom), tr(S_MODE_BOTTOM));
           // placeholder texts are not labels: set again
@@ -3421,6 +3429,41 @@ script:
             lv_obj_set_style_border_width(b[i], on ? 2 : 1, LV_PART_MAIN);
           }
 
+  # ---- Settings changed by the big - / + buttons (Display and Sound pages) ----
+  # which: 0 brightness, 1 touch sensitivity, 2-5 volumes (preheat, end of
+  # cooking, keys, startup). Steps of 10 %, on round values (48 -> 50 or 40)
+  - id: level_step
+    parameters:
+      which: int
+      delta: int
+    then:
+      - lambda: |-
+          auto step = [&](int v, int lo) {
+            v = delta > 0 ? (v / 10 + 1) * 10 : (v + 9) / 10 * 10 - 10;
+            return std::max(lo, std::min(100, v));
+          };
+          if (which == 0) {
+            int v = step((int) roundf(id(backlight).remote_values.get_brightness() * 100.0f), 10);
+            auto call = id(backlight).turn_on();
+            call.set_brightness(v / 100.0f);
+            call.set_transition_length(0);
+            call.perform();
+            char b[12];
+            snprintf(b, sizeof(b), "%d %%", v);
+            label_set(id(lbl_bright), b);
+          } else if (which == 1) {
+            id(touch_sensitivity) = std::max(1, std::min(10, id(touch_sensitivity) + delta));
+            char b[12];
+            snprintf(b, sizeof(b), "%d", id(touch_sensitivity));
+            label_set(id(lbl_sens), b);
+            id(apply_sensitivity).execute();
+          } else {
+            int *vol[] = {&id(volume_chime), &id(volume_done), &id(volume_click), &id(volume_splash)};
+            int &v = *vol[std::min(which - 2, 3)];
+            v = step(v, 0);
+            id(apply_volumes).execute();
+          }
+
   # ---- Sound ---------------------------------------------------------------
   - id: apply_volumes
     then:
@@ -3430,18 +3473,14 @@ script:
           int f = std::max(0, std::min(100, id(volume_done)));
           snprintf(buf, sizeof(buf), "%d %%", d);
           label_set(id(lbl_vol_chime), buf);
-          lv_slider_set_value(id(slider_vol_chime), d, LV_ANIM_OFF);
           snprintf(buf, sizeof(buf), "%d %%", f);
           label_set(id(lbl_vol_done), buf);
-          lv_slider_set_value(id(slider_vol_done), f, LV_ANIM_OFF);
           int c = std::max(0, std::min(100, id(volume_click)));
           snprintf(buf, sizeof(buf), "%d %%", c);
           label_set(id(lbl_vol_click), buf);
-          lv_slider_set_value(id(slider_vol_click), c, LV_ANIM_OFF);
           int sp = std::max(0, std::min(100, id(volume_splash)));
           snprintf(buf, sizeof(buf), "%d %%", sp);
           label_set(id(lbl_vol_splash), buf);
-          lv_slider_set_value(id(slider_vol_splash), sp, LV_ANIM_OFF);
 
   # End-of-preheat sound: plain "bip  biiiiip" beep synthesized live
   # (beep.h; the former chime.h melody is no longer included). The speaker
@@ -3735,7 +3774,7 @@ script:
           //    setpoint (losses x learned factor / power) + margin -> no
           //    runaway at low temperature. The relays' minimum time
           //    is honored by the modulation, which preserves the PID energy.
-          int p_tot = id(p_convection) + (id(grill) ? id(p_grill) : 0) + (id(bottom) ? id(p_bottom) : 0);
+          int p_tot = (id(convection) ? id(p_convection) : 0) + (id(grill) ? id(p_grill) : 0) + (id(bottom) ? id(p_bottom) : 0);
           id(p_total) = p_tot;
           auto *pid = id(regulator);
           // Autotune finished: ESPHome applied "classic" Ziegler-Nichols
@@ -3839,7 +3878,7 @@ script:
               ESP_LOGE("safety", "Heating stopped: invalid probe (%.1f °C)", t_probe);
             }
             bool allowed = id(real_mode) && probe_ok && id(heating);
-            bool ch1 = allowed && id(relay_convection);
+            bool ch1 = allowed && id(relay_convection) && id(convection);
             // CH2 = second element: grill OR bottom heat (wired by the oven's selector)
             bool ch2 = allowed && (id(relay_grill) || id(relay_bottom));
             // GPIO write has no effect if the state is unchanged (once per second)
@@ -3888,135 +3927,76 @@ script:
               }
             }
           }
-          // The fan spins continuously as long as the oven is not stopped: while
-          // heating, then during cooling down to hot_c (like the oven's
-          // fan). Frame-by-frame animation (8 positions
-          // precomputed over 120°, see gen_icons.py): smooth rotation and
-          // fixed circle, without LVGL image rotation (which makes
-          // an 18 px icon jitter).
-          {
-            static const lv_image_dsc_t *frames[8];
-            static const lv_anim_exec_xcb_t frame_cb = [](void *o, int32_t v) {
-              // Frame taken from the shared 40 ms time grid (anim_step.h), not
-              // from v: it changes in the same LVGL frames as the blinks
-              // (one refresh for all), 8 frames x 40 ms = 120 deg in 0.32 s
-              LV_UNUSED(v);
-              const lv_image_dsc_t *f = frames[(esphome::millis() / OPA_STEP_MS) % 8];
-              if (lv_image_get_src((lv_obj_t *) o) != f) lv_image_set_src((lv_obj_t *) o, f);
-            };
-            lv_obj_t *h = id(img_relay_convection);
-            static bool spinning = false;
-            float tv = id(oven_temp).state;
-            bool fan_on = id(heating) || (!std::isnan(tv) && tv > (float) ${hot_c});
-            // Relay icons: only while the oven works or cools down
-            for (lv_obj_t *o : {(lv_obj_t *) id(img_relay_convection), (lv_obj_t *) id(img_relay_grill),
-                                (lv_obj_t *) id(img_relay_bottom)})
-              if (lv_obj_is_hidden(o) == fan_on) lv_obj_set_hidden(o, !fan_on);
-            if (fan_on && !spinning) {
-              spinning = true;
-              frames[0] = id(ic_fan_r0)->get_lv_image_dsc();
-              frames[1] = id(ic_fan_r1)->get_lv_image_dsc();
-              frames[2] = id(ic_fan_r2)->get_lv_image_dsc();
-              frames[3] = id(ic_fan_r3)->get_lv_image_dsc();
-              frames[4] = id(ic_fan_r4)->get_lv_image_dsc();
-              frames[5] = id(ic_fan_r5)->get_lv_image_dsc();
-              frames[6] = id(ic_fan_r6)->get_lv_image_dsc();
-              frames[7] = id(ic_fan_r7)->get_lv_image_dsc();
-              lv_anim_t a;
-              lv_anim_init(&a);
-              lv_anim_set_var(&a, h);
-              lv_anim_set_exec_cb(&a, frame_cb);
-              lv_anim_set_values(&a, 0, 8);             // 0..7 (8 = back to 0)
-              lv_anim_set_duration(&a, 320);            // only drives the callback (frame: time grid)
-              lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-              lv_anim_set_path_cb(&a, lv_anim_path_linear);
-              lv_anim_start(&a);
-            } else if (!fan_on && spinning) {
-              spinning = false;
-              lv_anim_delete(h, frame_cb);
-              lv_image_set_src(h, id(ic_fan_s)->get_lv_image_dsc());
-            }
+          id(update_mode_icons).execute();
+
+  # Mode icons of the main screen (mode_icons.h): animated while the element
+  # works. The fan runs while heating, then until the oven is down to hot_c
+  # (like the oven's own). Orange = element on right now, theme color = mode
+  # selected, gray = not selected, dark = element at 0 W
+  - id: update_mode_icons
+    then:
+      - lambda: |-
+          // The fan of this oven cannot be switched off: it turns while the oven
+          // is on, then as long as it is hot. Only the elements are selected
+          float t = id(oven_temp).state;
+          bool fan = id(heating) || (!std::isnan(t) && t > (float) ${hot_c});
+          mode_icons::set(mode_icons::FAN, fan, fan ? mode_icons::RUNNING : mode_icons::IDLE);
+          bool conv = id(relay_convection) && id(convection);
+          auto color = [](int power, bool on, bool selected) {
+            return power == 0 ? mode_icons::UNPLUGGED : on ? mode_icons::HEATING
+                              : selected ? (uint32_t) id(accent) : mode_icons::IDLE;
+          };
+          mode_icons::set(mode_icons::CONVECTION, conv, color(id(p_convection), conv, id(convection)));
+          mode_icons::set(mode_icons::GRILL, id(relay_grill), color(id(p_grill), id(relay_grill), id(grill)));
+          mode_icons::set(mode_icons::BOTTOM, id(relay_bottom), color(id(p_bottom), id(relay_bottom), id(bottom)));
+
+  # Heating mode chosen (main screen, Home Assistant). which: 0 convection,
+  # 1 grill, 2 bottom heat. Grill and bottom heat share the second relay: one
+  # or the other
+  - id: element_set
+    mode: queued
+    parameters:
+      which: int
+      enable: bool
+    then:
+      - lambda: |-
+          int power[] = {id(p_convection), id(p_grill), id(p_bottom)};
+          if (which < 0 || which > 2) return;
+          if (!enable || power[which] > 0) {   // an unplugged element is not selected
+            if (which == 0) id(convection) = enable;
+            if (which == 1) id(grill) = enable;
+            if (which == 2) id(bottom) = enable;
+            if (which == 1 && enable) id(bottom) = false;
+            if (which == 2 && enable) id(grill) = false;
           }
-          static int prev_state = -1;
-          int state_bits = (id(relay_convection) ? 1 : 0) | (id(relay_grill) ? 2 : 0) | (id(relay_bottom) ? 4 : 0);
-          if (state_bits == prev_state) return;
-          prev_state = state_bits;
-          const lv_color_t active = lv_color_hex(0xFF6A1A), idle = lv_color_hex(0x3A3F4A);
-          lv_obj_set_style_image_recolor(id(img_relay_convection), id(relay_convection) ? active : idle, LV_PART_MAIN);
-          // Heat wisps above the bottom element while it heats
-          {
-            static const lv_image_dsc_t *wisps[3];
-            static const lv_anim_exec_xcb_t wisp_cb = [](void *o, int32_t v) {
-              if (lv_image_get_src((lv_obj_t *) o) != wisps[v % 3]) lv_image_set_src((lv_obj_t *) o, wisps[v % 3]);
-            };
-            lv_obj_t *so = id(img_relay_bottom);
-            static bool animated = false;
-            if (id(relay_bottom) && !animated) {
-              animated = true;
-              wisps[0] = id(ic_bottom_v0)->get_lv_image_dsc();
-              wisps[1] = id(ic_bottom_v1)->get_lv_image_dsc();
-              wisps[2] = id(ic_bottom_v2)->get_lv_image_dsc();
-              lv_anim_t a;
-              lv_anim_init(&a);
-              lv_anim_set_var(&a, so);
-              lv_anim_set_exec_cb(&a, wisp_cb);
-              lv_anim_set_values(&a, 0, 3);             // 0,1,2 (3 = back to 0)
-              lv_anim_set_duration(&a, 600);            // ~0.2 s per frame
-              lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-              lv_anim_set_path_cb(&a, lv_anim_path_linear);
-              lv_anim_start(&a);
-            } else if (!id(relay_bottom) && animated) {
-              animated = false;
-              lv_anim_delete(so, wisp_cb);
-              lv_image_set_src(so, id(ic_bottom_s)->get_lv_image_dsc());
+          id(elements_sync).execute();
+          id(update_state).execute();
+
+  # Never without a heating mode: convection comes back when the last one is
+  # deselected. Then the tiles of the main screen follow
+  - id: elements_sync
+    then:
+      - lambda: |-
+          if (!id(grill) && !id(bottom)) id(convection) = true;
+          struct { lv_obj_t *tile; bool on; } t[] = {
+            {id(btn_convection), id(convection)}, {id(btn_grill), id(grill)}, {id(btn_bottom), id(bottom)}};
+          for (auto &x : t)
+            if (lv_obj_has_state(x.tile, LV_STATE_CHECKED) != x.on) {
+              if (x.on) lv_obj_add_state(x.tile, LV_STATE_CHECKED);
+              else      lv_obj_remove_state(x.tile, LV_STATE_CHECKED);
             }
-          }
-          // Heat wisps below the grill while it heats
-          {
-            static const lv_image_dsc_t *wisps_g[3];
-            static const lv_anim_exec_xcb_t wisp_g_cb = [](void *o, int32_t v) {
-              if (lv_image_get_src((lv_obj_t *) o) != wisps_g[v % 3]) lv_image_set_src((lv_obj_t *) o, wisps_g[v % 3]);
-            };
-            lv_obj_t *gr = id(img_relay_grill);
-            static bool animated_g = false;
-            if (id(relay_grill) && !animated_g) {
-              animated_g = true;
-              wisps_g[0] = id(ic_grill_v0)->get_lv_image_dsc();
-              wisps_g[1] = id(ic_grill_v1)->get_lv_image_dsc();
-              wisps_g[2] = id(ic_grill_v2)->get_lv_image_dsc();
-              lv_anim_t a;
-              lv_anim_init(&a);
-              lv_anim_set_var(&a, gr);
-              lv_anim_set_exec_cb(&a, wisp_g_cb);
-              lv_anim_set_values(&a, 0, 3);             // 0,1,2 (3 = back to 0)
-              lv_anim_set_duration(&a, 600);            // ~0.2 s per frame
-              lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-              lv_anim_set_path_cb(&a, lv_anim_path_linear);
-              lv_anim_start(&a);
-            } else if (!id(relay_grill) && animated_g) {
-              animated_g = false;
-              lv_anim_delete(gr, wisp_g_cb);
-              lv_image_set_src(gr, id(ic_grill_s)->get_lv_image_dsc());
-            }
-          }
-          lv_obj_set_style_image_recolor(id(img_relay_grill), id(relay_grill) ? active : idle, LV_PART_MAIN);
-          lv_obj_set_style_image_recolor(id(img_relay_bottom), id(relay_bottom) ? active : idle, LV_PART_MAIN);
+          id(update_mode_icons).execute();
 
   # ---- Element at 0 W = unplugged: option disabled, icon grayed and struck ----
   - id: update_elements
     then:
       - lambda: |-
-          if (id(p_grill) == 0 && id(grill)) {
-            id(grill) = false;
-            lv_obj_remove_state(id(btn_grill), LV_STATE_CHECKED);
-          }
-          if (id(p_bottom) == 0 && id(bottom)) {
-            id(bottom) = false;
-            lv_obj_remove_state(id(btn_bottom), LV_STATE_CHECKED);
-          }
+          if (id(p_grill) == 0) id(grill) = false;
+          if (id(p_bottom) == 0) id(bottom) = false;
+          id(elements_sync).execute();
           // Element at 0 W: icon kept visible, grayed, struck through and inactive
           struct { lv_obj_t *icon; lv_obj_t *strike; int p; } r[] = {
-            {id(ind_fan), id(strike_convection)->obj, id(p_convection)},
+            {id(btn_convection), id(strike_convection)->obj, id(p_convection)},
             {id(btn_grill), id(strike_grill)->obj, id(p_grill)},
             {id(btn_bottom), id(strike_bottom)->obj, id(p_bottom)},
           };
@@ -4026,6 +4006,7 @@ script:
             else     lv_obj_remove_state(x.icon, LV_STATE_DISABLED);
             lv_obj_set_hidden(x.strike, !off);
           }
+          id(update_mode_icons).execute();
           id(update_state).execute();
 
   # ---- Heating element powers: bounds, labels and sliders --------------------
@@ -5746,17 +5727,15 @@ script:
           label_set(id(lbl_total_reset), tr(S_ENERGY_RESET));
           lv_obj_remove_state(id(btn_total_reset), LV_STATE_CHECKED);
 
-  # Settings > Display page: sliders at the current brightness and
+  # Settings > Display page: values of the current brightness and
   # sensitivity (run before opening the settings menu)
   - id: prepare_settings
     then:
       - lambda: |-
           int l = (int) roundf(id(backlight).current_values.get_brightness() * 100.0f);
-          lv_slider_set_value(id(slider_bright), l, LV_ANIM_OFF);
           char b[12];
           snprintf(b, sizeof(b), "%d %%", l);
           label_set(id(lbl_bright), b);
-          lv_slider_set_value(id(slider_sens), id(touch_sensitivity), LV_ANIM_OFF);
           snprintf(b, sizeof(b), "%d", id(touch_sensitivity));
           label_set(id(lbl_sens), b);
 
@@ -5773,7 +5752,8 @@ script:
           id(heating) = true;
           id(finished) = false;
           id(reached) = r.reached;
-          id(grill) = r.grill;
+          id(grill) = (r.grill & 1) != 0;
+          id(convection) = (r.grill & 2) == 0;   // resume.h
           id(bottom) = r.bottom;
           id(elapsed_s) = r.elapsed_s;
           id(remaining_s) = r.remaining_s;
@@ -5803,10 +5783,7 @@ script:
           snprintf(buf, sizeof(buf), "%d°", (int) r.setpoint);
           label_set(id(lbl_arc_sp), buf);
           lv_arc_set_value(id(arc_setpoint), r.setpoint);
-          if (r.grill)  lv_obj_add_state(id(btn_grill), LV_STATE_CHECKED);
-          else          lv_obj_remove_state(id(btn_grill), LV_STATE_CHECKED);
-          if (r.bottom) lv_obj_add_state(id(btn_bottom), LV_STATE_CHECKED);
-          else          lv_obj_remove_state(id(btn_bottom), LV_STATE_CHECKED);
+          id(elements_sync).execute();
           lv_obj_add_state(id(btn_start), LV_STATE_CHECKED);
           label_set(id(lbl_start), tr(S_BTN_STOP));
           ESP_LOGW("resume", "Cooking resumed after a restart (%d s left)", (int) r.remaining_s);
@@ -5872,7 +5849,7 @@ script:
           CookingSnapshot r{};
           r.active = id(heating) ? 1 : 0;
           r.reached = id(reached) ? 1 : 0;
-          r.grill = id(grill) ? 1 : 0;
+          r.grill = (id(grill) ? 1 : 0) | (id(convection) ? 0 : 2);
           r.bottom = id(bottom) ? 1 : 0;
           r.elapsed_s = id(elapsed_s);
           r.remaining_s = id(remaining_s);
@@ -6011,7 +5988,7 @@ script:
           // Power actually in use (active heating elements and their power)
           EXT_RAM_BSS_ATTR static char pw[96];   // in PSRAM
           {
-            int n = snprintf(pw, sizeof(pw), tr(S_FMT_AT_PW_CONVECTION), id(p_convection));
+            int n = snprintf(pw, sizeof(pw), tr(S_FMT_AT_PW_CONVECTION), id(convection) ? id(p_convection) : 0);
             if (id(grill) && id(p_grill) > 0 && n < (int) sizeof(pw))
               n += snprintf(pw + n, sizeof(pw) - n, tr(S_FMT_AT_PW_GRILL), id(p_grill));
             if (id(bottom) && id(p_bottom) > 0 && n < (int) sizeof(pw))
@@ -6168,7 +6145,7 @@ script:
           // Mode for Home Assistant (English): convection (if connected)
           // + grill / + bottom heat
           {
-            bool has_conv = id(p_convection) > 0;
+            bool has_conv = id(convection) && id(p_convection) > 0;
             bool has_grill = id(grill) && id(p_grill) > 0;
             bool has_bottom = id(bottom) && id(p_bottom) > 0;
             std::string mt;
@@ -6443,28 +6420,54 @@ image:
     id: ic_bottom
     type: GRAYSCALE
     transparency: alpha_channel
-  - platform: file
-    file: icons/fan_s.png
-    id: ic_fan_s
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/grill_s.png
-    id: ic_grill_s
-    type: GRAYSCALE
-    transparency: alpha_channel
-  - platform: file
-    file: icons/bottom_s.png
-    id: ic_bottom_s
-    type: GRAYSCALE
-    transparency: alpha_channel
   # PID autotune running (top bar)
   - platform: file
     file: icons/autotune_s.png
     id: ic_autotune_s
     type: GRAYSCALE
     transparency: alpha_channel
-  # Spinning fan: 8 positions played in a loop (top bar)
+  # Fan alone (always turns with the oven): 8 positions played in a loop
+  - platform: file
+    file: icons/blades_r0.png
+    id: ic_blades_r0
+    type: GRAYSCALE
+    transparency: alpha_channel
+  - platform: file
+    file: icons/blades_r1.png
+    id: ic_blades_r1
+    type: GRAYSCALE
+    transparency: alpha_channel
+  - platform: file
+    file: icons/blades_r2.png
+    id: ic_blades_r2
+    type: GRAYSCALE
+    transparency: alpha_channel
+  - platform: file
+    file: icons/blades_r3.png
+    id: ic_blades_r3
+    type: GRAYSCALE
+    transparency: alpha_channel
+  - platform: file
+    file: icons/blades_r4.png
+    id: ic_blades_r4
+    type: GRAYSCALE
+    transparency: alpha_channel
+  - platform: file
+    file: icons/blades_r5.png
+    id: ic_blades_r5
+    type: GRAYSCALE
+    transparency: alpha_channel
+  - platform: file
+    file: icons/blades_r6.png
+    id: ic_blades_r6
+    type: GRAYSCALE
+    transparency: alpha_channel
+  - platform: file
+    file: icons/blades_r7.png
+    id: ic_blades_r7
+    type: GRAYSCALE
+    transparency: alpha_channel
+  # Convection (fan in its ring heater): 8 positions played in a loop
   - platform: file
     file: icons/fan_r0.png
     id: ic_fan_r0
@@ -6505,7 +6508,7 @@ image:
     id: ic_fan_r7
     type: GRAYSCALE
     transparency: alpha_channel
-  # Grill heating: animated downward wisps (3 frames in a loop)
+  # Grill heating: animated downward waves (6 frames in a loop)
   - platform: file
     file: icons/grill_v0.png
     id: ic_grill_v0
@@ -6521,7 +6524,22 @@ image:
     id: ic_grill_v2
     type: GRAYSCALE
     transparency: alpha_channel
-  # Bottom heat on: animated heat wisps (3 frames in a loop)
+  - platform: file
+    file: icons/grill_v3.png
+    id: ic_grill_v3
+    type: GRAYSCALE
+    transparency: alpha_channel
+  - platform: file
+    file: icons/grill_v4.png
+    id: ic_grill_v4
+    type: GRAYSCALE
+    transparency: alpha_channel
+  - platform: file
+    file: icons/grill_v5.png
+    id: ic_grill_v5
+    type: GRAYSCALE
+    transparency: alpha_channel
+  # Bottom heat on: animated heat waves (6 frames in a loop)
   - platform: file
     file: icons/bottom_v0.png
     id: ic_bottom_v0
@@ -6535,6 +6553,21 @@ image:
   - platform: file
     file: icons/bottom_v2.png
     id: ic_bottom_v2
+    type: GRAYSCALE
+    transparency: alpha_channel
+  - platform: file
+    file: icons/bottom_v3.png
+    id: ic_bottom_v3
+    type: GRAYSCALE
+    transparency: alpha_channel
+  - platform: file
+    file: icons/bottom_v4.png
+    id: ic_bottom_v4
+    type: GRAYSCALE
+    transparency: alpha_channel
+  - platform: file
+    file: icons/bottom_v5.png
+    id: ic_bottom_v5
     type: GRAYSCALE
     transparency: alpha_channel
   # Christmas edition snowflakes (soft = far, crystals = near)
@@ -6797,7 +6830,7 @@ lvgl:
     #   right  : colored state, modes (convection / grill / bottom), time
     #            block (timer, ready in, remaining + expected end) -> Timer page
     #   bottom : smoothed progress + START / STOP button
-    #   top    : relay states, settings, Home Assistant, Wi-Fi, time
+    #   top    : settings, Home Assistant, Wi-Fi, time
     # =======================================================================
     - id: page_main
       # Swipes to the settings, animated like on a smartphone:
@@ -6818,7 +6851,7 @@ lvgl:
       text_font: txt_14
       scrollable: false
       widgets:
-        # Touch zone of the whole bar (relays, gear, Home Assistant, Bluetooth,
+        # Touch zone of the whole bar (gear, Home Assistant, Bluetooth,
         # Wi-Fi, clock): one target for the settings menu, the icons are too
         # small and too close to be aimed at in a kitchen. Declared before them:
         # drawn behind, opaque when pressed
@@ -6838,31 +6871,6 @@ lvgl:
             on_click:
               - script.execute: open_menu
         # ---- Top bar ---------------------------------------------------
-        # Relay states (orange = heating element on, dark = idle)
-        - image:
-            id: img_relay_convection
-            align: TOP_RIGHT
-            x: -218
-            y: 11
-            src: ic_fan_s
-            image_recolor: 0x3A3F4A
-            image_recolor_opa: 100%
-        - image:
-            id: img_relay_grill
-            align: TOP_RIGHT
-            x: -194
-            y: 11
-            src: ic_grill_s
-            image_recolor: 0x3A3F4A
-            image_recolor_opa: 100%
-        - image:
-            id: img_relay_bottom
-            align: TOP_RIGHT
-            x: -170
-            y: 11
-            src: ic_bottom_s
-            image_recolor: 0x3A3F4A
-            image_recolor_opa: 100%
         - label:
             align: TOP_RIGHT
             x: -136
@@ -7387,30 +7395,66 @@ lvgl:
                   text: !lambda "return std::string(tr(S_STATE_OFF));"
                   text_font: txt_b16
                   text_letter_space: 2
+        # Fan: shown with the options but no frame, no touch. It cannot be
+        # switched off on this oven; the relays only cut the elements
         - obj:
-            id: ind_fan
-            x: 256
+            x: 250
             y: 60
-            width: 70
+            width: 46
             height: 76
-            radius: 12
-            clickable: false
-            scrollable: false
-            pad_all: 0
             bg_opa: 0%
             border_width: 0
-            bg_image_src: ic_fan
-            bg_image_recolor: 0xFFB070
-            bg_image_recolor_opa: 100%
-            # Heating element disconnected (power 0 W): icon grayed out and struck
-            disabled:
-              bg_image_recolor: 0x2A2E36
+            pad_all: 0
+            scrollable: false
+            clickable: false
             widgets:
+              - image:
+                  id: img_m_fan
+                  align: TOP_MID
+                  y: 18
+                  src: ic_blades_r0
+                  image_recolor: 0x5A606C   # update_mode_icons
+                  image_recolor_opa: 100%
               - label:
                   id: lbl_m_fan
                   align: BOTTOM_MID
-                  y: -2
+                  y: -4
                   text: !lambda "return std::string(tr(S_MODE_FAN));"
+                  text_font: txt_12
+                  text_color: 0xC9CDD6
+        - button:
+            id: btn_convection
+            x: 298
+            y: 60
+            width: 56
+            height: 76
+            radius: 12
+            checkable: true
+            pad_all: 0   # strike line centered on the icon
+            # Framed: can be touched
+            bg_color: 0x161920
+            border_width: 2
+            border_color: 0x2E333E
+            shadow_width: 0
+            pressed:
+              bg_color: 0x2A2F3A
+            checked:
+              bg_color: 0x161920
+              border_color: 0xFFB070   # accent color (apply_theme)
+            # Element at 0 W: icon dark and struck (update_elements)
+            widgets:
+              - image:
+                  id: img_m_convection
+                  align: TOP_MID
+                  y: 16
+                  src: ic_fan
+                  image_recolor: 0x5A606C   # update_mode_icons
+                  image_recolor_opa: 100%
+              - label:
+                  id: lbl_m_convection
+                  align: BOTTOM_MID
+                  y: -2
+                  text: !lambda "return std::string(tr(S_MODE_CONVECTION));"
                   text_font: txt_12
                   text_color: 0xC9CDD6
               - line:
@@ -7418,39 +7462,42 @@ lvgl:
                   x: 0
                   y: 0
                   points:
-                    - 16,56
-                    - 54,20
+                    - 7,54
+                    - 45,18
                   line_width: 3
                   line_color: 0x7D8391
                   line_rounded: true
                   hidden: true
+            on_value:
+              - script.execute: { id: element_set, which: 0, enable: !lambda "return x;" }
         - button:
             id: btn_grill
-            x: 329
+            x: 357
             y: 60
-            width: 70
+            width: 56
             height: 76
             radius: 12
             checkable: true
             pad_all: 0   # strike line centered on the icon
-            # Framed: these two can be touched (convection always runs)
+            # Framed: can be touched
             bg_color: 0x161920
             border_width: 2
             border_color: 0x2E333E
             shadow_width: 0
-            bg_image_src: ic_grill
-            bg_image_recolor: 0x5A606C
-            bg_image_recolor_opa: 100%
             pressed:
               bg_color: 0x2A2F3A
             checked:
               bg_color: 0x161920
               border_color: 0xFFB070   # accent color (apply_theme)
-              bg_image_recolor: 0xFFB070
-            # Heating element disconnected (power 0 W): icon grayed out and struck
-            disabled:
-              bg_image_recolor: 0x2A2E36
+            # Element at 0 W: icon dark and struck (update_elements)
             widgets:
+              - image:
+                  id: img_m_grill
+                  align: TOP_MID
+                  y: 16
+                  src: ic_grill
+                  image_recolor: 0x5A606C   # update_mode_icons
+                  image_recolor_opa: 100%
               - label:
                   id: lbl_m_grill
                   align: BOTTOM_MID
@@ -7463,48 +7510,42 @@ lvgl:
                   x: 0
                   y: 0
                   points:
-                    - 14,54
-                    - 52,18
+                    - 7,54
+                    - 45,18
                   line_width: 3
                   line_color: 0x7D8391
                   line_rounded: true
                   hidden: true
             on_value:
-              # Grill and bottom heat share the second element: one or the other
-              - lambda: |-
-                  id(grill) = x;
-                  if (x && id(bottom)) {
-                    id(bottom) = false;
-                    lv_obj_remove_state(id(btn_bottom), LV_STATE_CHECKED);
-                  }
-              - script.execute: update_state
+              - script.execute: { id: element_set, which: 1, enable: !lambda "return x;" }
         - button:
             id: btn_bottom
-            x: 402
+            x: 416
             y: 60
-            width: 70
+            width: 56
             height: 76
             radius: 12
             checkable: true
             pad_all: 0   # strike line centered on the icon
-            # Framed: these two can be touched (convection always runs)
+            # Framed: can be touched
             bg_color: 0x161920
             border_width: 2
             border_color: 0x2E333E
             shadow_width: 0
-            bg_image_src: ic_bottom
-            bg_image_recolor: 0x5A606C
-            bg_image_recolor_opa: 100%
             pressed:
               bg_color: 0x2A2F3A
             checked:
               bg_color: 0x161920
               border_color: 0xFFB070   # accent color (apply_theme)
-              bg_image_recolor: 0xFFB070
-            # Heating element disconnected (power 0 W): icon grayed out and struck
-            disabled:
-              bg_image_recolor: 0x2A2E36
+            # Element at 0 W: icon dark and struck (update_elements)
             widgets:
+              - image:
+                  id: img_m_bottom
+                  align: TOP_MID
+                  y: 16
+                  src: ic_bottom
+                  image_recolor: 0x5A606C   # update_mode_icons
+                  image_recolor_opa: 100%
               - label:
                   id: lbl_m_bottom
                   align: BOTTOM_MID
@@ -7517,21 +7558,14 @@ lvgl:
                   x: 0
                   y: 0
                   points:
-                    - 14,54
-                    - 52,18
+                    - 7,54
+                    - 45,18
                   line_width: 3
                   line_color: 0x7D8391
                   line_rounded: true
                   hidden: true
             on_value:
-              # Grill and bottom heat share the second element: one or the other
-              - lambda: |-
-                  id(bottom) = x;
-                  if (x && id(grill)) {
-                    id(grill) = false;
-                    lv_obj_remove_state(id(btn_grill), LV_STATE_CHECKED);
-                  }
-              - script.execute: update_state
+              - script.execute: { id: element_set, which: 2, enable: !lambda "return x;" }
 
         # Time card: a touch opens the timer adjustment
         - button:
@@ -8876,10 +8910,10 @@ lvgl:
               # Wi-Fi off (kept after a restart) / on
               - button:
                   x: 300
-                  y: 14
-                  width: 150
-                  height: 44
-                  radius: 22
+                  y: 7
+                  width: 154
+                  height: 56
+                  radius: 20
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x3A3F4A
@@ -8903,18 +8937,17 @@ lvgl:
         # ---- Networks ---------------------------------------------------------
         - label:
             x: 16
-            y: 138
+            y: 145
             text: !lambda "return std::string(tr(S_WIFI_NEARBY));"
             text_font: txt_12
             text_color: 0x8A8F98
             text_letter_space: 3
         - button:
-            x: 332
-            y: 126
-            width: 140
-            height: 38
-            radius: 19
-            ext_click_area: 2
+            x: 318
+            y: 128
+            width: 154
+            height: 48
+            radius: 20
             bg_color: 0x1E222B
             border_width: 0
             shadow_width: 0
@@ -8934,9 +8967,9 @@ lvgl:
         - obj:
             id: wf_panel
             x: 8
-            y: 166
+            y: 180
             width: 464
-            height: 150
+            height: 140
             radius: 0
             bg_opa: 0%
             border_width: 0
@@ -8945,7 +8978,7 @@ lvgl:
         - label:
             id: lbl_wf_scanning
             x: 16
-            y: 180
+            y: 194
             text: !lambda "return std::string(tr(S_WIFI_SEARCHING));"
             text_font: txt_14
             text_color: 0x7D8391
@@ -9000,6 +9033,7 @@ lvgl:
             width: 112
             height: 42
             radius: 21
+            ext_click_area: 3
             bg_color: 0x3A1418
             border_width: 1
             border_color: 0xFF4D5E
@@ -9022,9 +9056,9 @@ lvgl:
         - textarea:
             id: ta_wp
             x: 8
-            y: 52
-            width: 300
-            height: 44
+            y: 50
+            width: 270
+            height: 50
             one_line: true
             password_mode: true
             max_length: 64
@@ -9033,10 +9067,10 @@ lvgl:
         # Show / hide the password
         - button:
             id: btn_wp_eye
-            x: 314
-            y: 52
-            width: 44
-            height: 44
+            x: 284
+            y: 50
+            width: 58
+            height: 50
             radius: 12
             bg_color: 0x1E222B
             border_width: 0
@@ -9053,10 +9087,10 @@ lvgl:
               - lambda: lv_textarea_set_password_mode(id(ta_wp), !lv_textarea_get_password_mode(id(ta_wp)));
         - button:
             id: btn_wp_go
-            x: 364
-            y: 52
-            width: 108
-            height: 44
+            x: 348
+            y: 50
+            width: 124
+            height: 50
             radius: 12
             bg_color: 0xFF6A1A
             border_width: 0
@@ -10232,7 +10266,7 @@ lvgl:
             on_click:
               - lambda: gesture_go(id(page_sound)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
 
-        # ---- Brightness card ----------------------------------------------
+        # ---- Brightness and touch sensitivity: big - / + (level_step), no slider to drag
         - obj:
             x: 8
             y: 52
@@ -10247,53 +10281,65 @@ lvgl:
             scrollable: false
             widgets:
               - label:
-                  x: 20
-                  y: 18
+                  align: LEFT_MID
+                  x: 16
                   text: !lambda "return std::string(tr(S_SET_BRIGHTNESS));"
                   text_font: txt_16
+              - button:
+                  align: RIGHT_MID
+                  x: -184
+                  width: 88
+                  height: 68
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF068"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 0, delta: -1 }
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 0, delta: -1 }
               - label:
                   id: lbl_bright
-                  align: TOP_RIGHT
-                  x: -20
-                  y: 18
+                  align: RIGHT_MID
+                  x: -104
+                  width: 72
+                  text_align: CENTER
                   text: "100 %"
-                  text_font: txt_16
+                  text_font: txt_b16
                   text_color: 0xFF8A2B
-              - slider:
-                  id: slider_bright
-                  x: 30
-                  y: 56
-                  width: 404
-                  height: 12
-                  min_value: 10
-                  max_value: 100
-                  value: 100
+              - button:
+                  align: RIGHT_MID
+                  x: -8
+                  width: 88
+                  height: 68
+                  radius: 16
+                  pad_all: 0
                   bg_color: 0x22262F
-                  bg_opa: 100%
-                  radius: 6
-                  indicator:
-                    bg_color: 0xFF5E1A
-                    bg_grad_color: 0xFFB347
-                    bg_grad_dir: HOR
-                    radius: 6
-                  knob:
-                    bg_color: 0xFFFFFF
-                    pad_all: 8
-                    shadow_width: 0
-                    border_width: 2   # ring in the accent color (apply_theme)
-                    border_color: 0xFF7A1A
-                  on_value:
-                    - light.turn_on:
-                        id: backlight
-                        brightness: !lambda return x / 100.0f;
-                        transition_length: 0s
-                    - lvgl.label.update:
-                        id: lbl_bright
-                        text:
-                          format: "%.0f %%"
-                          args: [x]
-
-        # ---- Touch sensitivity card ----------------------------------------
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF067"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 0, delta: 1 }
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 0, delta: 1 }
         - obj:
             x: 8
             y: 144
@@ -10308,51 +10354,65 @@ lvgl:
             scrollable: false
             widgets:
               - label:
-                  x: 20
-                  y: 18
+                  align: LEFT_MID
+                  x: 16
                   text: !lambda "return std::string(tr(S_SET_TOUCH));"
                   text_font: txt_16
+              - button:
+                  align: RIGHT_MID
+                  x: -184
+                  width: 88
+                  height: 68
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF068"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 1, delta: -1 }
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 1, delta: -1 }
               - label:
                   id: lbl_sens
-                  align: TOP_RIGHT
-                  x: -20
-                  y: 18
+                  align: RIGHT_MID
+                  x: -104
+                  width: 72
+                  text_align: CENTER
                   text: "5"
-                  text_font: txt_16
+                  text_font: txt_b16
                   text_color: 0xFF8A2B
-              - slider:
-                  id: slider_sens
-                  x: 30
-                  y: 56
-                  width: 404
-                  height: 12
-                  min_value: 1
-                  max_value: 10
-                  value: 5
+              - button:
+                  align: RIGHT_MID
+                  x: -8
+                  width: 88
+                  height: 68
+                  radius: 16
+                  pad_all: 0
                   bg_color: 0x22262F
-                  bg_opa: 100%
-                  radius: 6
-                  indicator:
-                    bg_color: 0xFF5E1A
-                    bg_grad_color: 0xFFB347
-                    bg_grad_dir: HOR
-                    radius: 6
-                  knob:
-                    bg_color: 0xFFFFFF
-                    pad_all: 8
-                    shadow_width: 0
-                    border_width: 2   # ring in the accent color (apply_theme)
-                    border_color: 0xFF7A1A
-                  on_value:
-                    - globals.set:
-                        id: touch_sensitivity
-                        value: !lambda return (int) x;
-                    - lvgl.label.update:
-                        id: lbl_sens
-                        text:
-                          format: "%d"
-                          args: [id(touch_sensitivity)]
-                    - script.execute: apply_sensitivity
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF067"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 1, delta: 1 }
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 1, delta: 1 }
 
         # ---- Language card ---------------------------------------------------
         # Language names always in their own language (not in i18n.h)
@@ -10490,7 +10550,7 @@ lvgl:
             on_click:
               - lambda: gesture_go(id(page_theme)->obj, LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
 
-        # ---- Preheat sound volume -------------------------------------------
+        # ---- One row per sound: - / volume / + (level_step), test ----------------
         - obj:
             x: 8
             y: 52
@@ -10505,27 +10565,75 @@ lvgl:
             scrollable: false
             widgets:
               - label:
-                  x: 20
-                  y: 7
+                  align: LEFT_MID
+                  x: 16
                   text: !lambda "return std::string(tr(S_SND_PREHEAT));"
                   text_font: txt_16
+              - button:
+                  align: RIGHT_MID
+                  x: -206
+                  width: 68
+                  height: 50
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF068"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 2, delta: -1 }
+                    - script.execute: play_chime
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 2, delta: -1 }
               - label:
                   id: lbl_vol_chime
-                  align: TOP_RIGHT
-                  x: -106
-                  y: 7
+                  align: RIGHT_MID
+                  x: -142
+                  width: 60
+                  text_align: CENTER
                   text: "70 %"
-                  text_font: txt_16
+                  text_font: txt_b16
                   text_color: 0xFF8A2B
-              # Play button: tests the sound at this volume. Beside the slider, clear
-              # of its 20 px touch margin (apply_theme)
               - button:
-                  align: TOP_RIGHT
-                  x: -6
-                  y: 5
-                  width: 76
-                  height: 46
-                  radius: 23
+                  align: RIGHT_MID
+                  x: -72
+                  width: 68
+                  height: 50
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF067"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 2, delta: 1 }
+                    - script.execute: play_chime
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 2, delta: 1 }
+              # Plays the sound at this volume
+              - button:
+                  align: RIGHT_MID
+                  x: -4
+                  width: 62
+                  height: 50
+                  radius: 16
+                  pad_all: 0
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
@@ -10536,43 +10644,10 @@ lvgl:
                     - label:
                         align: CENTER
                         text: "\uF04B"
-                        text_font: montserrat_14
+                        text_font: montserrat_16
                         text_color: 0xC9CDD6
                   on_click:
                     - script.execute: play_chime
-              - slider:
-                  id: slider_vol_chime
-                  x: 30
-                  y: 36
-                  width: 326
-                  height: 12
-                  min_value: 0
-                  max_value: 100
-                  value: 70
-                  bg_color: 0x22262F
-                  bg_opa: 100%
-                  radius: 6
-                  indicator:
-                    bg_color: 0xFF5E1A
-                    bg_grad_color: 0xFFB347
-                    bg_grad_dir: HOR
-                    radius: 6
-                  knob:
-                    bg_color: 0xFFFFFF
-                    pad_all: 8
-                    shadow_width: 0
-                    border_width: 2   # ring in the accent color (apply_theme)
-                    border_color: 0xFF7A1A
-                  on_value:
-                    - globals.set:
-                        id: volume_chime
-                        value: !lambda return (int) x;
-                    - script.execute: apply_volumes
-                  # Preview when the slider is released
-                  on_release:
-                    - script.execute: play_chime
-
-        # ---- End-of-cooking sound volume -----------------------------------
         - obj:
             x: 8
             y: 116
@@ -10587,27 +10662,75 @@ lvgl:
             scrollable: false
             widgets:
               - label:
-                  x: 20
-                  y: 7
+                  align: LEFT_MID
+                  x: 16
                   text: !lambda "return std::string(tr(S_SND_DONE));"
                   text_font: txt_16
+              - button:
+                  align: RIGHT_MID
+                  x: -206
+                  width: 68
+                  height: 50
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF068"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 3, delta: -1 }
+                    - script.execute: play_done
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 3, delta: -1 }
               - label:
                   id: lbl_vol_done
-                  align: TOP_RIGHT
-                  x: -106
-                  y: 7
+                  align: RIGHT_MID
+                  x: -142
+                  width: 60
+                  text_align: CENTER
                   text: "80 %"
-                  text_font: txt_16
+                  text_font: txt_b16
                   text_color: 0xFF8A2B
-              # Play button: tests the sound at this volume. Beside the slider, clear
-              # of its 20 px touch margin (apply_theme)
               - button:
-                  align: TOP_RIGHT
-                  x: -6
-                  y: 5
-                  width: 76
-                  height: 46
-                  radius: 23
+                  align: RIGHT_MID
+                  x: -72
+                  width: 68
+                  height: 50
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF067"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 3, delta: 1 }
+                    - script.execute: play_done
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 3, delta: 1 }
+              # Plays the sound at this volume
+              - button:
+                  align: RIGHT_MID
+                  x: -4
+                  width: 62
+                  height: 50
+                  radius: 16
+                  pad_all: 0
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
@@ -10618,43 +10741,10 @@ lvgl:
                     - label:
                         align: CENTER
                         text: "\uF04B"
-                        text_font: montserrat_14
+                        text_font: montserrat_16
                         text_color: 0xC9CDD6
                   on_click:
                     - script.execute: play_done
-              - slider:
-                  id: slider_vol_done
-                  x: 30
-                  y: 36
-                  width: 326
-                  height: 12
-                  min_value: 0
-                  max_value: 100
-                  value: 80
-                  bg_color: 0x22262F
-                  bg_opa: 100%
-                  radius: 6
-                  indicator:
-                    bg_color: 0xFF5E1A
-                    bg_grad_color: 0xFFB347
-                    bg_grad_dir: HOR
-                    radius: 6
-                  knob:
-                    bg_color: 0xFFFFFF
-                    pad_all: 8
-                    shadow_width: 0
-                    border_width: 2   # ring in the accent color (apply_theme)
-                    border_color: 0xFF7A1A
-                  on_value:
-                    - globals.set:
-                        id: volume_done
-                        value: !lambda return (int) x;
-                    - script.execute: apply_volumes
-                  # Preview when the slider is released
-                  on_release:
-                    - script.execute: play_done
-
-        # ---- Touch feedback click volume -------------------------------------
         - obj:
             x: 8
             y: 180
@@ -10669,27 +10759,75 @@ lvgl:
             scrollable: false
             widgets:
               - label:
-                  x: 20
-                  y: 7
+                  align: LEFT_MID
+                  x: 16
                   text: !lambda "return std::string(tr(S_SND_KEYS));"
                   text_font: txt_16
+              - button:
+                  align: RIGHT_MID
+                  x: -206
+                  width: 68
+                  height: 50
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF068"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 4, delta: -1 }
+                    - script.execute: test_click
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 4, delta: -1 }
               - label:
                   id: lbl_vol_click
-                  align: TOP_RIGHT
-                  x: -106
-                  y: 7
+                  align: RIGHT_MID
+                  x: -142
+                  width: 60
+                  text_align: CENTER
                   text: "80 %"
-                  text_font: txt_16
+                  text_font: txt_b16
                   text_color: 0xFF8A2B
-              # Play button: tests the sound at this volume. Beside the slider, clear
-              # of its 20 px touch margin (apply_theme)
               - button:
-                  align: TOP_RIGHT
-                  x: -6
-                  y: 5
-                  width: 76
-                  height: 46
-                  radius: 23
+                  align: RIGHT_MID
+                  x: -72
+                  width: 68
+                  height: 50
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF067"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 4, delta: 1 }
+                    - script.execute: test_click
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 4, delta: 1 }
+              # Plays the sound at this volume
+              - button:
+                  align: RIGHT_MID
+                  x: -4
+                  width: 62
+                  height: 50
+                  radius: 16
+                  pad_all: 0
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
@@ -10700,42 +10838,10 @@ lvgl:
                     - label:
                         align: CENTER
                         text: "\uF04B"
-                        text_font: montserrat_14
+                        text_font: montserrat_16
                         text_color: 0xC9CDD6
                   on_click:
                     - script.execute: test_click
-              - slider:
-                  id: slider_vol_click
-                  x: 30
-                  y: 36
-                  width: 326
-                  height: 12
-                  min_value: 0
-                  max_value: 100
-                  value: 80
-                  bg_color: 0x22262F
-                  bg_opa: 100%
-                  radius: 6
-                  indicator:
-                    bg_color: 0xFF5E1A
-                    bg_grad_color: 0xFFB347
-                    bg_grad_dir: HOR
-                    radius: 6
-                  knob:
-                    bg_color: 0xFFFFFF
-                    pad_all: 8
-                    shadow_width: 0
-                    border_width: 2   # ring in the accent color (apply_theme)
-                    border_color: 0xFF7A1A
-                  on_value:
-                    - globals.set:
-                        id: volume_click
-                        value: !lambda return (int) x;
-                    - script.execute: apply_volumes
-                  # Preview when the slider is released
-                  on_release:
-                    - script.execute: test_click
-        # ---- Boot splash sound volume (first value: splash_volume) -----------
         - obj:
             x: 8
             y: 244
@@ -10750,27 +10856,75 @@ lvgl:
             scrollable: false
             widgets:
               - label:
-                  x: 20
-                  y: 7
+                  align: LEFT_MID
+                  x: 16
                   text: !lambda "return std::string(tr(S_SND_SPLASH));"
                   text_font: txt_16
+              - button:
+                  align: RIGHT_MID
+                  x: -206
+                  width: 68
+                  height: 50
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF068"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 5, delta: -1 }
+                    - script.execute: test_splash_sound
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 5, delta: -1 }
               - label:
                   id: lbl_vol_splash
-                  align: TOP_RIGHT
-                  x: -106
-                  y: 7
+                  align: RIGHT_MID
+                  x: -142
+                  width: 60
+                  text_align: CENTER
                   text: "80 %"
-                  text_font: txt_16
+                  text_font: txt_b16
                   text_color: 0xFF8A2B
-              # Play button: tests the sound at this volume. Beside the slider, clear
-              # of its 20 px touch margin (apply_theme)
               - button:
-                  align: TOP_RIGHT
-                  x: -6
-                  y: 5
-                  width: 76
-                  height: 46
-                  radius: 23
+                  align: RIGHT_MID
+                  x: -72
+                  width: 68
+                  height: 50
+                  radius: 16
+                  pad_all: 0
+                  bg_color: 0x22262F
+                  border_width: 1
+                  border_color: 0x3A3F4A
+                  shadow_width: 0
+                  pressed:
+                    bg_color: 0x3A3F4A
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "\uF067"
+                        text_font: montserrat_24
+                        text_color: 0xE8EAF0
+                  on_short_click:
+                    - script.execute: { id: level_step, which: 5, delta: 1 }
+                    - script.execute: test_splash_sound
+                  on_long_press_repeat:
+                    - script.execute: { id: level_step, which: 5, delta: 1 }
+              # Plays the sound at this volume
+              - button:
+                  align: RIGHT_MID
+                  x: -4
+                  width: 62
+                  height: 50
+                  radius: 16
+                  pad_all: 0
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
@@ -10781,41 +10935,11 @@ lvgl:
                     - label:
                         align: CENTER
                         text: "\uF04B"
-                        text_font: montserrat_14
+                        text_font: montserrat_16
                         text_color: 0xC9CDD6
                   on_click:
                     - script.execute: test_splash_sound
-              - slider:
-                  id: slider_vol_splash
-                  x: 30
-                  y: 36
-                  width: 326
-                  height: 12
-                  min_value: 0
-                  max_value: 100
-                  value: 80
-                  bg_color: 0x22262F
-                  bg_opa: 100%
-                  radius: 6
-                  indicator:
-                    bg_color: 0xFF5E1A
-                    bg_grad_color: 0xFFB347
-                    bg_grad_dir: HOR
-                    radius: 6
-                  knob:
-                    bg_color: 0xFFFFFF
-                    pad_all: 8
-                    shadow_width: 0
-                    border_width: 2   # ring in the accent color (apply_theme)
-                    border_color: 0xFF7A1A
-                  on_value:
-                    - globals.set:
-                        id: volume_splash
-                        value: !lambda return (int) x;
-                    - script.execute: apply_volumes
-                  # Preview when the slider is released
-                  on_release:
-                    - script.execute: test_splash_sound
+
         - label:
             align: BOTTOM_MID
             y: -4
@@ -11838,10 +11962,10 @@ lvgl:
                         align: TOP_RIGHT
                         x: -4
                         y: 2
-                        width: 116
+                        width: 130
                         height: 40
                         radius: 20
-                        ext_click_area: 3
+                        ext_click_area: 10
                         bg_color: 0x22262F
                         shadow_width: 0
                         checked:
@@ -12673,6 +12797,7 @@ lvgl:
                   y: 1138
                   width: 160
                   height: 42
+                  ext_click_area: 10
                   radius: 21
                   bg_color: 0x1E222B
                   border_width: 1
@@ -12745,8 +12870,8 @@ lvgl:
                   x: 16
                   y: 1328
                   width: 432
-                  height: 44
-                  radius: 22
+                  height: 52
+                  radius: 20
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
@@ -12782,8 +12907,8 @@ lvgl:
                   x: 16
                   y: 1446
                   width: 432
-                  height: 44
-                  radius: 22
+                  height: 52
+                  radius: 20
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
@@ -12829,8 +12954,8 @@ lvgl:
                   x: 16
                   y: 1480
                   width: 432
-                  height: 44
-                  radius: 22
+                  height: 52
+                  radius: 20
                   bg_color: 0x1E222B
                   border_width: 1
                   border_color: 0x2E333E
