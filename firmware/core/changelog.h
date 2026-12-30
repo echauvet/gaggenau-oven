@@ -9,6 +9,7 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Thermostat alert: title no longer overlaps the state.",
     "- Main screen: fan icons turn 4 times faster.",
     "- Texts: same words everywhere, mistakes fixed.",
     "- User guide: cooking step by step, safety, troubleshooting.",

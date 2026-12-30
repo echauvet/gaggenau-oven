@@ -43,6 +43,10 @@ ROOM = {
     "S_AT_TITLE": (500, 14, 172, 0),
 }
 
+# Two texts on one line, one from each side: (first, second, room for both in px, gap included)
+SIDE_BY_SIDE = [((500, 16, 1, "S_ALERT_TITLE"), (700, 16, 2, state), 398 - 12)
+                for state in ("S_ALERT_BLOCKED", "S_ALERT_RESTORED")]
+
 
 def load():
     text = (ROOT / "firmware/core/i18n.h").read_text(encoding="utf-8")
@@ -96,6 +100,14 @@ def main():
                 width = font.getlength(txt) + space * len(txt)
                 if width > room:
                     bad.append(f"{key} [{lang}]: {width:.0f} px for {room}: {txt!r}")
+        for *texts, room in SIDE_BY_SIDE:
+            for i, lang in enumerate(LANGS):
+                width = 0
+                for weight, size, space, key in texts:
+                    font = ImageFont.truetype(str(args.fonts / f"Inter@{weight}@False@v1.ttf"), size)
+                    width += font.getlength(table[key][i]) + space * len(table[key][i])
+                if width > room:
+                    bad.append(f"{' + '.join(t[3] for t in texts)} [{lang}]: {width:.0f} px for {room}")
     print("\n".join(bad[:40]) + ("\n" if bad else "") + f"i18n: {len(table)} texts, {len(bad)} problem(s)")
     return bool(bad)
 

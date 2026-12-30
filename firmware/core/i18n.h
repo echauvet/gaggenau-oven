@@ -520,11 +520,11 @@
   X(S_ALERT_TITLE,      "Thermostat du four", "Oven thermostat", \
     "Ofenthermostat", \
     "Ofethermostat", \
-    "Termostato del horno", \
+    "Termostato", \
     "Termóstato", \
     "Termostato", \
     "Termostat pećnice", \
-    "Термостат духовки") \
+    "Термостат") \
   X(S_ALERT_BTN_IGNORE, "IGNORER",            "IGNORE", \
     "IGNORIEREN", \
     "IGNORIERE", \
