@@ -27,15 +27,19 @@ Checks, each PASS / WARN / FAIL, exit code 1 if any FAIL:
     FR -> EN -> FR (relabels every page), theme changed and restored,
     Christmas snow on / off on the main screen (load measured), a burst of
     page transitions. Original language, theme and snow are restored.
- 6. Smoothness, 3 times each: the boot animation (replayed silently) and
+ 6. Coverage: every language with the texts of every page as really laid
+    out (cut, out of their box, one over another), every theme, reminder
+    scheduled then cancelled, commands that must be refused, repeated API
+    connections, values of the entities.
+ 7. Smoothness, 3 times each: the boot animation (replayed silently) and
     the sleep screen (clock, without dimming): frames drawn per second and,
     above all, the longest gap between two frames (a hitch / freeze).
- 7. Stress test, 10 minutes, like an impatient user: every page in a random
+ 8. Stress test, 3 minutes, like an impatient user: every page in a random
     order, bursts that cut the transitions, scrolls, boot animation, theme /
     language / snow changed meanwhile. Checked: every action accepted,
     longest freeze, longest frame and what led to it, settings restored, back on the main
     page, no internal RAM lost. --seed N plays a sequence again.
- 8. Log: warnings and errors received during the whole run; no reboot.
+ 9. Log: warnings and errors received during the whole run; no reboot.
 While the run drives the screen, a "test running" pill is shown on it:
 drag it out of the way, or tap it to cancel. The run then restores the
 settings it changed (language, theme, snow), stops and leaves the screen
@@ -161,7 +165,7 @@ class Device:
         r = await self.c.execute_service(self.services[name], args, return_response=True, timeout=10)
         if r is None or not r.success:
             raise RuntimeError(f"{name} failed: {r.error_message if r else 'no answer'}")
-        data = json.loads(r.response_data or b"{}")
+        data = json.loads(r.response_data or b"{}", strict=False)   # nonsense sent back as it is
         if data.get("cancelled"):
             raise Cancelled()
         return data
@@ -380,6 +384,19 @@ async def screens(dev, base):
             report("FAIL", f"open {page}", f"page shown: {pages[-1]}")
             continue
         judge(f"{page}/idle", loop, draw, f"{page}: idle", base)
+        # Rollers (timer, clock) kept turning during the measurement
+        if (await dev.ui("roll", "0")).get("rollers", 0):
+            await show_label(dev, f"PAGE {page.upper()}: ROLLERS", quiet=True)
+
+            async def turning():
+                for k in range(14):
+                    await dev.ui("roll", "4" if k % 2 == 0 else "-4")
+                    await asyncio.sleep(0.3)
+
+            turns = asyncio.create_task(turning())
+            _, loop, draw, _ = await window(dev, 1)
+            await turns
+            judge(f"{page}/scroll", loop, draw, f"{page}: rollers turning", base)
         # Scroll everything that scrolls, down then back up ("0": to the top,
         # nothing moves, only counts what can scroll)
         if (await dev.ui("scroll", "0")).get("scrollables", 0) == 0:
@@ -454,10 +471,11 @@ async def actions(dev, base):
         was = bool(dev.states.get("christmas_snow"))
         dev.restore["christmas_snow"] = ("switch", was)
         dev.switch("christmas_snow", True)
+        await dev.ui("cooling", "1")   # snow and fan icons as while cooling
         await asyncio.sleep(1)   # button out of the measurement window
         pages, loop, draw, _ = await window(dev)
-        cooling = dev.states.get("state") == "Cooling"
-        judge("snow/idle", loop, draw, "main + Christmas snow" + ("" if cooling else " (snow only falls when cooling)"), base)
+        await dev.ui("cooling", "0")
+        judge("snow/idle", loop, draw, "main + Christmas snow, cooling", base)
         dev.switch("christmas_snow", was)
         dev.restore.pop("christmas_snow", None)
         await asyncio.sleep(1.0)
@@ -510,7 +528,7 @@ def judge_smooth(kind, i, fps, fmax, gmax, loop, draw):
 
 
 async def smoothness(dev):
-    print("6. Smoothness (boot animation and sleep screen, 3 times each)", flush=True)
+    print("7. Smoothness (boot animation and sleep screen, 3 times each)", flush=True)
     for i in range(1, 4):
         await show_label(dev, f"BOOT ANIMATION {i}/3", quiet=True)
         r = await dev.ui("splash", "")
@@ -547,8 +565,148 @@ async def smoothness(dev):
         await asyncio.sleep(1.0)
 
 
-CRAZY_SECONDS = 600   # 10 minutes at least (user's request, 2026-12-30); --stress N for a shorter one
-CRAZY_CHANGE_S = 45   # one setting changed that often
+# Pages whose texts are checked in every language (their texts are ours: not
+# the Wi-Fi and probe lists, which show names of devices)
+LAYOUT_PAGES = ["main", "menu", "settings", "sound", "theme", "powers", "info", "setpoint", "timer", "settime", "probe",
+                "wifi", "wifipass"]
+API_LOOPS = 8
+
+
+async def coverage(dev):
+    print("6. Coverage (languages, texts, themes, reminder, refusals, connections)", flush=True)
+    # Every language: texts of every page
+    if "display_language" in dev.ents:
+        opts = list(dev.ents["display_language"].options)
+        cur = dev.states.get("display_language")
+        dev.restore["display_language"] = ("select", cur)
+        bad, texts, missed = {}, 0, []
+        for lang in [o for o in opts if o != cur] + [cur]:   # ends on the original one
+            await show_label(dev, f"TEXTS: {opts.index(lang) + 1}/{len(opts)}", quiet=True)
+            dev.select("display_language", lang)
+            if not await wait_state(dev, "display_language", lang):
+                missed.append(lang)
+            for page in LAYOUT_PAGES:
+                await dev.ui("go", page + "/none")
+                await asyncio.sleep(0.35)
+                r = await dev.ui("layout", "")
+                texts += r.get("labels", 0)
+                for i in r.get("issues", []):
+                    bad.setdefault(f"{page}: {i}", []).append(lang)
+        if not missed:
+            dev.restore.pop("display_language", None)
+        report("FAIL" if missed else "PASS", f"{len(opts)} languages selected and restored", ", ".join(missed))
+        report("WARN" if bad else "PASS", "texts cut, out of their box or overlapping", f"{len(bad)} of {texts} checked")
+        for k, langs in list(bad.items())[:20]:
+            print(f"      {k}  [{', '.join(langs)}]", flush=True)
+    # Every theme
+    if "theme" in dev.ents:
+        await show_label(dev, "ALL THEMES", quiet=True)
+        await dev.ui("go", "main/none")
+        cur = dev.states.get("theme")
+        dev.restore["theme"] = ("select", cur)
+        opts = list(dev.ents["theme"].options)
+        missed = []
+        for th in [o for o in opts if o != cur] + [cur]:
+            dev.select("theme", th)
+            if not await wait_state(dev, "theme", th):
+                missed.append(th)
+        if not missed:
+            dev.restore.pop("theme", None)
+        report("FAIL" if missed else "PASS", f"{len(opts)} themes selected and restored", ", ".join(missed))
+    # Reminder: scheduled in 1 h, cancelled (never rings). Only without a
+    # reminder of the user: cancelling drops them all
+    if "notify" in dev.services and "notify_cancel" in dev.services:
+        await show_label(dev, "REMINDER", quiet=True)
+        r0 = await dev.call("notify", message="", delay_s=3600)   # empty: refused, tells what is pending
+        if r0.get("pending"):
+            report("PASS", "reminder", f"not tested: {r0['pending']} pending reminder(s) left alone")
+        else:
+            r1 = await dev.call("notify", message="Test reminder", delay_s=3600)
+            await dev.c.execute_service(dev.services["notify_cancel"], {})
+            await asyncio.sleep(0.5)
+            r2 = await dev.call("notify", message="", delay_s=3600)
+            good = not r0.get("ok") and r1.get("ok") and r1.get("pending") == 1 and r2.get("pending") == 0
+            report("PASS" if good else "FAIL", "reminder scheduled then cancelled, empty one refused", "" if good else f"{r0} {r1} {r2}")
+    # Wheels turned as with the finger; the pages are left without OK: nothing is set
+    await show_label(dev, "CLOCK AND TIMER WHEELS", quiet=True)
+    bad = []
+    if (await dev.ui("go", "settime/none")).get("ok"):
+        await asyncio.sleep(1)
+
+        async def date(d, mo, y, want):
+            for step in ("0:0", f"2:{y - 2024}", f"1:{mo - 1}", f"0:{d - 1}"):
+                r = await dev.ui("wheel", step)
+            if r["rows"][0] + 1 != want or str(y) not in r["text"] or str(want) not in r["text"]:
+                bad.append(f"{d}/{mo}/{y}: {r['rows']} {r['text']}")
+
+        for case in ((31, 1, 2027, 31), (31, 2, 2027, 28), (31, 2, 2028, 29), (31, 4, 2027, 30), (29, 2, 2099, 28),
+                     (1, 1, 2024, 1), (31, 12, 2099, 31)):
+            await date(*case)
+        # The month changed under the 31st: the day follows
+        for step in ("1:0", "0:30", "2:3", "1:1"):
+            r = await dev.ui("wheel", step)
+        if r["rows"][0] != 27:
+            bad.append(f"31 January then February 2027: day {r['rows'][0] + 1}")
+        for step, k, want in (("3:23", 3, 23), ("3:0", 3, 0), ("4:59", 4, 59), ("4:0", 4, 0)):
+            r = await dev.ui("wheel", step)
+            if r["rows"][k] != want:
+                bad.append(f"wheel {step}: {r['rows']}")
+    if (await dev.ui("go", "timer/none")).get("ok"):
+        await asyncio.sleep(1)
+        texts = set()
+        for h, m in ((0, 0), (0, 1), (0, 59), (1, 0), (4, 59)):
+            await dev.ui("wheel", f"0:{h}")
+            r = await dev.ui("wheel", f"1:{m}")
+            texts.add(r["text"])
+            if r["rows"] != [h, m]:
+                bad.append(f"timer {h}:{m:02d}: {r['rows']}")
+        if len(texts) != 5:
+            bad.append(f"timer summaries: {sorted(texts)}")
+    await dev.ui("go", "main/none")
+    report("FAIL" if bad else "PASS", "clock and timer wheels (short months, leap years, limits)", "; ".join(bad[:4]))
+    # Commands that must be refused, without harm
+    await show_label(dev, "INVALID COMMANDS", quiet=True)
+    wrong = [("go", "nowhere/left"), ("page", "nowhere"), ("page", ""), ("nothing", "at all"), ("go", "x" * 600)]
+    taken = [c for c, a in wrong if (await dev.ui(c, a)).get("ok")]
+    report("FAIL" if taken else "PASS", f"{len(wrong)} invalid commands refused", ", ".join(taken))
+    # API sessions opened and closed: nothing left behind
+    await show_label(dev, "CONNECTIONS", quiet=True)
+    await dev.ui("go", "main/none")
+    await asyncio.sleep(2.5)
+    ram0 = (await dev.stats())["sram"]
+    failed, slowest = 0, 0.0
+    for _ in range(API_LOOPS):
+        t = time.time()
+        c = aioesphomeapi.APIClient(HOST, 6053, None)
+        try:
+            await asyncio.wait_for(c.connect(login=True), 8)
+            await c.list_entities_services()
+            slowest = max(slowest, time.time() - t)
+        except Exception:
+            failed += 1
+        finally:
+            try:
+                await c.disconnect()
+            except Exception:
+                pass
+        await dev.stats()   # cancellation, main session alive
+    await asyncio.sleep(2.5)
+    ram1 = (await dev.stats())["sram"]
+    report("FAIL" if failed else "PASS", f"{API_LOOPS} API connections", f"{failed} failed, slowest {slowest:.1f} s")
+    report("PASS" if ram0 - ram1 <= MAX_SRAM_LOSS_KB else "WARN", "internal RAM after the connections", f"{ram1:.1f} kB ({ram1 - ram0:+.1f} kB)")
+    # Values that make sense
+    odd = []
+    t, sp = num(dev, "temperature"), num(dev, "setpoint")
+    if t is None or not -20 <= t <= 330:
+        odd.append(f"temperature {t}")
+    e = dev.ents.get("setpoint")
+    if e is not None and hasattr(e, "min_value") and (sp is None or not e.min_value <= sp <= e.max_value):
+        odd.append(f"setpoint {sp}")
+    report("FAIL" if odd else "PASS", "values of the entities within their limits", ", ".join(odd))
+
+
+CRAZY_SECONDS = 180   # 3 minutes (user's request, 2026-12-30); --stress N for another duration
+CRAZY_CHANGE_S = 12   # one setting changed that often
 CRAZY_PAGES = ["main", "menu", "settings", "info", "probe", "sound", "theme", "powers", "setpoint", "timer", "sleep",
                "settime", "wifi", "lang"]
 CRAZY_ANIMS = ["left", "right", "top", "bottom", "over_top", "over_bottom", "out_top", "out_bottom", "fade", "none"]
@@ -560,15 +718,18 @@ MAX_CRAZY_BLOCK_MS = 300   # main loop held longer than this: WARN
 async def crazy(dev, seed, seconds):
     """Impatient user: every page at least once in a random order, bursts of
     page changes that cut the transitions, scrolls on moving pages, boot
-    animation, settings changed meanwhile. Same seed = same sequence"""
+    animation, settings changed meanwhile, wheels spun, windows and panels
+    opened over anything, several orders at the same time, nonsense, other
+    Home Assistant sessions coming and going. Same seed = same sequence"""
     rnd = random.Random(seed)
-    print(f"7. Stress test ({seconds} s of random actions, --seed {seed} plays them again)", flush=True)
+    print(f"8. Stress test ({seconds} s of random actions, --seed {seed} plays them again)", flush=True)
     await dev.ui("page", "main")
     await show_label(dev, "STRESS TEST", quiet=True)
     await asyncio.sleep(2.5)
     sram0 = (await dev.stats())["sram"]
     n_logs0 = len(dev.logs)
-    counts = {"pages": 0, "bursts": 0, "scrolls": 0, "boot animations": 0, "settings": 0}
+    counts = {"pages": 0, "bursts": 0, "scrolls": 0, "boot animations": 0, "settings": 0, "wheels": 0,
+              "windows": 0, "orders at once": 0, "nonsense": 0, "sessions": 0}
     trail, refused = [], []        # last actions; actions the oven did not accept
     worst = {"frame": (0, ""), "sram": (1e9, "")}
     slowest = (0.0, "")            # longest answer of the oven
@@ -592,6 +753,46 @@ async def crazy(dev, seed, seconds):
             rnd.shuffle(deck)
         await act("go", f"{deck.pop()}/{rnd.choice(CRAZY_ANIMS)}")
         counts["pages"] += 1
+
+    async def wheels():            # spun again before they stop
+        await act("go", f"{rnd.choice(['settime', 'timer'])}/{rnd.choice(CRAZY_ANIMS)}")
+        for _ in range(rnd.randint(3, 10)):
+            await act("roll", str(rnd.randint(-40, 40)))
+            await asyncio.sleep(rnd.uniform(0.0, 0.12))
+        counts["wheels"] += 1
+
+    async def window():            # over whatever page is there, even moving
+        cmd, arg = rnd.choice([("order", ""), ("info_log", ""), ("info_changes", ""), ("alarm", "1"), ("alarm", "0"),
+                               ("cooling", "1"), ("cooling", "0")])
+        await act(cmd, arg)
+        counts["windows"] += 1
+
+    async def at_once():           # three orders sent together
+        orders = [("go", f"{rnd.choice(CRAZY_PAGES)}/{rnd.choice(CRAZY_ANIMS)}") for _ in range(2)]
+        orders.append(("scroll", rnd.choice(["down", "up"])))
+        await asyncio.gather(*(act(c, a) for c, a in orders))
+        counts["orders at once"] += 1
+
+    async def nonsense():          # refused, whatever is going on
+        cmd, arg = rnd.choice([("go", "x" * rnd.randint(1, 900)), ("page", ""), ("wheel", "99:99999"),
+                               ("".join(chr(rnd.randint(32, 0x24F)) for _ in range(rnd.randint(1, 60))), "\x01%s%n")])
+        r = await dev.ui(cmd, arg)
+        if r.get("ok") and cmd != "wheel":
+            refused.append(f"accepted: {cmd[:20]!r}")
+        counts["nonsense"] += 1
+
+    async def session():           # another client, cut without a goodbye half of the time
+        c = aioesphomeapi.APIClient(HOST, 6053, None)
+        try:
+            await asyncio.wait_for(c.connect(login=True), 10)
+            await c.list_entities_services()
+            await c.disconnect(force=rnd_s.random() < 0.5)
+            counts["sessions"] += 1
+        except Exception as e:
+            lost.append(type(e).__name__)
+
+    rnd_s = random.Random(seed + 1)   # sessions run beside the sequence: their own draw
+    lost, others = [], set()
 
     async def sample():
         st = await dev.stats()
@@ -630,27 +831,44 @@ async def crazy(dev, seed, seconds):
             trail.append(f"change {o}")
             counts["settings"] += 1
         r = rnd.random()
-        if r < 0.06 and time.time() - last_splash > 12:
+        if r < 0.05 and time.time() - last_splash > 12:
             await act("splash")
             last_splash = time.time()
             counts["boot animations"] += 1
-        elif r < 0.25:             # scroll, sometimes cut by the opposite one
+        elif r < 0.18:             # scroll, sometimes cut by the opposite one
             await act("scroll", rnd.choice(["down", "up"]))
-            if rnd.random() < 0.4:
-                await asyncio.sleep(0.12)
+            if rnd.random() < 0.6:
+                await asyncio.sleep(0.08)
                 await act("scroll", rnd.choice(["down", "up"]))
             counts["scrolls"] += 1
-        elif r < 0.55:             # burst: the previous transition is not over
-            for _ in range(rnd.randint(3, 8)):
+        elif r < 0.45:             # burst: the previous transition is not over
+            for _ in range(rnd.randint(5, 15)):
                 await go()
-                await asyncio.sleep(rnd.uniform(0.0, 0.08))
+                await asyncio.sleep(rnd.uniform(0.0, 0.04))
             counts["bursts"] += 1
+        elif r < 0.55:
+            await wheels()
+        elif r < 0.67:
+            await window()
+        elif r < 0.77:
+            await at_once()
+        elif r < 0.82:
+            await nonsense()
+        elif r < 0.86 and len(others) < 2:
+            t = asyncio.create_task(session())
+            others.add(t)
+            t.add_done_callback(others.discard)
         else:
             await go()
         if time.time() > next_sample:
             await sample()
             next_sample = time.time() + 2.2
-        await asyncio.sleep(rnd.uniform(0.05, 0.3))
+        await asyncio.sleep(rnd.uniform(0.0, 0.15))
+    if others:
+        await asyncio.wait(others)
+    await dev.ui("cooling", "0")
+    await dev.ui("alarm", "0")
+    report("WARN" if lost else "PASS", "other sessions during the stress test", f"{counts['sessions']} opened, {len(lost)} lost {lost[:3]}")
     report("FAIL" if refused else "PASS", "stress test actions",
            ", ".join(f"{v} {k}" for k, v in counts.items()) + (f"; refused: {refused[:5]}" if refused else ""))
 
@@ -692,10 +910,11 @@ async def main():
     ap.add_argument("--save-baseline", action="store_true", help="store the measured loads as reference")
     ap.add_argument("--stress", type=int, default=CRAZY_SECONDS, help="duration of the stress test (s)")
     ap.add_argument("--seed", type=int, default=random.randrange(10000), help="stress test: sequence to play again")
+    ap.add_argument("--only-stress", action="store_true", help="stress test and log only, on the firmware in place")
     a = ap.parse_args()
     t_start = time.time()
 
-    if not await check_firmware(wait=not a.no_wait):
+    if not a.only_stress and not await check_firmware(wait=not a.no_wait):
         return 1
     dev = Device()
     try:
@@ -725,9 +944,11 @@ async def main():
                 # It shows 1 s before each test (show_label) and for the verdict;
                 # meanwhile a touch anywhere cancels (request of 2026-12-30).
                 try:
-                    await screens(dev, base)
-                    await actions(dev, base)
-                    await smoothness(dev)
+                    if not a.only_stress:
+                        await screens(dev, base)
+                        await actions(dev, base)
+                        await coverage(dev)
+                        await smoothness(dev)
                     await crazy(dev, a.seed, a.stress)
                 except Cancelled:
                     report("WARN", "run cancelled from the screen", "settings restored, screen left as it is")
@@ -735,7 +956,7 @@ async def main():
                 finally:
                     await dev.ui("quiet", "0")
         await asyncio.sleep(1)
-        print("8. Log and stability", flush=True)
+        print("9. Log and stability", flush=True)
         # The tests never touch the cooking: a change comes from somebody, from
         # the end of the timer... or from a bug
         moved = [f"{o}: {v} -> {dev.states.get(o)}" for o, v in cooking0.items() if dev.states.get(o) != v]

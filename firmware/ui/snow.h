@@ -17,9 +17,13 @@
 
 namespace snow {
 
+static bool forced = false;   // tests (diag_ui "cooling"): screen as while the oven cools down
+
 // 15 flakes (was 30, halved on 2026-12-02 with the gauge exclusion below:
 // at 30 the main screen ran at 8 frames/s while snowing)
 static const int N = 15;          // snowflakes per screen
+// Main screen: 10 of them (icons, gauge and texts are redrawn there too)
+static bool used_(int n, int i) { return n != 0 || i % 3 != 2; }
 static const int N_FIELDS = 2;    // 0 = main screen, 1 = sleep screen
 
 // Depth layers: count, fall speed, opacity, wind sensitivity
@@ -124,6 +128,7 @@ static void frame(lv_timer_t *) {
   for (auto &c : fields) {
     if (!c.active || c.page != screen) continue;
     for (int i = 0; i < N; i++) {
+      if (c.f[i] == nullptr) continue;
       const Layer &k = LAYERS[c.layer[i]];
       c.y[i] += c.v[i];
       c.phase[i] = advance_phase(c.phase[i], 0.07f);
@@ -179,6 +184,8 @@ static void init(int n, lv_obj_t *page) {
   int i = 0;
   for (int k = 0; k < 3; k++) {
     for (int j = 0; j < LAYERS[k].count && i < N; j++, i++) {
+      c.f[i] = nullptr;
+      if (!used_(n, i)) continue;
       lv_obj_t *f = lv_image_create(page);
       const lv_image_dsc_t *src = k == 0 ? img_soft5 : k == 1 ? img_soft8 : ((i % 2) ? img_cr12[0] : img_cr17[0]);
       lv_image_set_src(f, src);
@@ -205,6 +212,7 @@ static void enable(int n, bool on) {
   if (c.page == nullptr || on == c.active) return;
   c.active = on;
   for (int i = 0; i < N; i++) {
+    if (c.f[i] == nullptr) continue;
     if (on) {
       place(c, i, false);
       c.vis[i] = !visible_(c, c.x[i], c.y[i], size_(c, i));   // forces the update below

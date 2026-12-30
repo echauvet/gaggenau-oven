@@ -102,7 +102,7 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   glissement (2 rendus complets). Pages « affichées » : `screen_shown()` (et pas `lv_screen_active()`).
   Fondus = rétroéclairage (`bl_fade.h`, via le wrapper de `fast_slide.h` + fin du splash) ; veille
   et réveil en fondu (`exit_sleep` : `bl_fade::restore_to(bright_before)`).
-  **Page `page_settime`** (« Date et heure », 1.2.22 : jour, mois, année, heure, minute + date en toutes lettres ;
+  **Page `page_settime`** (« Date et heure » : cinq rouleaux jour, mois, année, heure, minute (`settime_rolled`, 1.3.0) + date en toutes lettres ;
   aussi par la tuile « Date et heure » du menu Réglages, `settime_open_menu`, bouton ANNULER, pas de fermeture à la synchro
   NTP) : ouverte `settime_delay_s` (45 s) après le boot si pas de NTP (`ntp_ok`), se ferme à la
   synchro NTP ; heure proposée = `last_epoch` (mémorisé toutes les 10 min + à l'arrêt) + uptime ;
@@ -115,8 +115,8 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   Durées des fondus (`fade_ms`, `slide_ms`, `fade_sleep_in_ms`, `fade_sleep_out_ms`,
   `fade_settime_ms`) en tête de `four.yaml`. Ne jamais toucher `i18n_lang` avant `set_language`
   (sinon les pages ne sont pas traduites) ; les placeholders ne sont pas relabellisés.
-  Capture d'écran : `diag_ui shot` (2 lignes par appel, réponses API ≤ ~5 Ko), script
-  `shot.py` du scratchpad. Clavier LVGL aligné en bas par défaut → `align: TOP_LEFT`.
+  Capture d'écran : `diag_ui shot` (image compressée par plages de couleur, réponses API ≤ ~5 Ko ; noms Wi-Fi, IP et MAC
+  remplacés par des exemples : dépôt public), `tests/screenshots.py`. Clavier LVGL aligné en bas par défaut → `align: TOP_LEFT`.
   Lancement des tests : `validate.py` affiche d'abord une pastille bleue « toucher pour lancer » (`diag_ui arm`),
   départ à l'appui ou seul après 60 s (`START_AFTER_S`).
   **Menu Réglages** (`page_settings_menu`, 1.1.80) : balayage depuis l'écran principal → grille de 7
@@ -146,7 +146,7 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   Neige : rotations pré-calculées (12 images par cristal, `gen_icons.py`), déplacement seulement si
   le pixel change ; textes clignotants par fondu de couleur (`text_blink`, glyphes opaques).
   LVGL : dessin sur 2 cœurs (`esphome_ext/lvgl_dual_core`, retirer `lvgl_dual_core:` pour revenir),
-  30 images/s (`LVGL_FRAME_MS` 33, `anim_step.h`), courbes d'Infos dans des canvas (`charts.h`).
+  30 images/s (`LVGL_FRAME_MS` 33, `anim_step.h`), courbes d'Infos tracées directement (`chart_raster.h`, sans tâches LVGL : 118–531 ms de blocage → ≤ 15 ms) dans des canvas RGB565 opaques.
   Clignotements lissés (`anim_step.h`, `opa_step()`, `text_opa`, grille de 40 ms partagée) : un fondu continu redessine
   à chaque image (~70/s) — mesuré 40 % du cœur 1 sur l'écran principal. Infos : tableau « CPU par tâche »
   (`task_stats` dans `sysinfo.h`, compteurs FreeRTOS sur 2 s, loopTask scindé en temps de
@@ -162,7 +162,7 @@ ESPHOME_DATA_DIR='C:\esphb\RjadVoik' ESPHOME_ESP_IDF_PREFIX='C:\esphb\idf' \
   « DO NOT DISTURB » (`diag_pill.h`) avant de commencer, puis 1 s avant chaque test avec sa nature ; **rien sur l'écran** pendant
   les glissements, mesures et captures (il fausse les mesures). Un toucher n'importe où annule, et un bouclier
   invisible empêche ce toucher d'atteindre le four. Scripts : `wait_start` + `announce` + `capture` de
-  `tests/screenshots.py`. Test fou : **10 min minimum** (consigne) ;
+  `tests/screenshots.py`. Test fou : **3 min** (consigne), `--stress N` pour plus long ;
   `validate.py --seed N` rejoue la même séquence.
 - **`reboot_keep.h`** : courbes d'Infos + journal d'erreurs sauvés dans `on_shutdown` (OTA, REDÉMARRER) et toutes les `snapshot_period_s` en cuisson,
   horodatés NTP (`oven_rebootkeep_v1`) ; journal remis au boot, courbes à la synchro NTP avec le trou
@@ -241,7 +241,7 @@ secrets.yaml            hors dépôt
 firmware/               en-têtes C++ inclus par four.yaml (`includes:`), par domaine
   core/                 i18n.h (textes, 9 langues), changelog.h, instrumentation.h, early_boot.h,
                         oven_name.h, sysinfo.h, errors.h, lv_prof_hooks.h, draw_prof.h
-  oven/                 resume.h, reboot_keep.h, pid_autotune.h, energy.h, charts.h
+  oven/                 resume.h, reboot_keep.h, pid_autotune.h, energy.h, charts.h, chart_raster.h
   bt/                   ble_scan.h (sondes, batterie, apprentissage), ble_link.h (connexions),
                         oui.h + oui_table.h (fabricant d'après la MAC)
   ui/                   fast_slide.h, anim_step.h (label_set, opa_step), bl_fade.h, gestures.h,
@@ -254,7 +254,9 @@ icons/                  images (générées par tools/gen_*.py)
 tools/                  bump_version.py, github_pr.py, gen_icons / gen_logo / gen_menu_icons / gen_splash_icons,
                         gen_chime, gen_oui, gen_wiring (chemins relatifs à la racine du dépôt)
 tests/                  validate.py (+ perf_baseline.json), screenshots.py (captures, toutes langues),
-                        mcp_smoke.py (serveur MCP en lecture seule)
+                        mcp_smoke.py (serveur MCP en lecture seule), i18n_check.py, ui_check.py (pages, tailles des boutons,
+                        guide), ble_fuzz.py + host/ (décodeurs Bluetooth bombardés de trames abîmées ; sur ech-build :
+                        `PYTHONPATH=~/hosttools/zig CXX="…/venv/bin/python -m ziglang c++"`)
 mcp/                    serveur MCP (pilotage par IA), .mcp.json à la racine
 docs/                   images du README ; user-guide/ = guide PDF 9 langues (textes `guide_text.py`,
                         `gen_user_guide.py` reportlab + pikepdf, captures `screenshots/`, voir son README)
@@ -265,7 +267,8 @@ docs/                   images du README ; user-guide/ = guide PDF 9 langues (te
   et l'ajouter à `includes:` (l'ordre compte : `i18n.h` d'abord).
 - Commandes depuis la racine : `python tools/bump_version.py`, Python du Builder `-I tests/validate.py`,
   `tests/screenshots.py OUT [fr en ...] [--pages probe,alarm]` (build instrumenté), `tests/mcp_smoke.py`.
-  Guide : après de nouvelles captures dans `docs/user-guide/screenshots`, `gen_user_guide.py` (métadonnées
+  Guide : après de nouvelles captures dans `docs/user-guide/screenshots`, `gen_user_guide.py` avec
+  `C:\esphb\tools\pdfvenv\Scripts\python.exe` (reportlab, pikepdf ; métadonnées
   ENENSYS imposées par l'organisation, réécriture qpdf). Fichiers du dépôt en **LF** : écrire les patchs avec
   `read_bytes`/`write_bytes` (`write_text` sous Windows passe en CRLF).
 

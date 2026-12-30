@@ -9,6 +9,15 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Info: answers at once while cooking (charts drawn 20x faster).",
+    "- Info: charts and energy first, technical details below.",
+    "- PID autotune: - / + buttons instead of sliders.",
+    "- Main screen: more room around the time left.",
+    "- Date and time: day, hour and minute turn with the finger.",
+    "- Theme: color names in your language.",
+    "- Tip alarm: OK button in the color of the theme, red = errors.",
+    "- Timer: bigger digits, minutes go round past 59.",
+    "- Top bar: icons lined up, the most useful next to the clock.",
     "- Start and OK buttons: solid color, no more visible bands.",
     "- Main screen: bigger temperature, time left and clock.",
     "- Top bar: Wi-Fi and Home Assistant icons only when lost.",

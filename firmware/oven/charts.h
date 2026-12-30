@@ -12,6 +12,7 @@
 #include "esp_attr.h"
 #include "lvgl.h"
 #include "anim_step.h"   // label_set()
+#include "chart_raster.h"
 #include "esp_timer.h"
 #include "instrumentation.h"
 
@@ -112,12 +113,9 @@ static inline int g_plot(lv_point_precise_t *pts, const float *series, int w, in
 static bool g_restyled = false;
 static inline void charts_restyle() { g_restyled = true; }
 
-// Draws a polyline into a canvas layer with the style of a (hidden) line widget
 // Drops the points that lie on the segment joining their neighbors (within a
-// third of a pixel): same picture, far fewer line segments. Each segment is
-// one LVGL draw task (~0.4 ms here): the 120-point temperature and setpoint
-// lines took ~100 ms of the loop at each new point (measured 1.2.61); a
-// steady setpoint is one segment instead of 119.
+// third of a pixel): same picture, far fewer line segments (a steady setpoint
+// is one segment instead of 119).
 static inline int g_simplify(lv_point_precise_t *pts, int cnt) {
   if (cnt <= 2) return cnt;
   int out = 1;   // pts[0] kept; pts[out - 1] = last point kept
@@ -133,38 +131,43 @@ static inline int g_simplify(lv_point_precise_t *pts, int cnt) {
   return out;
 }
 
-static inline void g_draw_poly(lv_layer_t *layer, lv_obj_t *style, const lv_point_precise_t *pts, int cnt) {
-  lv_draw_line_dsc_t d;
-  lv_draw_line_dsc_init(&d);
-  lv_obj_init_draw_line_dsc(style, LV_PART_MAIN, &d);
+// Canvas emptied (color of its frame in four.yaml), ready to be drawn into (chart_raster.h)
+static inline ChartRaster g_open(lv_obj_t *cv) {
+  lv_canvas_fill_bg(cv, lv_color_hex(0x0F1115), LV_OPA_COVER);   // also marks it to be redrawn
+  lv_draw_buf_t *b = lv_canvas_get_draw_buf(cv);
+  return {b->data, (int) b->header.w, (int) b->header.h, (int) b->header.stride};
+}
+
+// Curve with the color and the width of a (hidden) line widget
+static inline void g_draw_poly(ChartRaster &c, lv_obj_t *style, const lv_point_precise_t *pts, int cnt) {
+  const uint32_t rgb = lv_color_to_u32(lv_obj_get_style_line_color(style, LV_PART_MAIN));
+  const float width = (float) lv_obj_get_style_line_width(style, LV_PART_MAIN);
+  for (int i = 0; i + 1 < cnt; i++)
+    c.segment((float) pts[i].x, (float) pts[i].y, (float) pts[i + 1].x, (float) pts[i + 1].y, width, rgb);
+}
+
+// Square wave: horizontal and vertical segments only, sharp edges
+static inline void g_draw_steps(ChartRaster &c, lv_obj_t *style, const lv_point_precise_t *pts, int cnt) {
+  const uint32_t rgb = lv_color_to_u32(lv_obj_get_style_line_color(style, LV_PART_MAIN));
+  const int before = (int) lv_obj_get_style_line_width(style, LV_PART_MAIN) - 1;
   for (int i = 0; i + 1 < cnt; i++) {
-    d.p1 = pts[i];
-    d.p2 = pts[i + 1];
-    lv_draw_line(layer, &d);
+    const int x1 = (int) pts[i].x, y1 = (int) pts[i].y, x2 = (int) pts[i + 1].x, y2 = (int) pts[i + 1].y;
+    c.rect(std::min(x1, x2) - before, std::min(y1, y2) - before, std::max(x1, x2), std::max(y1, y2), rgb, 255);
   }
 }
 
 // Dimmed orange background on the temperature chart over the periods when the
 // relay was heating: one rectangle per continuous run of "relay ON" points.
-static inline void g_bands(lv_layer_t *layer, int w, int h) {
-  lv_draw_rect_dsc_t r;
-  lv_draw_rect_dsc_init(&r);
-  r.bg_color = lv_color_hex(0xFF6A1A);   // icon orange
-  r.bg_opa = LV_OPA_30;                  // dimmed
-  r.radius = 0;
-  const float step = (w - 1) / (float) (G_N - 1);
+static inline void g_bands(ChartRaster &c) {
+  const float step = (c.w - 1) / (float) (G_N - 1);
   int k = 0;
   while (k < g_n) {
     if (g_val(g_relay, k) <= 0.0f) { k++; continue; }
     int start = k;
     while (k < g_n && g_val(g_relay, k) > 0.0f) k++;
     // a point covers the 5 s before it: from x(point) - step to x(point)
-    lv_area_t a;
-    a.x1 = (int32_t) std::fmax(0.0f, (G_N - g_n + start) * step - step);
-    a.x2 = (int32_t) std::ceil((G_N - g_n + k - 1) * step);
-    a.y1 = 0;
-    a.y2 = h - 1;
-    lv_draw_rect(layer, &r, &a);
+    c.rect((int) std::fmax(0.0f, (G_N - g_n + start) * step - step), 0,
+           (int) std::ceil((G_N - g_n + k - 1) * step), c.h - 1, 0xFF6A1A, LV_OPA_30);   // icon orange, dimmed
   }
 }
 
@@ -207,13 +210,10 @@ static inline void charts_update(lv_obj_t *cv_t, lv_obj_t *cv_d, lv_obj_t *l_tem
     const int64_t t0 = FW_INSTRUMENTED ? esp_timer_get_time() : 0;
     int n_sp = g_simplify(p_sp, g_plot(p_sp, g_sp, w, h_t, vmin, vmax));
     int n_t = g_simplify(p_temp, g_plot(p_temp, g_temp, w, h_t, vmin, vmax));
-    lv_canvas_fill_bg(cv_t, lv_color_black(), LV_OPA_TRANSP);
-    lv_layer_t layer;
-    lv_canvas_init_layer(cv_t, &layer);
-    g_bands(&layer, w, h_t);
-    g_draw_poly(&layer, l_sp, p_sp, n_sp);
-    g_draw_poly(&layer, l_temp, p_temp, n_t);
-    lv_canvas_finish_layer(cv_t, &layer);
+    ChartRaster c = g_open(cv_t);
+    g_bands(c);
+    g_draw_poly(c, l_sp, p_sp, n_sp);
+    g_draw_poly(c, l_temp, p_temp, n_t);
     if (FW_INSTRUMENTED) {
       g_us_t_ = std::max(g_us_t_, (uint32_t) (esp_timer_get_time() - t0));
       g_n_t_++;
@@ -227,12 +227,9 @@ static inline void charts_update(lv_obj_t *cv_t, lv_obj_t *cv_d, lv_obj_t *l_tem
     const int64_t t0 = FW_INSTRUMENTED ? esp_timer_get_time() : 0;
     int n_d = g_simplify(p_demand, g_plot(p_demand, g_demand, w, h_d, 0.0f, pmax));
     int n_p = g_plot_steps(p_pw, w, h_d, pmax);
-    lv_canvas_fill_bg(cv_d, lv_color_black(), LV_OPA_TRANSP);
-    lv_layer_t layer;
-    lv_canvas_init_layer(cv_d, &layer);
-    g_draw_poly(&layer, l_demand, p_demand, n_d);   // PID demand (gray, behind)
-    g_draw_poly(&layer, l_power, p_pw, n_p);        // relays: square wave
-    lv_canvas_finish_layer(cv_d, &layer);
+    ChartRaster c = g_open(cv_d);
+    g_draw_poly(c, l_demand, p_demand, n_d);   // PID demand (gray, behind)
+    g_draw_steps(c, l_power, p_pw, n_p);       // relays: square wave
     if (FW_INSTRUMENTED) {
       g_us_d_ = std::max(g_us_d_, (uint32_t) (esp_timer_get_time() - t0));
       g_n_d_++;

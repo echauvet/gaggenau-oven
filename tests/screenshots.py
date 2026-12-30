@@ -56,11 +56,15 @@ async def announce(ui, text="SCREENSHOTS"):
 
 
 async def capture(ui) -> bytes:
-    """RGB565 picture of the screen (the first strip takes the picture)"""
+    """RGB565 picture of the screen (the first part takes the picture)"""
     await asyncio.sleep(0.15)
-    first = await ui("shot", "0")
-    rest = [await ui("shot", str(y)) for y in range(2, H, 2)]
-    return b"".join(base64.b64decode(r["data"]) for r in [first, *rest])
+    raw, at = bytearray(), 0
+    while at < W * H:   # runs of a color: count - 1, RGB565 big-endian
+        r = await ui("shot", str(at))
+        data, at = base64.b64decode(r["data"]), r["next"]
+        for i in range(0, len(data), 3):
+            raw += bytes((data[i + 2], data[i + 1])) * (data[i] + 1)
+    return bytes(raw)
 
 
 def png(raw: bytes) -> bytes:
@@ -94,7 +98,20 @@ async def main(out: str, langs: list[str], pages: list[str], host: str) -> None:
     before = states.get(sel.key)
 
     async def ui(cmd, arg=""):
-        r = await c.execute_service(svc["diag_ui"], {"cmd": cmd, "arg": arg}, return_response=True, timeout=10)
+        for attempt in range(6):   # link lost (Wi-Fi): connected again, same command sent again
+            try:
+                r = await c.execute_service(svc["diag_ui"], {"cmd": cmd, "arg": arg}, return_response=True, timeout=10)
+                break
+            except (aioesphomeapi.APIConnectionError, asyncio.TimeoutError) as e:
+                if attempt == 5:
+                    raise
+                print(f"link lost ({type(e).__name__}), connecting again", flush=True)
+                await c.disconnect(force=True)
+                await asyncio.sleep(3)
+                try:
+                    await c.connect(login=True)
+                except aioesphomeapi.APIConnectionError:
+                    pass   # tried again by the next turn
         if r is None or not r.success:
             raise RuntimeError(f"diag_ui {cmd} failed")
         answer = json.loads(r.response_data)
@@ -123,10 +140,10 @@ async def main(out: str, langs: list[str], pages: list[str], host: str) -> None:
                     await ui("alarm", "1")
                 else:
                     await ui("go", page + "/none")
-                    if page == "probe":   # top of the page, whatever was scrolled before
+                    if page in ("probe", "info"):   # top of the page, whatever was scrolled before
                         await asyncio.sleep(0.5)
                         await ui("scroll", "0")
-                await asyncio.sleep(2.5)
+                await asyncio.sleep(1.8)   # values refreshed every second
                 raw = await capture(ui)
                 with open(os.path.join(out, f"{lang}_{name}.png"), "wb") as f:
                     f.write(png(raw))

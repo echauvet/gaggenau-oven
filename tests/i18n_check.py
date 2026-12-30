@@ -37,6 +37,8 @@ ROOM = {
     "S_WIFI_DISCONNECT": (500, 12, 146, 1), "S_WIFI_REFRESH": (500, 12, 146, 1), "S_WIFI_CONNECT": (500, 12, 120, 1),
     "S_OVEN_CONVECTION": (500, 16, 180, 0), "S_OVEN_BOTTOM": (500, 16, 180, 0),
     "S_OVEN_RELAY_MIN": (500, 14, 180, 0), "S_POWER_UNPLUGGED": (700, 16, 108, 0),
+    # theme names, under their colors
+    **{f"S_THEME_{t}": (600, 12, 76, 0) for t in ("COPPER", "RUBY", "GLACIER", "EMERALD", "AMETHYST", "GOLD")},
     # header of the Power page: beside the page title and the next page button
     "S_AT_TITLE": (500, 14, 172, 0),
 }

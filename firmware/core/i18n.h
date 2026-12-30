@@ -476,8 +476,8 @@
     "1 h", \
     "1 год") \
   X(S_TMR_REMAINING_PREFIX, "Reste ",      "Remaining ", \
-    "Noch", \
-    "Noch", \
+    "Noch ", \
+    "Noch ", \
     "Quedan ", \
     "Faltam ", \
     "Restano ", \
@@ -623,22 +623,6 @@
     "Banda di rumore", \
     "Pojas šuma", \
     "Смуга шуму") \
-  X(S_FMT_AT_POWER,     "Puissance d'essai : %d %%", "Test power: %d %%", \
-    "Testleistung: %d %%", \
-    "Teschtleischtung: %d %%", \
-    "Potencia de prueba: %d %%", \
-    "Potência de teste: %d %%", \
-    "Potenza di prova: %d %%", \
-    "Snaga testa: %d %%", \
-    "Потужність тесту: %d %%") \
-  X(S_FMT_AT_BAND,      "Bande de bruit : %.1f °C",  "Noise band: %.1f °C", \
-    "Rauschband: %.1f °C", \
-    "Rüschband: %.1f °C", \
-    "Banda de ruido: %.1f °C", \
-    "Banda de ruído: %.1f °C", \
-    "Banda di rumore: %.1f °C", \
-    "Pojas šuma: %.1f °C", \
-    "Смуга шуму: %.1f °C") \
   X(S_AT_BTN_START,     "LANCER L'ESSAI",     "START TEST", \
     "TEST STARTEN", \
     "TESCHT STARTE", \
@@ -1153,54 +1137,54 @@
     "Neve di Natale", \
     "Božićni snijeg", \
     "Різдвяний сніг") \
-  X(S_THEME_COPPER,     "Copper",   "Copper", \
+  X(S_THEME_COPPER,    "Cuivre", "Copper", \
     "Kupfer", \
     "Kupfer", \
-    "Copper", \
-    "Copper", \
-    "Copper", \
-    "Copper", \
-    "Copper") \
-  X(S_THEME_RUBY,       "Ruby",     "Ruby", \
+    "Cobre", \
+    "Cobre", \
+    "Rame", \
+    "Bakar", \
+    "Мідь") \
+  X(S_THEME_RUBY,      "Rubis", "Ruby", \
     "Rubin", \
     "Rubin", \
-    "Ruby", \
-    "Ruby", \
-    "Ruby", \
-    "Ruby", \
-    "Ruby") \
-  X(S_THEME_GLACIER,    "Glacier",  "Glacier", \
+    "Rubí", \
+    "Rubi", \
+    "Rubino", \
+    "Rubin", \
+    "Рубін") \
+  X(S_THEME_GLACIER,   "Glacier", "Glacier", \
     "Gletscher", \
     "Gletscher", \
-    "Glacier", \
-    "Glacier", \
-    "Glacier", \
-    "Glacier", \
-    "Glacier") \
-  X(S_THEME_EMERALD,    "Emerald",  "Emerald", \
+    "Glaciar", \
+    "Glaciar", \
+    "Ghiaccio", \
+    "Ledenjak", \
+    "Льодовик") \
+  X(S_THEME_EMERALD,   "Émeraude", "Emerald", \
     "Smaragd", \
     "Smaragd", \
-    "Emerald", \
-    "Emerald", \
-    "Emerald", \
-    "Emerald", \
-    "Emerald") \
-  X(S_THEME_AMETHYST,   "Amethyst", "Amethyst", \
+    "Esmeralda", \
+    "Esmeralda", \
+    "Smeraldo", \
+    "Smaragd", \
+    "Смарагд") \
+  X(S_THEME_AMETHYST,  "Améthyste", "Amethyst", \
     "Amethyst", \
     "Amethyst", \
-    "Amethyst", \
-    "Amethyst", \
-    "Amethyst", \
-    "Amethyst", \
-    "Amethyst") \
-  X(S_THEME_GOLD,       "Gold",     "Gold", \
+    "Amatista", \
+    "Ametista", \
+    "Ametista", \
+    "Ametist", \
+    "Аметист") \
+  X(S_THEME_GOLD,      "Or", "Gold", \
     "Gold", \
     "Gold", \
-    "Gold", \
-    "Gold", \
-    "Gold", \
-    "Gold", \
-    "Gold") \
+    "Oro", \
+    "Ouro", \
+    "Oro", \
+    "Zlato", \
+    "Золото") \
   X(S_THEME_CUSTOM,     "Couleur libre", "Custom color", \
     "Freie Farbe", \
     "Freiji Fàrb", \
@@ -1335,7 +1319,7 @@
     "Wi-Fi\nSeñal\nDirección IP\nMAC\nHome Assist.\nEncendido\nReinicio\nSonda\nPantalla", \
     "Wi-Fi\nSinal\nEndereço IP\nMAC\nHome Assist.\nLigado há\nReinício\nSonda\nEcrã", \
     "Wi-Fi\nSegnale\nIndirizzo IP\nMAC\nHome Assist.\nAcceso da\nRiavvio\nSonda\nSchermo", \
-    "Wi-Fi\nSignal\nIP adresa\nMAC\nHome Assist.\nRadi\nPonovno pokr.\nSonda\nZaslon", \
+    "Wi-Fi\nSignal\nIP adresa\nMAC\nHome Assist.\nRadi\nPokretanje\nSonda\nZaslon", \
     "Wi-Fi\nСигнал\nIP-адреса\nMAC\nHome Assist.\nПрацює\nПерезапуск\nЗонд\nЕкран") \
   X(S_FMT_INFO_SYSTEM, \
     "%s\n%s\nv%s, %s\nESP32-S3 %d.%d, %d cœurs\n%d MHz : %s\n%u Mo (QIO)\n%s\n%s\n%d.%d.%d", \
@@ -1442,7 +1426,7 @@
     "Software (OTA, reset)", \
     "Software (OTA, reset)", \
     "Softver (OTA, reset)", \
-    "Програмний (OTA, reset)") \
+    "ПЗ (OTA, скид.)") \
   X(S_RST_PANIC,        "Erreur (panique)",      "Error (panic)", \
     "Fehler (Panik)", \
     "Fehler (Pànik)", \
@@ -1715,7 +1699,7 @@
     "Задано %d°") \
   X(S_INFO_CHART_POWER, "PUISSANCE DES RÉSISTANCES, EN W (10 MIN)", "HEATING ELEMENT POWER, IN W (10 MIN)", \
     "LEISTUNG DER HEIZELEMENTE, IN W (10 MIN)", \
-    "LEISCHTUNG VUN DE HEIZWIDERSTÄND, IN W (10 MIN)", \
+    "HEIZLEISCHTUNG, IN W (10 MIN)", \
     "POTENCIA DE LAS RESISTENCIAS, EN W (10 MIN)", \
     "POTÊNCIA DAS RESISTÊNCIAS, EM W (10 MIN)", \
     "POTENZA DELLE RESISTENZE, IN W (10 MIN)", \
@@ -1809,8 +1793,8 @@
     "Kp\nKi\nKd\nIntegral máx.\nPotencia\nError", \
     "Kp\nKi\nKd\nIntegral máx.\nPotência\nErro", \
     "Kp\nKi\nKd\nIntegrale max\nPotenza\nErrore", \
-    "Kp\nKi\nKd\nMaks. integral\nSnaga\nOdstupanje", \
-    "Kp\nKi\nKd\nМакс. інтеграл\nПотужність\nПохибка") \
+    "Kp\nKi\nKd\nMaks. int.\nSnaga\nOdstupanje", \
+    "Kp\nKi\nKd\nМакс. інт.\nПотужність\nПохибка") \
   X(S_INFO_PID_LABELS_R, \
     "Régulation\nDemande\nTerme P\nTerme I\nTerme D\nRelais mini", \
     "Control\nDemand\nP term\nI term\nD term\nRelay min", \
@@ -1820,7 +1804,7 @@
     "Regulação\nPedido\nTermo P\nTermo I\nTermo D\nRelé mín.", \
     "Regolazione\nRichiesta\nTermine P\nTermine I\nTermine D\nRelè min.", \
     "Regulacija\nZahtjev\nČlan P\nČlan I\nČlan D\nMin. relej", \
-    "Регулювання\nЗапит\nЧлен P\nЧлен I\nЧлен D\nМін. реле") \
+    "Регулятор\nЗапит\nЧлен P\nЧлен I\nЧлен D\nМін. реле") \
   X(S_FMT_PID_GAINS, \
     "%.3f%s\n%.5f\n%.2f\n%.0f %% (pertes x%.2f)\n%d W\n%+.1f °C", \
     "%.3f%s\n%.5f\n%.2f\n%.0f %% (losses x%.2f)\n%d W\n%+.1f °C", \
