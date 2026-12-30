@@ -9,7 +9,7 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.12.1-blue.svg)](https://esphome.io)
 [![LVGL](https://img.shields.io/badge/LVGL-9.6-orange.svg)](https://lvgl.io)
 [![Languages](https://img.shields.io/badge/languages-9-lightgrey.svg)](#screens)
-[![Version](https://img.shields.io/badge/firmware-1.3.3-purple.svg)](#development)
+[![Version](https://img.shields.io/badge/firmware-1.3.4-purple.svg)](#development)
 
 <img src="docs/images/main.png" width="640" alt="Main screen while cooking: oven at 158.6 degrees out of a 160 degree target on a large orange gauge, hot air and bottom heat on, 34 minutes 31 left, Bluetooth probe tip at 20.7 degrees, and an orange STOP button.">
 
@@ -41,7 +41,7 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 
 | | |
 |---|---|
-| 🔥 **Cooking** | setpoint, preheat, timer, convection / bottom / grill chosen on the main screen, PID with autotune, resume after a power cut |
+| 🔥 **Cooking** | setpoint, preheat, timer, convection / bottom / grill chosen on the main screen, PID with autotune, resume after a power cut, COOLING shown until the oven is below 50 °C |
 | 🌡️ **Bluetooth** | up to 3 probes or sensors (K1, iBBQ, MEATER, BTHome, Xiaomi…), unknown ones learned, battery life, tip alarm |
 | 🖥️ **Screen** | made for big or dry fingers: large buttons, − / + instead of sliders, wheels for the time; 9 languages, themes, charts, sleep clock, date and time without network, smooth page transitions |
 | 📶 **Network** | Wi-Fi kept on the device, captive portal, OTA, Home Assistant |
@@ -76,6 +76,9 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
     <td align="center"><img src="docs/user-guide/screenshots/fr_order.png" alt="Remote control window in French over the main screen: timer 60 min, setpoint 160 degrees."><br><sub>Remote order (Français)</sub></td>
     <td align="center"><img src="docs/user-guide/screenshots/uk_order.png" alt="Remote control window in Ukrainian."><br><sub>Українська</sub></td>
     <td align="center"><img src="docs/user-guide/screenshots/de_order.png" alt="Remote control window in German: FERNSTEUERUNG."><br><sub>Deutsch</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3"><img src="docs/images/portal.png" width="720" alt="Captive portal on a phone, three steps: language, oven name and list of networks; then the password of the chosen network; then the confirmation that the oven is connecting."><br><sub>Captive portal on the phone, without a known network (English or French)</sub></td>
   </tr>
 </table>
 
@@ -118,6 +121,10 @@ git clone https://github.com/echauvet/gaggenau-oven.git
 cd gaggenau-oven
 esphome run four.yaml --device four-g.local
 ```
+
+> [!NOTE]
+> Connecting the oven saves time and brings greater consistency to your cooking. Should you prefer not to
+> connect it, skip steps 3 and 5, and set the date and time on the screen.
 
 1. Flash by USB when the oven has no reachable OTA device yet.
 2. On first boot, pick the language or join **GAGGENAU OVEN xxxx** from a phone.
@@ -168,7 +175,12 @@ mcp/             AI control server
 | Builder Python: `python -I tests/validate.py` | checks the flashed oven: firmware, health, pages, actions and log |
 | Builder Python: `python -I tests/validate.py --quick` | firmware, health and essential entities only |
 | `python tests/screenshots.py out/ fr de` | screenshots per language from an instrumented build |
+| `python tests/portal_shots.py` | pictures of the captive portal, without the oven (needs `playwright`) |
 | `python tests/ui_check.py` | static checks: pages, button sizes, release notes, user guide |
+| `python tests/i18n_check.py` | static checks of the on-screen texts in the nine languages |
+| `python -m unittest discover -s tests` | MCP confirmations and Bluetooth tip filter (needs `mcp/requirements.txt`) |
+| `python tests/mcp_smoke.py` | MCP server against the oven, read only |
+| `python docs/user-guide/gen_user_guide.py docs/user-guide/screenshots` | rebuilds the [user guide](docs/user-guide/README.md) |
 | `python tests/ble_fuzz.py` (Linux, C++ compiler) | millions of damaged Bluetooth frames against the decoders |
 
 Production builds comment out the `instrumentation` package at the top of

@@ -1,8 +1,10 @@
 # User guide
 
 **[Gaggenau_Oven_User_Guide.pdf](Gaggenau_Oven_User_Guide.pdf)** — printable A4 guide, nine languages
-in one file (clickable contents with a picture per language, PDF bookmarks, each language starting on a right-hand page for double-sided printing). Safety, first power-up,
-cooking step by step, every screen, troubleshooting: six pages per language, and every reference to another chapter is a link.
+in one file (clickable contents with a picture per language, PDF bookmarks, each language starting on a right-hand page for double-sided printing). Specifications, safety
+warnings, first use, cooking step by step, cooking chart, every screen, care, troubleshooting and legal information:
+eleven pages per language, and every reference to another chapter is a link. Above a picture, a small screen shows
+what was touched to open it.
 
 | File | Role |
 |---|---|
@@ -16,8 +18,23 @@ Rebuild (needs `pip install reportlab pikepdf tzdata`):
 python docs/user-guide/gen_user_guide.py docs/user-guide/screenshots
 ```
 
+Publisher's contact details: `PUBLISHER` in `guide_text.py`, once for all languages; an empty field prints a dotted
+line to fill in by hand. This repository is public: whatever is written there is published.
+
+Touched points of the small screens: `TOUCHED` and `MENU_TILES` in `gen_user_guide.py` (screen coordinates), to be
+changed when a button moves. Screens that open by themselves have none.
+
+The guide says that COOLING is shown until the oven is below 50 °C: this is `hot_c` in `four.yaml`.
+Change both together (one sentence per language in `guide_text.py`).
+
 New captures (instrumented build flashed on the oven):
 
 ```bash
 python -I tests/screenshots.py docs/user-guide/screenshots
+```
+
+Captive portal on a phone (`portal_<fr|en>_*.png`, no oven needed; see the top of the script):
+
+```bash
+python tests/portal_shots.py
 ```

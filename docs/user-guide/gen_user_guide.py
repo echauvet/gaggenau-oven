@@ -32,7 +32,7 @@ from reportlab.platypus import (BaseDocTemplate, DocIf, Flowable, Frame, HRFlowa
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
-from guide_text import I18N_ORDER, LABELS, ORDER, SECTIONS, T  # noqa: E402
+from guide_text import I18N_ORDER, LABELS, ORDER, PUBLISHER, SECTIONS, SIGNALS, T  # noqa: E402
 
 TITLE = "Gaggenau Oven – User Guide"
 AUTHOR = "ENENSYS Technologies"
@@ -47,12 +47,20 @@ INK = colors.HexColor("#1C1C1E")
 GREY = colors.HexColor("#77736D")         # warm grey, like brushed steel
 SILVER = colors.HexColor("#B9B5AE")       # secondary text on black
 HAIRLINE = colors.HexColor("#D8D4CD")
+SIGNAL_COLORS = ("#B3261E", "#D9570F", "#8A6D00")   # danger, warning, caution (white text readable on them)
 BAND_H = 66 * mm                          # black band at the top of the first page of a language
 NOTICE = "Independent project, not affiliated with or endorsed by Gaggenau."
 PAGE_W, PAGE_H = A4
 MARGIN = 20 * mm
 # Numbered marks on the main screen, in screen pixels (480x320), in the order of the "main" legend
 MARKS = [(20, 22), (13, 181), (222, 44), (458, 156), (30, 287), (312, 20)]
+# How each page is opened: the screen before it and the point touched there, in screen pixels (None: opens by itself)
+MENU_TILES = {"settings": (66, 120), "sound": (180, 120), "theme": (298, 120), "settime": (407, 120),
+              "probe": (66, 245), "wifi": (180, 245), "power": (298, 245), "info": (407, 245)}
+TOUCHED = {"setpoint": ("main", (97, 137)), "timer": ("main", (333, 190)), "menu": ("main", (361, 21)),
+           "alarm": ("probe", (91, 203)), "autotune": ("power", (295, 26)),
+           **{shot: ("menu", point) for shot, point in MENU_TILES.items()}}
+BEFORE_W = 26 * mm                         # that small screen
 SHOT_W = (PAGE_W - 2 * MARGIN - 8 * mm) / 2 - 3  # 3 = bezel; two screenshots side by side
 # Everything that names another chapter opens it: screen labels...
 LABEL_LINKS = {
@@ -69,10 +77,12 @@ TITLE_LINKS = {
     "main": ["setpoint", "probe", "elements", "setpoint", "cook", "menu"],
     "trouble": ["alert", "info", "elements", "wifi", "probe", "menu", "wifi", "info"]}
 ONE_SHOT_W = SHOT_W * 0.84                 # a screenshot alone, beside its text
+PHONE_W = 31 * mm                          # captive portal on a phone (390x900), two of them beside the Wi-Fi text
+PORTAL_FR = ("fr", "als")                  # the portal is in French or English: English for the other languages
 
 FONTS = Path("C:/Windows/Fonts")
 for name, file in (("Body", "segoeui.ttf"), ("Body-Bold", "seguisb.ttf"), ("Body-Italic", "segoeuii.ttf"),
-                   ("Body-Light", "segoeuil.ttf")):
+                   ("Body-Light", "segoeuil.ttf"), ("Signs", "seguisym.ttf")):
     pdfmetrics.registerFont(TTFont(name, str(FONTS / file)))
 pdfmetrics.registerFontFamily("Body", normal="Body", bold="Body-Bold", italic="Body-Italic",
                               boldItalic="Body-Bold")
@@ -85,6 +95,9 @@ ST = {
     "bullet": ParagraphStyle("bullet", fontName="Body", fontSize=9.3, leading=14, textColor=INK, spaceAfter=4,
                              leftIndent=8 * mm, bulletIndent=1 * mm, bulletFontName="Body-Bold", bulletFontSize=9.3,
                              bulletColor=ACCENT),
+    "warning": ParagraphStyle("warning", fontName="Body", fontSize=8.8, leading=12.2, textColor=INK, spaceAfter=2.5,
+                              leftIndent=6 * mm, bulletIndent=1 * mm, bulletFontName="Body-Bold", bulletFontSize=8.8,
+                              bulletColor=ACCENT),
     "legend": ParagraphStyle("legend", fontName="Body", fontSize=8.8, leading=12.4, textColor=INK, spaceAfter=3.5,
                              leftIndent=6 * mm, bulletIndent=0, bulletFontName="Body-Bold", bulletFontSize=9.5,
                              bulletColor=ACCENT),
@@ -122,13 +135,14 @@ def fill(text: str, labels: dict, lang: str, section: str) -> str:
     another chapter are links, and so are the web addresses.
     No line break before « : ; ! ? » after a space, inside quotes, nor between a number and its unit."""
     text = re.sub(r" (?=[:;!?»])|(?<=«) ", "\u00a0", text)
-    text = re.sub(r"(?<=\d) (?=\w)", "\u00a0", text)
+    text = re.sub(r"(?<=\d) (?=[\w°×])|(?<=×) ", "\u00a0", text)
     text = re.sub(r" (?=[>–—] )", "\u00a0", text)
 
     def label(m):
         quoted = f"<b>{escape(labels[m.group(1)])}</b>"
         return link(quoted, lang, LABEL_LINKS.get(m.group(1)), section)
     text = re.sub(r"\{(\w+)\}", label, escape(text))
+    text = text.replace("▶", '<font name="Signs">▶</font>')   # not in Segoe UI
     return re.sub(r"http://[\d.]+\d", lambda m: f'<a href="{m.group(0)}" {LINK}>{m.group(0)}</a>', text)
 
 
@@ -204,7 +218,7 @@ class Contents(Flowable):
 class ChapterList(Contents):
     """Every chapter of every language on one page, each line opens its chapter."""
 
-    ROW_H, HEAD_H = 4.2 * mm, 8 * mm
+    ROW_H, HEAD_H = 3.4 * mm, 8 * mm
 
     def wrap(self, avail_w, _avail_h):
         self.col_w = (avail_w - (self.COLS - 1) * self.GAP) / self.COLS
@@ -223,7 +237,7 @@ class ChapterList(Contents):
         c.drawString(x, y, text)
         c.setFillColor(COPPER)
         c.drawRightString(x + self.col_w, y, str(self.pages.get(key, "")))
-        c.linkRect(text, key, (x, y - 1.2 * mm, x + self.col_w, y + self.ROW_H - 1.2 * mm), relative=1, thickness=0)
+        c.linkRect(text, key, (x, y - 1 * mm, x + self.col_w, y + self.ROW_H - 1 * mm), relative=1, thickness=0)
 
     def draw(self):
         c = self.canv
@@ -235,7 +249,7 @@ class ChapterList(Contents):
             c.setLineWidth(0.5)
             c.line(x, y - 2 * mm, x + self.col_w, y - 2 * mm)
             for n, (key, _kind, _shots) in enumerate(SECTIONS):
-                self.line(x, y - self.HEAD_H + 1.2 * mm - n * self.ROW_H, T[lang][key][0], f"{lang}_{key}", "Body", 8, SILVER)
+                self.line(x, y - self.HEAD_H + 1.2 * mm - n * self.ROW_H, T[lang][key][0], f"{lang}_{key}", "Body", 7.4, SILVER)
 
 
 class LanguageTiles(Contents):
@@ -341,14 +355,67 @@ class Guide(BaseDocTemplate):
                 self.contents = T[flowable.key.removeprefix("lang_")]["contents"]
 
 
-def screenshot(path: Path, width: float) -> Table:
+def screenshot(path: Path, width: float, ratio: float = 320 / 480) -> Table:
     """Screenshot with a thin black bezel, like the glass of the real screen."""
-    img = Image(str(path), width=width, height=width * 320 / 480)
-    t = Table([[img]], colWidths=[width + 3], rowHeights=[width * 320 / 480 + 3])
+    img = Image(str(path), width=width, height=width * ratio)
+    t = Table([[img]], colWidths=[width + 3], rowHeights=[width * ratio + 3])
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.black), ("LEFTPADDING", (0, 0), (-1, -1), 1.5),
                            ("RIGHTPADDING", (0, 0), (-1, -1), 1.5), ("TOPPADDING", (0, 0), (-1, -1), 1.5),
                            ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))
     return t
+
+
+class Before(Flowable):
+    """Small copy of the previous screen, a ring on the point touched, an arrow to the picture below."""
+
+    ARROW_H = 4.5 * mm
+
+    def __init__(self, path: Path, point: tuple):
+        super().__init__()
+        self.shot, self.point = screenshot(path, BEFORE_W), point
+
+    def wrap(self, avail_w, avail_h):
+        self.width, self.height = self.shot.wrap(avail_w, avail_h)
+        self.height += self.ARROW_H
+        return self.width, self.height
+
+    def draw(self):
+        c, k = self.canv, BEFORE_W / 480
+        self.shot.drawOn(c, 0, self.ARROW_H)
+        x, y = 1.5 + self.point[0] * k, self.height - 1.5 - self.point[1] * k
+        c.saveState()
+        c.setLineWidth(2.2)
+        c.setStrokeColor(colors.white)
+        c.circle(x, y, 2 * mm, stroke=1, fill=0)
+        c.setLineWidth(1.2)
+        c.setStrokeColor(ACCENT)
+        c.setFillColor(ACCENT, alpha=0.45)
+        c.circle(x, y, 2 * mm, stroke=1, fill=1)
+        c.restoreState()
+        c.setFillColor(ACCENT)
+        mid, top = self.width / 2, self.ARROW_H - 1.2 * mm
+        p = c.beginPath()
+        p.moveTo(mid - 1.8 * mm, top)
+        p.lineTo(mid + 1.8 * mm, top)
+        p.lineTo(mid, top - 2 * mm)
+        p.close()
+        c.drawPath(p, stroke=0, fill=1)
+
+
+def with_before(shot: str, width: float, lang: str, shot_dir: Path) -> list:
+    """A screenshot, under the small screen that shows how it was opened."""
+    picture = screenshot(shot_dir / f"{lang}_{shot}.png", width)
+    picture.hAlign = "LEFT"
+    if shot == "settime_first":   # after the choice of the language, tiles in the order of the guide
+        n = ORDER.index(lang)
+        before, point = "lang", (90 + 149 * (n % 3), 111 + 74 * (n // 3))
+    elif shot in TOUCHED:
+        before, point = TOUCHED[shot]
+        if shot == "menu" and lang == "en":   # AM / PM moves the gear
+            point = (334, 21)
+    else:
+        return [picture]
+    return [Before(shot_dir / f"{lang}_{before}.png", point), picture]
 
 
 class MarkedShot(Flowable):
@@ -389,6 +456,16 @@ def side_by_side(left, right, right_w=SHOT_W + 3) -> Table:
     return pair
 
 
+def grid(rows: list, widths: tuple) -> Table:
+    """Table of markup texts with thin lines between the rows. widths: shares of the page."""
+    table = Table([[Paragraph(c, ST["cell"]) for c in row] for row in rows],
+                  colWidths=[(PAGE_W - 2 * MARGIN) * w for w in widths])
+    table.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 4 * mm),
+                               ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                               ("LINEBELOW", (0, 0), (-1, -1), 0.4, HAIRLINE), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+    return table
+
+
 def section_body(key: str, kind: str, text, shots: list, lang: str, labels: dict, shot_dir: Path) -> list:
     """Text and pictures of one section, by kind (see SECTIONS in guide_text.py)."""
     if kind == "bullets":
@@ -401,6 +478,34 @@ def section_body(key: str, kind: str, text, shots: list, lang: str, labels: dict
                                    ("TOPPADDING", (0, 0), (-1, -1), 2.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
                                    ("LINEABOVE", (0, 0), (-1, -1), 0.4, HAIRLINE), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
         return [table]
+    if kind == "warnings":   # signal word on its color, title, then the warnings
+        out = [Paragraph(fill(text[0], labels, lang, key), ST["body"])]
+        for level, title, items in text[1:]:
+            word = SIGNALS[lang][level]
+            word_w = pdfmetrics.stringWidth(word, "Body-Bold", 8.5) + 5 * mm
+            head = Table([[Paragraph(f'<font name="Body-Bold" size="8.5" color="white">{escape(word)}</font>', ST["cell"]),
+                           Paragraph(f"<b>{escape(title)}</b>", ST["cell"])]],
+                         colWidths=[word_w, PAGE_W - 2 * MARGIN - word_w], hAlign="LEFT")
+            head.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, 0), colors.HexColor(SIGNAL_COLORS[level])),
+                                      ("LINEBELOW", (0, 0), (-1, -1), 0.8, colors.HexColor(SIGNAL_COLORS[level])),
+                                      ("LEFTPADDING", (0, 0), (-1, -1), 2.5 * mm), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                                      ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5)]))
+            out.append(KeepTogether([Spacer(1, 1.5 * mm), head, Spacer(1, 1.5 * mm),
+                                     *(Paragraph(fill(i, labels, lang, key), ST["warning"], bulletText="•") for i in items)]))
+        return out
+    if kind == "legal":   # publisher (dotted lines when empty), then name and text
+        rows = [[f"<b>{escape(name)}</b>", escape(value) or f'<font color="#B9B5AE">{"." * 90}</font>']
+                for name, value in zip(T[lang]["contact"], PUBLISHER.values())]
+        rows += [[f"<b>{escape(name)}</b>", fill(value, labels, lang, key)] for name, value in text]
+        return [grid(rows, (0.27, 0.73))]
+    if kind == "specs":   # name, value
+        return [grid([[f"<b>{escape(name)}</b>", fill(value, labels, lang, key)] for name, value in text], (0.3, 0.7))]
+    if kind == "chart":   # lead, table with its column titles, closing note
+        lead, titles, *rows, note = text
+        cells = [[f'<font color="#D9570F">{escape(t)}</font>' for t in titles],
+                 *([f"<b>{escape(row[0])}</b>", *(fill(c, labels, lang, key) for c in row[1:])] for row in rows)]
+        return [Paragraph(fill(lead, labels, lang, key), ST["body"]), grid(cells, (0.32, 0.32, 0.2, 0.16)),
+                Spacer(1, 2 * mm), Paragraph(fill(note, labels, lang, key), ST["body"])]
     if kind == "legend":
         if len(text) != len(MARKS):
             sys.exit(f"[{lang}] legend: {len(text)} texts for {len(MARKS)} marks")
@@ -416,19 +521,31 @@ def section_body(key: str, kind: str, text, shots: list, lang: str, labels: dict
                   for n, (title, body) in enumerate(text[1:], 1)),
                 *shots_row(shots, lang, shot_dir)]
     par = Paragraph(fill(text, labels, lang, key), ST["body"])
+    if kind == "phone":   # text over its screenshot on the left, the two steps on the phone on the right
+        phones = [screenshot(p, PHONE_W, 900 / 390) for p in portal_shots(lang, shot_dir)]
+        gap = 3 * mm
+        right = Table([phones], colWidths=[PHONE_W + 3 + gap, PHONE_W + 3], hAlign="LEFT")
+        right.setStyle(TableStyle([(f"{side}PADDING", (0, 0), (-1, -1), 0) for side in ("LEFT", "RIGHT", "TOP", "BOTTOM")]))
+        left = [par, Spacer(1, 2 * mm), *with_before(shots[0], ONE_SHOT_W, lang, shot_dir)]
+        return [side_by_side(left, right, 2 * (PHONE_W + 3) + gap), Spacer(1, 2)]
     if len(shots) == 1:   # text on the left, its screenshot on the right
-        return [side_by_side(par, screenshot(shot_dir / f"{lang}_{shots[0]}.png", ONE_SHOT_W), ONE_SHOT_W + 3), Spacer(1, 2)]
+        return [side_by_side(par, with_before(shots[0], ONE_SHOT_W, lang, shot_dir), ONE_SHOT_W + 3), Spacer(1, 2)]
     return [par, *shots_row(shots, lang, shot_dir)]
+
+
+def portal_shots(lang: str, shot_dir: Path) -> list:
+    """Captive portal: list of networks, then password."""
+    return [shot_dir / f"portal_{'fr' if lang in PORTAL_FR else 'en'}_{step}.png" for step in ("list", "password")]
 
 
 def shots_row(shots: list, lang: str, shot_dir: Path) -> list:
     """Two screenshots side by side (none: nothing)."""
     if not shots:
         return []
-    cells = [screenshot(shot_dir / f"{lang}_{s}.png", SHOT_W) for s in shots]
+    cells = [with_before(s, SHOT_W, lang, shot_dir) for s in shots]
     row = Table([cells], colWidths=[SHOT_W + 3 + 8 * mm, SHOT_W + 3], hAlign="LEFT")
     row.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                             ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+                             ("VALIGN", (0, 0), (-1, -1), "BOTTOM")]))
     return [Spacer(1, 3), row, Spacer(1, 4)]
 
 
@@ -441,6 +558,7 @@ def story(shot_dir: Path, version: str, date: str, pages: dict) -> list:
     labels = i18n_labels()
     missing = [f"{lang}_{shot}.png" for lang in ORDER for *_, shots in SECTIONS for shot in shots
                if not (shot_dir / f"{lang}_{shot}.png").exists()]
+    missing += sorted({p.name for lang in ORDER for p in portal_shots(lang, shot_dir) if not p.exists()})
     if missing:
         sys.exit("missing screenshots: " + ", ".join(missing))
     s = [Spacer(1, 22 * mm), Paragraph("Gaggenau Oven", ST["cover_t"]),
@@ -503,6 +621,9 @@ def main():
             xmp["xmp:CreateDate"] = iso
             xmp["xmp:ModifyDate"] = iso
             xmp["xmp:MetadataDate"] = iso
+        # The XMP toolkit name is a library default too
+        packet = pdf.Root.Metadata.read_bytes().replace(b'xmptk="pikepdf"', b'xmptk="ENENSYS"')
+        pdf.Root.Metadata = pdf.make_stream(packet, Type=pikepdf.Name.Metadata, Subtype=pikepdf.Name.XML)
         pdf.Root.PageMode = pikepdf.Name.UseOutlines
         pdf.save(out, linearize=True, fix_metadata_version=True, deterministic_id=False)
     tmp.unlink()
