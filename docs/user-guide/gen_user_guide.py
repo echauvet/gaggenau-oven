@@ -503,6 +503,9 @@ def main():
             xmp["xmp:CreateDate"] = iso
             xmp["xmp:ModifyDate"] = iso
             xmp["xmp:MetadataDate"] = iso
+        # The XMP toolkit name is a library default too
+        packet = pdf.Root.Metadata.read_bytes().replace(b'xmptk="pikepdf"', b'xmptk="ENENSYS"')
+        pdf.Root.Metadata = pdf.make_stream(packet, Type=pikepdf.Name.Metadata, Subtype=pikepdf.Name.XML)
         pdf.Root.PageMode = pikepdf.Name.UseOutlines
         pdf.save(out, linearize=True, fix_metadata_version=True, deterministic_id=False)
     tmp.unlink()

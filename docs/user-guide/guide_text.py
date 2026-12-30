@@ -47,7 +47,7 @@ T["en"] = {
         "The oven's original thermostat keeps the last word: the screen can stop the heating, but never heat above the temperature set on the oven knob.",
         "Without a timer, the oven heats until you touch {BTN_STOP}.",
         "Do not leave a working oven unattended. Before starting it remotely, make sure it is empty or holds only your dish.",
-        "The oven stays hot after it stops: the screen shows {STATE_COOLING} until it has cooled down.",
+        "The oven stays hot after it stops: the screen shows {STATE_COOLING} until it has cooled down to below 50 °C.",
     ]),
     "first": ("First power-up", [
         "The first time, or after a full reset, the screen guides you:",
@@ -114,7 +114,7 @@ T["als"] = {
         "Dr Originàlthermostat vum Ofe het s'letschte Wort: dr Bildschirm kànn d'Heizung àbstelle, àwer nie heisser heize àls àm Knopf vum Ofe iigstellt isch.",
         "Ohne Wecker heizt dr Ofe, bis Ihr {BTN_STOP} àlànge.",
         "Dr Ofe nie ellein lonn, wenn er heizt. Vor'm Stàrte üs dr Ferne lüeje, àss er läär isch oder nur s'Esse drin steht.",
-        "Dr Ofe blibt noch heiss, wenn er üs isch: dr Bildschirm zeigt {STATE_COOLING}, bis er àbkiehlt isch.",
+        "Dr Ofe blibt noch heiss, wenn er üs isch: dr Bildschirm zeigt {STATE_COOLING}, bis er unter 50 °C àbkiehlt isch.",
     ]),
     "first": ("S'erschte Iischàlte", [
         "Bim erschte Mol, oder wenn àlles zruckgsetzt worre isch, fiehrt Eich dr Bildschirm:",
@@ -181,7 +181,7 @@ T["fr"] = {
         "Le thermostat d'origine du four garde le dernier mot : l'écran peut couper la chauffe, mais jamais chauffer au-delà de la température réglée sur le bouton du four.",
         "Sans minuteur, le four chauffe jusqu'à ce que vous touchiez {BTN_STOP}.",
         "Ne laissez pas le four fonctionner sans surveillance. Avant un démarrage à distance, vérifiez qu'il est vide ou qu'il ne contient que votre plat.",
-        "Le four reste chaud après l'arrêt : l'écran affiche {STATE_COOLING} jusqu'à ce qu'il ait refroidi.",
+        "Le four reste chaud après l'arrêt : l'écran affiche {STATE_COOLING} jusqu'à ce qu'il ait refroidi à moins de 50 °C.",
     ]),
     "first": ("Première mise en marche", [
         "La première fois, ou après une réinitialisation complète, l'écran vous guide :",
@@ -248,7 +248,7 @@ T["de"] = {
         "Der Originalthermostat des Ofens hat das letzte Wort: Der Bildschirm kann die Heizung abschalten, aber nie über die am Drehknopf eingestellte Temperatur hinaus heizen.",
         "Ohne Timer heizt der Ofen, bis Sie {BTN_STOP} berühren.",
         "Lassen Sie den Ofen im Betrieb nicht unbeaufsichtigt. Prüfen Sie vor einem Start aus der Ferne, dass er leer ist oder nur Ihr Gericht enthält.",
-        "Der Ofen bleibt nach dem Ausschalten heiß: Der Bildschirm zeigt {STATE_COOLING}, bis er abgekühlt ist.",
+        "Der Ofen bleibt nach dem Ausschalten heiß: Der Bildschirm zeigt {STATE_COOLING}, bis er unter 50 °C abgekühlt ist.",
     ]),
     "first": ("Erste Inbetriebnahme", [
         "Beim ersten Mal oder nach einem vollständigen Zurücksetzen führt Sie der Bildschirm:",
@@ -315,7 +315,7 @@ T["es"] = {
         "El termostato original del horno tiene la última palabra: la pantalla puede cortar el calor, pero nunca calentar por encima de la temperatura marcada en el mando del horno.",
         "Sin temporizador, el horno calienta hasta que toque {BTN_STOP}.",
         "No deje el horno en marcha sin vigilancia. Antes de encenderlo a distancia, compruebe que está vacío o que solo contiene su plato.",
-        "El horno sigue caliente después de apagarse: la pantalla muestra {STATE_COOLING} hasta que se enfría.",
+        "El horno sigue caliente después de apagarse: la pantalla muestra {STATE_COOLING} hasta que baja de 50 °C.",
     ]),
     "first": ("Primera puesta en marcha", [
         "La primera vez, o tras un restablecimiento completo, la pantalla le guía:",
@@ -382,7 +382,7 @@ T["pt"] = {
         "O termóstato original do forno tem a última palavra: o ecrã pode cortar o aquecimento, mas nunca aquecer acima da temperatura marcada no botão do forno.",
         "Sem temporizador, o forno aquece até tocar em {BTN_STOP}.",
         "Não deixe o forno a funcionar sem vigilância. Antes de o ligar à distância, verifique se está vazio ou se só contém o seu prato.",
-        "O forno continua quente depois de se desligar: o ecrã mostra {STATE_COOLING} até arrefecer.",
+        "O forno continua quente depois de se desligar: o ecrã mostra {STATE_COOLING} até arrefecer abaixo de 50 °C.",
     ]),
     "first": ("Primeira utilização", [
         "Da primeira vez, ou depois de uma reposição completa, o ecrã indica-lhe o que fazer:",
@@ -449,7 +449,7 @@ T["it"] = {
         "Il termostato originale del forno ha l'ultima parola: lo schermo può spegnere il calore, ma mai scaldare oltre la temperatura impostata con la manopola del forno.",
         "Senza timer, il forno scalda finché non toccate {BTN_STOP}.",
         "Non lasciate il forno acceso incustodito. Prima di avviarlo a distanza, controllate che sia vuoto o che contenga solo il vostro piatto.",
-        "Il forno resta caldo dopo lo spegnimento: lo schermo mostra {STATE_COOLING} finché non si è raffreddato.",
+        "Il forno resta caldo dopo lo spegnimento: lo schermo mostra {STATE_COOLING} finché non scende sotto i 50 °C.",
     ]),
     "first": ("Prima accensione", [
         "La prima volta, o dopo un ripristino completo, lo schermo vi guida:",
@@ -516,7 +516,7 @@ T["hr"] = {
         "Izvorni termostat pećnice ima zadnju riječ: zaslon može isključiti grijanje, ali nikad grijati iznad temperature postavljene gumbom pećnice.",
         "Bez timera pećnica grije dok ne dodirnete {BTN_STOP}.",
         "Ne ostavljajte uključenu pećnicu bez nadzora. Prije pokretanja na daljinu provjerite je li prazna ili je u njoj samo vaše jelo.",
-        "Pećnica ostaje vruća i nakon isključivanja: zaslon prikazuje {STATE_COOLING} dok se ne ohladi.",
+        "Pećnica ostaje vruća i nakon isključivanja: zaslon prikazuje {STATE_COOLING} dok se ne ohladi ispod 50 °C.",
     ]),
     "first": ("Prvo uključivanje", [
         "Prvi put, ili nakon potpunog resetiranja, zaslon vas vodi:",
@@ -583,7 +583,7 @@ T["uk"] = {
         "Останнє слово за штатним термостатом духовки: екран може вимкнути нагрів, але ніколи не нагріє її вище за температуру, виставлену ручкою духовки.",
         "Без таймера духовка гріє, доки ви не торкнетеся {BTN_STOP}.",
         "Не залишайте ввімкнену духовку без нагляду. Перш ніж вмикати її дистанційно, переконайтеся, що вона порожня або що в ній лише ваша страва.",
-        "Після вимкнення духовка ще гаряча: екран показує {STATE_COOLING}, доки вона не охолоне.",
+        "Після вимкнення духовка ще гаряча: екран показує {STATE_COOLING}, доки вона не охолоне нижче 50 °C.",
     ]),
     "first": ("Перше ввімкнення", [
         "Уперше або після повного скидання екран підкаже вам, що робити:",
