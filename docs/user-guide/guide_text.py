@@ -94,6 +94,8 @@ T["en"] = {
             "Never leave the oven unattended while it is working. Before starting it remotely, make sure that it is empty or contains only your dish.",
             "Never store flammable objects in the oven. In the event of smoke, keep the door closed and disconnect the power supply.",
             "The oven remains hot after it has been switched off: the screen shows {STATE_COOLING} until the temperature falls below 50 °C.",
+            "The outer door glass can shatter through thermal shock, even when nobody touches it. Never put cold water, a damp cloth or a cold object on hot glass, and do not knock it.",
+            "If the glass is cracked, chipped or broken, switch off the oven, disconnect the power supply, let it cool and have the glass replaced before using it again.",
         ]),
         (1, "Children and vulnerable persons", [
             "This appliance may be used by children aged 8 years and over and by persons with reduced physical, sensory or mental capabilities, or lacking experience and knowledge, only if they are supervised or have been instructed in its safe use and understand the hazards involved.",
@@ -227,6 +229,8 @@ T["als"] = {
             "Lonn dr Ofe nie ohne Ufsicht, wenn er heizt. Vor eme Stàrt üs dr Ferne lüeje Ihr bitte, àss er läär isch oder nur Eier Esse drin steht.",
             "Nie brennbàri Sàche im Ofe ufhewe. Wenn's raucht, d'Dier züelonn un dr Strom àbstelle.",
             "Dr Ofe blibt noh'm Àbstelle noch heiss: dr Bildschirm zeigt {STATE_COOLING}, bis d'Temperatür unter 50 °C isch.",
+            "S'üssere Glàs vun dr Dier kànn dürich e Temperatürschock verspringe, àu wenn's niemets àlängt. Nie kàlt Wàsser, e fiechter Lumpe oder ebbs Kàltes uf's heisse Glàs màche, un nit drànschlawe.",
+            "Wenn's Glàs e Riss het oder kàputt isch: dr Ofe un dr Strom àbstelle, àbkiehle lonn un s'Glàs üswechsle lonn, vor dàss Ihr ne widder brüche.",
         ]),
         (1, "Kinder un schutzbedirftigi Mensche", [
             "Kinder àb 8 Johr un Mensche mit weniger körperliche, sensorische oder geischtige Fähigkeite, oder ohne Erfàhrung un Wisse, derfe s'Gerät nur brüche, wenn ebber ufpàsst oder ne dr sicher Gebrüch erklärt het un se d'Gfohre verstehn.",
@@ -360,6 +364,8 @@ T["fr"] = {
             "Ne laissez jamais le four fonctionner sans surveillance. Avant tout démarrage à distance, assurez-vous qu'il est vide ou qu'il ne contient que votre plat.",
             "Ne rangez jamais d'objets inflammables dans le four. En cas de fumée, gardez la porte fermée et coupez l'alimentation.",
             "Le four demeure chaud après l'arrêt : l'écran affiche {STATE_COOLING} jusqu'à ce que la température soit descendue au-dessous de 50 °C.",
+            "La vitre extérieure de la porte peut éclater par choc thermique, même sans que personne n'y touche. Ne posez jamais d'eau froide, de linge humide ni d'objet froid sur la vitre chaude, et ne la heurtez pas.",
+            "Si la vitre est fissurée, ébréchée ou brisée, arrêtez le four, coupez l'alimentation, laissez refroidir et faites remplacer la vitre avant toute nouvelle utilisation.",
         ]),
         (1, "Enfants et personnes vulnérables", [
             "Cet appareil peut être utilisé par des enfants à partir de 8 ans et par des personnes ayant des capacités physiques, sensorielles ou mentales réduites, ou dénuées d'expérience et de connaissances, uniquement si elles sont surveillées ou ont été formées à son utilisation en toute sécurité et en comprennent les dangers.",
@@ -493,6 +499,8 @@ T["de"] = {
             "Lassen Sie den Ofen im Betrieb niemals unbeaufsichtigt. Vergewissern Sie sich vor jedem Start aus der Ferne, dass er leer ist oder nur Ihr Gericht enthält.",
             "Bewahren Sie niemals brennbare Gegenstände im Ofen auf. Halten Sie bei Rauch die Tür geschlossen und schalten Sie den Strom ab.",
             "Der Ofen bleibt nach dem Ausschalten heiß: Der Bildschirm zeigt {STATE_COOLING}, bis die Temperatur unter 50 °C gesunken ist.",
+            "Das äußere Türglas kann durch einen Temperaturschock zerspringen, auch ohne Berührung. Bringen Sie niemals kaltes Wasser, ein feuchtes Tuch oder einen kalten Gegenstand auf das heiße Glas und stoßen Sie nicht dagegen.",
+            "Ist das Glas gerissen, abgesplittert oder zerbrochen, schalten Sie den Ofen und den Strom ab, lassen Sie ihn abkühlen und das Glas vor der nächsten Benutzung ersetzen.",
         ]),
         (1, "Kinder und schutzbedürftige Personen", [
             "Dieses Gerät kann von Kindern ab 8 Jahren sowie von Personen mit verringerten physischen, sensorischen oder mentalen Fähigkeiten oder Mangel an Erfahrung und Wissen benutzt werden, wenn sie beaufsichtigt oder bezüglich des sicheren Gebrauchs unterwiesen wurden und die daraus resultierenden Gefahren verstehen.",
@@ -626,6 +634,8 @@ T["es"] = {
             "No deje nunca el horno en marcha sin vigilancia. Antes de encenderlo a distancia, asegúrese de que está vacío o de que solo contiene su plato.",
             "No guarde nunca objetos inflamables en el horno. En caso de humo, mantenga la puerta cerrada y corte la alimentación.",
             "El horno permanece caliente después de apagarse: la pantalla muestra {STATE_COOLING} hasta que la temperatura desciende por debajo de 50 °C.",
+            "El cristal exterior de la puerta puede estallar por choque térmico, incluso sin que nadie lo toque. No ponga nunca agua fría, un paño húmedo ni un objeto frío sobre el cristal caliente, y no lo golpee.",
+            "Si el cristal está agrietado, desportillado o roto, apague el horno, corte la alimentación, deje que se enfríe y haga sustituir el cristal antes de volver a utilizarlo.",
         ]),
         (1, "Niños y personas vulnerables", [
             "Este aparato pueden utilizarlo niños a partir de 8 años y personas con capacidades físicas, sensoriales o mentales reducidas, o con falta de experiencia y conocimientos, solo si están supervisados o han recibido formación sobre su uso seguro y comprenden los peligros que implica.",
@@ -759,6 +769,8 @@ T["pt"] = {
             "Nunca deixe o forno a funcionar sem vigilância. Antes de o ligar à distância, certifique-se de que está vazio ou de que só contém o seu prato.",
             "Nunca guarde objetos inflamáveis no forno. Em caso de fumo, mantenha a porta fechada e corte a alimentação.",
             "O forno permanece quente depois de se desligar: o ecrã mostra {STATE_COOLING} até a temperatura descer abaixo de 50 °C.",
+            "O vidro exterior da porta pode estilhaçar por choque térmico, mesmo sem ninguém lhe tocar. Nunca ponha água fria, um pano húmido ou um objeto frio sobre o vidro quente, nem lhe bata.",
+            "Se o vidro estiver rachado, lascado ou partido, desligue o forno, corte a alimentação, deixe arrefecer e mande substituir o vidro antes de voltar a utilizá-lo.",
         ]),
         (1, "Crianças e pessoas vulneráveis", [
             "Este aparelho pode ser utilizado por crianças a partir dos 8 anos e por pessoas com capacidades físicas, sensoriais ou mentais reduzidas, ou com falta de experiência e conhecimentos, apenas se forem supervisionadas ou tiverem recebido instruções sobre a sua utilização segura e compreenderem os perigos envolvidos.",
@@ -892,6 +904,8 @@ T["it"] = {
             "Non lasciate mai il forno in funzione senza sorveglianza. Prima di avviarlo a distanza, assicuratevi che sia vuoto o che contenga solo la vostra pietanza.",
             "Non riponete mai oggetti infiammabili nel forno. In caso di fumo, tenete chiusa la porta e staccate l'alimentazione.",
             "Il forno rimane caldo dopo lo spegnimento: lo schermo mostra {STATE_COOLING} finché la temperatura non scende sotto 50 °C.",
+            "Il vetro esterno della porta può frantumarsi per shock termico, anche senza che nessuno lo tocchi. Non mettete mai acqua fredda, un panno umido o un oggetto freddo sul vetro caldo e non urtatelo.",
+            "Se il vetro è incrinato, scheggiato o rotto, spegnete il forno, staccate l'alimentazione, lasciate raffreddare e fate sostituire il vetro prima di usarlo di nuovo.",
         ]),
         (1, "Bambini e persone vulnerabili", [
             "Questo apparecchio può essere utilizzato da bambini a partire da 8 anni e da persone con ridotte capacità fisiche, sensoriali o mentali, o prive di esperienza e conoscenza, solo se sorvegliati o istruiti sull'uso sicuro dell'apparecchio e consapevoli dei pericoli che ne derivano.",
@@ -1025,6 +1039,8 @@ T["hr"] = {
             "Nikad ne ostavljajte uključenu pećnicu bez nadzora. Prije pokretanja na daljinu uvjerite se da je prazna ili da je u njoj samo vaše jelo.",
             "Nikad ne držite zapaljive predmete u pećnici. U slučaju dima ostavite vrata zatvorena i isključite napajanje.",
             "Pećnica ostaje vruća i nakon isključivanja: zaslon prikazuje {STATE_COOLING} dok se temperatura ne spusti ispod 50 °C.",
+            "Vanjsko staklo vrata može prsnuti zbog toplinskog šoka, čak i kad ga nitko ne dodiruje. Na vruće staklo nikad ne stavljajte hladnu vodu, vlažnu krpu ni hladan predmet i ne udarajte ga.",
+            "Ako je staklo napuklo, okrhnuto ili razbijeno, isključite pećnicu i napajanje, pustite da se ohladi i dajte zamijeniti staklo prije ponovne uporabe.",
         ]),
         (1, "Djeca i ranjive osobe", [
             "Ovaj uređaj smiju upotrebljavati djeca od navršenih 8 godina i osobe smanjenih tjelesnih, osjetilnih ili mentalnih sposobnosti, ili bez iskustva i znanja, samo ako su pod nadzorom ili su poučene o sigurnoj uporabi uređaja i razumiju opasnosti koje iz nje proizlaze.",
@@ -1158,6 +1174,8 @@ T["uk"] = {
             "Ніколи не залишайте ввімкнену духовку без нагляду. Перш ніж вмикати її дистанційно, переконайтеся, що вона порожня або що в ній лише ваша страва.",
             "Ніколи не зберігайте в духовці займисті предмети. У разі появи диму тримайте дверцята зачиненими й вимкніть живлення.",
             "Після вимкнення духовка лишається гарячою: екран показує {STATE_COOLING}, доки температура не опуститься нижче 50 °C.",
+            "Зовнішнє скло дверцят може розлетітися від теплового удару, навіть якщо його ніхто не торкається. Ніколи не лийте на гаряче скло холодну воду, не кладіть на нього вологу ганчірку чи холодний предмет і не вдаряйте його.",
+            "Якщо скло тріснуло, відкололося або розбилося, вимкніть духовку й живлення, дайте їй охолонути та замініть скло у фахівця, перш ніж користуватися нею знову.",
         ]),
         (1, "Діти та вразливі особи", [
             "Цим приладом можуть користуватися діти віком від 8 років і особи з обмеженими фізичними, сенсорними чи розумовими здібностями або без досвіду та знань, лише якщо вони перебувають під наглядом або навчені безпечному користуванню приладом і розуміють пов'язані з цим небезпеки.",
