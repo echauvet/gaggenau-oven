@@ -125,6 +125,40 @@ class McpSafetyTests(unittest.TestCase):
         self.assertIsNone(oven_instance.client)
 
 
+class SchemaTests(unittest.TestCase):
+    """The tools must stay readable by Claude, Gemini and Mistral: plain types
+    only, everything described, and hints on what changes the oven."""
+
+    def setUp(self):
+        self.tools = {t.name: t for t in asyncio.run(oven_mcp.mcp.list_tools())}
+
+    def test_arguments_are_plain_types_with_a_description(self):
+        for tool in self.tools.values():
+            self.assertRegex(tool.name, r"^[a-z][a-z_]{0,39}$")
+            self.assertTrue(tool.description)
+            for name, arg in tool.inputSchema["properties"].items():
+                with self.subTest(tool=tool.name, argument=name):
+                    self.assertIn(arg.get("type"), ("string", "number", "integer", "boolean"))
+                    self.assertTrue(arg.get("description"))
+                    self.assertIsNotNone(arg.get("default", ""))
+
+    def test_only_the_reading_tools_are_marked_read_only(self):
+        read_only = {n for n, t in self.tools.items() if t.annotations.readOnlyHint}
+        self.assertEqual(read_only, {"oven_status", "list_entities"})
+        for name in ("start_oven", "set_elements", "set_entity"):
+            self.assertTrue(self.tools[name].annotations.destructiveHint)
+
+    def test_a_null_optional_argument_still_means_unchanged(self):
+        original, oven_mcp.oven = oven_mcp.oven, FakeOven()
+        try:
+            asyncio.run(oven_mcp.mcp.call_tool("set_elements", {"bottom": None, "grill": None}))
+            self.assertIs(oven_mcp.oven.values["Bottom heat"], False)
+            with self.assertRaises(ValueError):
+                asyncio.run(oven_mcp.set_elements(bottom=True, grill=True, confirm=True))
+        finally:
+            oven_mcp.oven = original
+
+
 class NotifyTests(unittest.TestCase):
     def setUp(self):
         self.calls = []
