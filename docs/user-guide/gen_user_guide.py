@@ -32,13 +32,14 @@ from reportlab.platypus import (BaseDocTemplate, DocIf, Flowable, Frame, HRFlowa
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+import appendix  # noqa: E402
 from exploded import PARTS, Exploded  # noqa: E402
 from guide_text import I18N_ORDER, LABELS, ORDER, PUBLISHER, SECTIONS, SIGNALS, T  # noqa: E402
 
 TITLE = "Gaggenau EB 838 – User Guide"
 AUTHOR = "ENENSYS Technologies"
-SUBJECT = "User guide of the Gaggenau EB 838 oven touch-screen controller, in nine languages"
-KEYWORDS = ("Gaggenau, EB 838, oven, touch screen, ESPHome, user guide, Bluetooth probe, Home Assistant, "
+SUBJECT = "User guide of the Gaggenau EB 838 oven touch-screen controller, in nine languages, with exploded views and parts list"
+KEYWORDS = ("Gaggenau, EB 838, oven, touch screen, ESPHome, user guide, exploded views, parts list, Bluetooth probe, Home Assistant, "
             "English, Elsässisch, Français, Deutsch, Español, Português, Italiano, Hrvatski, Українська")
 ACCENT = colors.HexColor("#D9570F")       # copper of the screen, darker to be read on white
 LINK = 'color="#1C1C1E" underline="1" ucolor="#B9B5AE" uwidth="0.5"'   # links in the text: discreet, a thin grey line
@@ -219,13 +220,13 @@ class Contents(Flowable):
 class ChapterList(Contents):
     """Every chapter of every language on one page, each line opens its chapter."""
 
-    ROW_H, HEAD_H = 3.25 * mm, 7.6 * mm
+    ROW_H, HEAD_H, APPENDIX_H = 3.12 * mm, 7.6 * mm, 9 * mm
 
     def wrap(self, avail_w, _avail_h):
         self.col_w = (avail_w - (self.COLS - 1) * self.GAP) / self.COLS
         self.block_h = self.HEAD_H + len(SECTIONS) * self.ROW_H
         rows = -(-len(ORDER) // self.COLS)
-        self.width, self.height = avail_w, rows * self.block_h + (rows - 1) * self.GAP
+        self.width, self.height = avail_w, rows * self.block_h + (rows - 1) * self.GAP + self.APPENDIX_H
         return self.width, self.height
 
     def line(self, x, y, text, key, font, size, color):
@@ -251,6 +252,10 @@ class ChapterList(Contents):
             c.line(x, y - 2 * mm, x + self.col_w, y - 2 * mm)
             for n, (key, _kind, _shots) in enumerate(SECTIONS):
                 self.line(x, y - self.HEAD_H + 1.2 * mm - n * self.ROW_H, T[lang][key][0], f"{lang}_{key}", "Body", 7.4, SILVER)
+        self.line(0, 1 * mm, "Appendix", "lang_appendix", "Body-Light", 14, colors.white)
+        c.setFillColor(SILVER)
+        c.setFont("Body", 7.4)
+        c.drawString(self.col_w + self.GAP, 1 * mm, f"{appendix.TITLE} (English)")
 
 
 class LanguageTiles(Contents):
@@ -353,7 +358,7 @@ class Guide(BaseDocTemplate):
             self.pages[flowable.key] = self.page
             if flowable.key.startswith("lang_"):
                 self.header = flowable.text
-                self.contents = T[flowable.key.removeprefix("lang_")]["contents"]
+                self.contents = T.get(flowable.key.removeprefix("lang_"), T["en"])["contents"]   # appendix: in English
 
 
 def screenshot(path: Path, width: float, ratio: float = 320 / 480) -> Table:
@@ -564,6 +569,16 @@ def recto():
     return [PageBreak(), DocIf("doc.page % 2 == 0", [PageBreak()])]
 
 
+def part(name: str, key: str, title: str, subtitle: str, intro: str) -> list:
+    """Start of a language or of the appendix, on the black band"""
+    return [Anchor(0, name, key),
+            Table([[[Paragraph(escape(title), ST["h1"]), Paragraph(escape(subtitle), ST["h1sub"]),
+                     Paragraph(escape(intro), ST["intro"])]]], colWidths=[PAGE_W - 2 * MARGIN],
+                  rowHeights=[BAND_H - 24 * mm + 6 * mm],   # the frame starts 24 mm under the edge
+                  style=[("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                         ("TOPPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP")])]
+
+
 def story(shot_dir: Path, version: str, date: str, pages: dict) -> list:
     labels = i18n_labels()
     missing = [f"{lang}_{shot}.png" for lang in ORDER for *_, shots in SECTIONS for shot in shots
@@ -586,17 +601,16 @@ def story(shot_dir: Path, version: str, date: str, pages: dict) -> list:
     for lang in ORDER:
         t = T[lang]
         s += recto()
-        s += [Anchor(0, f"{t['lang']} — {t['title']}", f"lang_{lang}"),
-              Table([[[Paragraph(escape(t["lang"]), ST["h1"]), Paragraph(escape(t["title"]), ST["h1sub"]),
-                       Paragraph(escape(t["intro"]), ST["intro"])]]], colWidths=[PAGE_W - 2 * MARGIN],
-                    rowHeights=[BAND_H - 24 * mm + 6 * mm],   # the frame starts 24 mm under the edge
-                    style=[("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                           ("TOPPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP")])]
+        s += part(f"{t['lang']} — {t['title']}", f"lang_{lang}", t["lang"], t["title"], t["intro"])
         for key, kind, shots in SECTIONS:
             heading, text = t[key]
             s.append(KeepTogether([Spacer(1, 3 * mm), Anchor(1, heading, f"{lang}_{key}"),
                                    Paragraph(escape(heading), ST["h2"]),
                                    *section_body(key, kind, text, shots, lang, labels[lang], shot_dir)]))
+    s += recto()
+    s += part(f"Appendix — {appendix.TITLE}", "lang_appendix", "Appendix", appendix.TITLE, appendix.INTRO)
+    s += appendix.pages(ST, PAGE_W - 2 * MARGIN,
+                        lambda text, key: [Anchor(1, text, key), Paragraph(text, ST["h2"])])
     return s
 
 
