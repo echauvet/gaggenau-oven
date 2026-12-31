@@ -1,10 +1,12 @@
-"""Draws the oven of the guide's cover: cover.jpg, used by gen_user_guide.py.
+"""Draws the cover picture of the user guide: the oven cooking, its screen in English.
 
     python docs/user-guide/gen_cover.py
 
-An illustration, not the exact look of the EB 838: built-in oven, lit cavity, original knob and
-the real main screen (screenshots/en_main.png) in the panel. No brand logo: independent project.
-Needs Pillow only. The background is the black of the cover page, so that the picture has no edge.
+Seen exactly from the front. Metal and printed glass are drawn, the rest comes from photos of the oven (see README.md):
+  front.webp   closed oven: symbols, red light, lamp and light on the door
+  inside.webp  open oven, same scale, seen here behind the printed glass of the door
+  roast.webp   roast bird
+The touch screen (screenshots/en_main.png) takes the place of the clock, behind the 3 mm glass of the panel.
 """
 import math
 from pathlib import Path
@@ -13,57 +15,56 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 W, H = 2000, 1640            # full width of the page; the oven has the width of the text (margins of 190 px)
-K = 2                        # drawn twice as large, then reduced: smooth edges
+LEFT, TOP = 190, 57          # position of the oven on the page
 PAGE = (11, 11, 12)          # BLACK of gen_user_guide.py
-OVEN = (190, 40, 1810, 1560)
-DOOR_Y = 336                 # panel above, door below
-GLASS = (300, 545, 1700, 1440)
-BACK = (520, 665, 1480, 1265)   # back wall of the cavity, seen through the glass
+SMOOTH = 3                   # masks are drawn larger, then reduced: smooth edges
+# In pixels of front.webp
+WINDOW = (135, 25, 381, 189)        # clear window of the panel, where the timer was: 3:2, like the screen
+GLASS_MM = 8                        # thickness of the front glass (3 mm) at this scale
+FLARE = (430, 40)                   # center of the flare on the glass
+SYMBOL = (968, 88, 1052, 122)       # bottom heat
+INSIDE = (190, 420)                 # position of inside.webp
+OPENING = (212, 442, 1378, 1306)    # cavity
+TRAY_Y = 891                        # front edge of the baking tray
+DOOR = (16, 267, 1573, 1509)         # printed glass of the door
+HOT = (255, 112, 34)                # orange of everything that heats: element, symbol
+PRINT = 208                         # grey level of the white print, panel and door
+HOLE = 98                           # and of its holes
+WHITE = (1.0, 0.995, 0.98)           # white of the oven, very slightly warm
+PITCH = 5.5                         # of the printed pattern, measured on the panel
+PLATE = [(222, 540), (480, 632), (480, 1020), (222, 1228)]     # left catalytic plate, once face on
+MIDDLE = 795                        # of the cavity
+ROAST_SEEN = 0.23                   # how much of the roast shows through the print
+SEEN = 0.13                         # and of the cavity
+BACK_SHIFT = 45                     # sideways offset of the back wall on inside.webp
+LAMP = (725, 446, 863, 507)         # lamp, lit, in front.webp
+LAMP_OFF = (722, 478, 914, 588)     # the same one switched off, in inside.webp: hidden
+# Bottom heating element, followed on the photo (inside.webp x 1.5, from y 360)
+ELEMENT = [(955, 383), (935, 395), (700, 400), (620, 396), (590, 410), (430, 575), (435, 600), (480, 620), (560, 618), (600, 600),
+           (690, 440), (715, 420), (780, 415), (835, 418), (855, 432), (850, 460), (785, 585), (790, 610), (820, 624), (940, 628),
+           (1060, 622), (1095, 610), (1100, 590), (1090, 500), (1085, 440), (1095, 418), (1160, 415), (1215, 420), (1230, 440),
+           (1255, 570), (1280, 600), (1340, 615), (1410, 612), (1445, 600), (1440, 570), (1365, 420), (1340, 398), (1250, 394),
+           (1040, 398), (1015, 385)]
 
 
-def box(b):
-    return [v * K for v in b]
-
-
-def layer(color=(0, 0, 0, 0)):
-    return Image.new("RGBA", (W * K, H * K), color)
-
-
-def mask(shape, b, radius=0, blur=0):
-    m = Image.new("L", (W * K, H * K), 0)
-    d = ImageDraw.Draw(m)
+def mask(size, shape, points, width=0, radius=0, blur=0):
+    big = Image.new("L", (size[0] * SMOOTH, size[1] * SMOOTH), 0)
+    d = ImageDraw.Draw(big)
+    pts = [(x * SMOOTH, y * SMOOTH) for x, y in points]
     if shape == "round":
-        d.rounded_rectangle(box(b), radius * K, fill=255)
+        d.rounded_rectangle(pts, radius * SMOOTH, fill=255)
     elif shape == "ellipse":
-        d.ellipse(box(b), fill=255)
+        d.ellipse(pts, fill=255)
+    elif shape == "line":
+        d.line(pts, fill=255, width=round(width * SMOOTH), joint="curve")
     else:
-        d.polygon([(x * K, y * K) for x, y in b], fill=255)
-    return m.filter(ImageFilter.GaussianBlur(blur * K)) if blur else m
+        d.polygon(pts, fill=255)
+    m = big.resize(size, Image.Resampling.LANCZOS)
+    return m.filter(ImageFilter.GaussianBlur(blur)) if blur else m
 
 
-def gradient(b, stops, horizontal=False):
-    """Full-size picture with a gradient over the box: stops = [(0..1, (r, g, b)), ...]"""
-    x0, y0, x1, y1 = box(b)
-    n = (x1 - x0) if horizontal else (y1 - y0)
-    line = Image.new("RGB", (n, 1))
-    for i in range(n):
-        t = i / (n - 1)
-        for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
-            if t <= t1:
-                f = (t - t0) / (t1 - t0)
-                line.putpixel((i, 0), tuple(round(a + (z - a) * f) for a, z in zip(c0, c1)))
-                break
-    out = Image.new("RGB", (W * K, H * K))
-    strip = line if horizontal else line.transpose(Image.Transpose.ROTATE_270)
-    # + 1: the shapes of Pillow include their last pixel
-    out.paste(strip.resize((x1 - x0 + 1, y1 - y0 + 1)), (x0, y0))
-    return out
-
-
-def brushed(img, amount=0.16):
-    """Horizontal brushing of the steel"""
-    noise = Image.effect_noise((W // 40, H * K), 45).resize((W * K, H * K), Image.Resampling.BICUBIC).convert("RGB")
-    return Image.blend(img, ImageChops.overlay(img, noise), amount)
+def corners(b):
+    return [(b[0], b[1]), (b[2], b[3])]
 
 
 def light(img, m, color, strength):
@@ -76,122 +77,250 @@ def shade(img, m, strength, color=(0, 0, 0)):
     return Image.composite(Image.blend(img, Image.new("RGB", img.size, color), strength), img, m)
 
 
-def lines(img, segments, color, width, blur=0):
-    lay = layer()
-    d = ImageDraw.Draw(lay)
-    for seg in segments:
-        d.line([(x * K, y * K) for x, y in seg], fill=color, width=round(width * K), joint="curve")
-    if blur:
-        lay = lay.filter(ImageFilter.GaussianBlur(blur * K))
-    img.paste(lay, (0, 0), lay)
+def face_on(img):
+    """The open oven was photographed a little from the left: its back wall is brought back to the middle,
+    the front staying in place, and the racks made level"""
+    x0, y0, x1, y1 = OPENING
+    middle = (x0 + x1) / 2
+
+    def source(x, y):
+        sx = x
+        for _ in range(4):                 # depth of the point: 0 at the front, 1 on the back wall
+            depth = min((sx - x0) / 320, (x1 - sx) / 228, (y - y0) / 130, (y1 - y) / 276, 1)
+            sx = x + BACK_SHIFT * max(0, depth)
+        return sx, y - (x - middle) * 0.0085 * min(1, max(0, (y - 600) / 350))
+    step, mesh = 12, []
+    for y in range(0, img.height, step):
+        for x in range(0, img.width, step):
+            r, b = min(x + step, img.width), min(y + step, img.height)
+            mesh.append(((x, y, r, b), sum((source(*q) for q in ((x, y), (x, b), (r, b), (r, y))), ())))
+    return img.transform(img.size, Image.Transform.MESH, mesh, Image.Resampling.BICUBIC)
+
+
+def cavity(front):
+    """Inside of the oven while cooking: lamp on, bottom element hot, roast on the tray"""
+    size = front.size
+    img = Image.new("RGB", size)
+    photo = Image.open(HERE / "inside.webp").convert("RGB")
+    photo = photo.point([round(255 * (i / 255) ** 0.62) for i in range(256)] * 3)     # lit by its lamp
+    img.paste(photo, INSIDE)
+    x0, y0, x1, y1 = LAMP_OFF
+    ceiling = img.crop((524, y0, 524 + x1 - x0, y1))       # its neighbor, at the same height
+    img.paste(ceiling, (x0, y0), mask(ceiling.size, "round", [(8, 8), (ceiling.width - 8, ceiling.height - 8)], radius=8, blur=4))
+    path = [(190 + x / 1.5, 780 + y / 1.5) for x, y in ELEMENT]
+    for _ in range(3):       # corners rounded by cutting them, again and again
+        path = path[:1] + [(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k) for a, b in zip(path, path[1:]) for k in (0.25, 0.75)] + path[-1:]
+    element = face_on(mask(size, "line", path, 6.5))
+    x, y = (LAMP[0] + LAMP[2]) / 2, LAMP[3]
+    img = light(img, mask(size, "ellipse", [(x - 420, y - 130), (x + 420, y + 420)], blur=110), (255, 252, 244), 0.42)
+    img = face_on(img)
+    empty = img.copy()
+    # roast, behind the front edge of the tray
+    bird = Image.open(HERE / "roast.webp").convert("RGBA")
+    bird = bird.resize((620, round(bird.height * 620 / bird.width)), Image.Resampling.LANCZOS)
+    bx, by = 795 - bird.width // 2, TRAY_Y + 16 - bird.height
+    alpha = Image.new("L", size, 0)
+    alpha.paste(bird.getchannel("A"), (bx, by))
+    img = shade(img, mask(size, "ellipse", [(bx - 10, TRAY_Y - 34), (bx + bird.width + 10, TRAY_Y + 12)], blur=9), 0.75)
+    alpha.paste(0, (0, TRAY_Y, size[0], size[1]))
+    lit = Image.new("RGB", size)
+    lit.paste(bird.convert("RGB"), (bx, by))
+    lit = shade(lit, mask(size, "ellipse", [(bx - 60, TRAY_Y - 70), (bx + bird.width + 60, TRAY_Y + 60)], blur=24), 0.45, (30, 12, 4))
+    img.paste(lit, (0, 0), alpha)
+    return empty, img, alpha, element
+
+
+def holes(size):
+    """Fine staggered holes of the white print, same pitch as on the control panel"""
+    n = 4                                            # drawn larger, then reduced
+    tile = Image.new("L", (11 * n, 11 * n), 0)       # two pitches wide
+    d = ImageDraw.Draw(tile)
+    for i in range(-1, 6):
+        for j in range(-1, 6):
+            if (i + j) % 2 == 0:
+                x, y, r = i * PITCH / 2 * n, j * PITCH / 2 * n, 1.25 * n
+                d.ellipse((x - r, y - r, x + r, y + r), fill=255)
+    tile = tile.resize((11, 11), Image.Resampling.BOX)
+    m = Image.new("L", size)
+    m.paste(tile, (0, 0))
+    done = 11
+    while done < size[0]:                            # doubled each time
+        m.paste(m.crop((0, 0, done, 11)), (done, 0))
+        done *= 2
+    done = 11
+    while done < size[1]:
+        m.paste(m.crop((0, 0, size[0], done)), (0, done))
+        done *= 2
+    return m
+
+
+def door(front):
+    """Door while cooking. The light is the one of the photo: the lit cavity glows softly through the white print,
+    brighter than the rest of the door and without a sharp edge; only the metal, the roast and the element stand out"""
+    size = front.size
+    x0, y0, x1, y1 = DOOR
+    a, b, c, d = LAMP
+    # light on the glass: the photo without its lamp nor any detail
+    glass = front.crop(DOOR)
+    spare = (a - 260 - x0, b - 30 - y0, c - 200 - x0, d + 30 - y0)
+    piece = glass.crop(spare)
+    glass.paste(piece, (a - 30 - x0, b - 30 - y0), mask(piece.size, "round", [(8, 8), (piece.width - 8, piece.height - 8)], radius=8, blur=5))
+    sheet = front.copy()
+    sheet.paste(glass.filter(ImageFilter.GaussianBlur(38)), (x0, y0))
+    opening = mask(size, "round", corners(OPENING), radius=80, blur=26)
+    plain = sheet.copy()          # around the cavity: the plain print, a little darker towards the bottom
+    metal(plain, DOOR, [(0, PRINT - 30), (0.5, PRINT - 26), (1, PRINT - 34)])
+    x, y, z, w = OPENING
+    sheet = Image.composite(sheet, plain, mask(size, "round", [(x + 40, y + 40), (z - 40, w - 40)], radius=120, blur=60))
+    sheet = light(sheet, mask(size, "ellipse", [(330, 560), (1260, 1330)], blur=130), (255, 246, 232), 0.78)
+    # details of the cavity: only their contrast goes through the print
+    empty, full, roast, element = cavity(front)
+    empty = empty.convert("L").convert("RGB")           # the same neutral metal as outside
+    # real tones of the cavity: anthracite enamel, shining chrome, and black catalytic plates on both sides
+    enamel = empty.point([round(16 + 239 * (i / 255) ** 1.75) for i in range(256)] * 3)
+    enamel = light(enamel, mask(size, "ellipse", [(400, 430), (1190, 1000)], blur=130), (255, 253, 248), 0.24)     # lit by the lamp
+    black = empty.point([min(255, round(10 + 270 * (i / 255) ** 2.5)) for i in range(256)] * 3)
+    plates = Image.new("L", size, 0)
+    for quad in (PLATE, [(2 * MIDDLE - x, y) for x, y in PLATE]):
+        plates = ImageChops.lighter(plates, mask(size, "poly", quad, blur=1.5))
+    tray = mask(size, "poly", [(478, 838), (1112, 838), (1300, 889), (1262, 930), (330, 930), (290, 889)], blur=2)
+    bar = mask(size, "poly", [(255, 953), (1335, 953), (1335, 972), (255, 972)], blur=2)
+    plates = ImageChops.subtract(plates, ImageChops.lighter(tray, bar))      # they stand in front of the plates
+    enamel = Image.composite(black, enamel, plates)
+    x, y, z, w = OPENING
+    soft = mask(size, "round", [(x + 20, y + 20), (z - 20, w - 20)], radius=60, blur=20)
+    plain = sheet                       # the roast hides what is behind it
+    sheet = Image.composite(Image.blend(sheet, enamel, SEEN), sheet, soft)
+    spark = empty.convert("L").point(lambda v: max(0, min(255, (v - 165) * 4)))
+    sheet = light(sheet, ImageChops.multiply(ImageChops.multiply(spark, plates), soft), (255, 252, 244), 0.6)
+    # shadow of the roast on the tray
+    sheet = shade(sheet, mask(size, "ellipse", [(490, TRAY_Y - 30), (1100, TRAY_Y + 4)], blur=12), 0.2)
+    sheet = Image.composite(Image.blend(plain, full, ROAST_SEEN), sheet, roast)
+    # what gives light: hot element, lamp
+    element = ImageChops.subtract(element, roast)
+    sheet = light(sheet, element.filter(ImageFilter.GaussianBlur(26)).point(lambda v: min(255, v * 6)), HOT, 0.4)
+    sheet = shade(sheet, element.filter(ImageFilter.GaussianBlur(14)).point(lambda v: min(255, v * 4)), 0.13, HOT)
+    sheet = Image.composite(Image.blend(sheet, Image.new("RGB", size, HOT), 0.2), sheet, element.filter(ImageFilter.GaussianBlur(1.2)))
+    core = element.filter(ImageFilter.GaussianBlur(1.6)).point(lambda v: max(0, v - 150) * 2)
+    sheet = Image.composite(Image.blend(sheet, Image.new("RGB", size, (255, 206, 150)), 0.12), sheet, core)      # brighter in the middle
+    lamp = [(a, b + 1), (c, b + 1), (c - 3, b + 34), (c - 12, b + 50), (c - 32, d - 1), (a + 32, d - 1), (a + 12, b + 50), (a + 3, b + 34)]
+    sheet = light(sheet, mask(size, "ellipse", [(a - 50, b - 25), (c + 50, d + 50)], blur=28), (255, 253, 248), 0.4)
+    bulb = front.filter(ImageFilter.GaussianBlur(2.2)).point([min(255, max(0, round(250 + (i - 236) * 1.9))) for i in range(256)] * 3)
+    sheet = Image.composite(bulb, sheet, mask(size, "poly", lamp, blur=1))
+    # holes of the print, dark where nothing is lit behind
+    dark = Image.composite(ImageChops.multiply(sheet, Image.new("RGB", size, (178, 176, 174))), Image.new("RGB", size, (HOLE, HOLE, HOLE)), opening)
+    sheet = Image.composite(Image.blend(sheet, dark, 0.5), sheet, holes(size))
+    # shadow of the panel, which stands out above the door
+    sheet = shade(sheet, mask(size, "poly", [(0, 240), (size[0], 240), (size[0], 276), (0, 276)], blur=10), 0.35)
+    return Image.composite(sheet, front, mask(size, "round", corners(DOOR), radius=2, blur=0.8))
+
+
+def metal(img, b, stops, horizontal=False):
+    """Brushed metal strip: gradient across it, stops (position, grey)"""
+    x0, y0, x1, y1 = b
+    n = x1 - x0 if horizontal else y1 - y0
+    line = Image.new("L", (n, 1))
+    for i in range(n):
+        u = i / max(1, n - 1)
+        for (p, a), (q, c) in zip(stops, stops[1:]):
+            if p <= u <= q:
+                line.putpixel((i, 0), round(a + (c - a) * (u - p) / (q - p)))
+                break
+    strip = line if horizontal else line.transpose(Image.Transpose.ROTATE_270)
+    strip = strip.resize((x1 - x0, y1 - y0))
+    img.paste(Image.merge("RGB", [strip.point([min(255, round(i * k)) for i in range(256)]) for k in WHITE]), (x0, y0))
+
+
+def harmonize(front):
+    """Front of the oven, seen exactly from the front: one white, one metal, everything square. The symbols,
+    the red light and the light on the door are those of the photo, the rest is drawn in the same place"""
+    size = front.size
+    grey = front.convert("L")
+    right = size[0] - 4
+    img = Image.new("RGB", size, PAGE)
+    img.paste(front.crop(DOOR).convert("L").convert("RGB"), DOOR[:2])
+    # panel: metal edge, printed glass
+    metal(img, (4, 3, right, 204), [(0, 236), (0.03, 196), (1, 206)])
+    glass = Image.new("RGB", size)
+    metal(glass, (8, 8, right - 4, 203), [(0, PRINT + 5), (0.5, PRINT), (1, PRINT - 6)])
+    # knob, flat: a slanted bar and its short shadow
+    ux, uy = math.sin(math.radians(33)), -math.cos(math.radians(33))
+    def bar(cx, cy, length, width):
+        a, b = length / 2, width / 2
+        return [(cx + s * a * ux + q * b * uy, cy + s * a * uy - q * b * ux) for s, q in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
+    cx, cy = 1485, 106
+    glass = shade(glass, mask(size, "poly", bar(cx + 5, cy + 8, 150, 46), blur=8), 0.5)
+    glass = Image.composite(Image.blend(glass, Image.new("RGB", size, (HOLE, HOLE, HOLE)), 0.5), glass, holes(size))
+    ink = Image.new("L", size, 0)
+    for b in ((815, 86, 905, 126), SYMBOL):
+        ink.paste(grey.crop(b).filter(ImageFilter.GaussianBlur(0.8)).point(lambda v: 255 if v < 95 else max(0, (135 - v) * 6)), b)
+    glass = Image.composite(Image.new("RGB", size, (38, 38, 40)), glass, ink)
+    glass = Image.composite(front, glass, mask(size, "round", [(1351, 85), (1385, 123)], radius=4, blur=0.6))     # red light
+    for length, width, level in ((148, 42, 168), (146, 39, 246), (138, 31, 234)):       # edge, chamfer, top
+        glass = Image.composite(Image.new("RGB", size, tuple(round(level * k) for k in WHITE)), glass, mask(size, "poly", bar(cx, cy, length, width), blur=0.6))
+    hx, hy = cx + 56 * ux, cy + 56 * uy
+    glass = Image.composite(Image.new("RGB", size, (122, 120, 116)), glass, mask(size, "ellipse", [(hx - 8, hy - 8), (hx + 8, hy + 8)]))
+    img = Image.composite(glass, img, mask(size, "round", [(8, 8), (right - 4, 203)], radius=2, blur=0.6))
+    metal(img, (4, 204, right, 232), [(0, 242), (0.12, 226), (0.55, 176), (1, 92)])
+    # ventilation slots
+    ImageDraw.Draw(img).rectangle((4, 232, right, 254), fill=(12, 12, 13))
+    for i in range(1, 17):
+        x = 4 + (right - 4) * i // 17
+        metal(img, (x - 4, 234, x + 5, 254), [(0, 18), (0.5, 52), (1, 18)], horizontal=True)
+    # frame of the door, and its handle on the whole height
+    edge = DOOR[2]
+    metal(img, (4, 255, edge, 268), [(0, 120), (0.35, 238), (0.7, 214), (1, 150)])
+    metal(img, (4, 1508, edge, 1522), [(0, 170), (0.35, 240), (0.7, 190), (1, 84)])
+    metal(img, (4, 266, 17, 1510), [(0, 130), (0.4, 232), (0.75, 214), (1, 140)], horizontal=True)
+    grip = img.copy()
+    metal(grip, (edge - 3, 255, right, 1522), [(0, 150), (0.12, 244), (0.3, 232), (0.8, 214), (1, 146)], horizontal=True)
+    return Image.composite(grip, img, mask(size, "round", [(edge - 3, 255), (right, 1522)], radius=6))
+
+
+def panel(img):
+    """Bottom heat symbol lit, touch screen bonded behind the 3 mm glass"""
+    size = img.size
+    # symbol: its black ink becomes light
+    ink = Image.new("L", size, 0)
+    ink.paste(img.crop(SYMBOL).convert("L").filter(ImageFilter.GaussianBlur(1)).point(lambda v: 255 if v < 95 else max(0, (135 - v) * 6)), SYMBOL)
+    img = light(img, ink.filter(ImageFilter.GaussianBlur(9)), HOT, 0.9)
+    img = Image.composite(Image.new("RGB", size, HOT), img, ink)
+    # screen, at the back of the glass
+    x0, y0, x1, y1 = WINDOW
+    shot = Image.open(HERE / "screenshots" / "en_main.png").convert("RGB")
+    # the touch screen takes the place of the timer and fits its window exactly, edge to edge
+    back = Image.new("RGB", size, (9, 10, 11))
+    back.paste(shot.resize((x1 - x0, y1 - y0), Image.Resampling.LANCZOS), (x0, y0))
+    # it is 3 mm under the surface of the glass: as on the photo of the timer, the edge of the window throws a
+    # clear shadow on it, at the top and on the left
+    lit = mask(size, "round", [(x0 + GLASS_MM, y0 + GLASS_MM), (x1 + 20, y1 + 20)], radius=5, blur=1.6)
+    back = shade(back, ImageChops.invert(lit), 0.55)
+    near = mask(size, "round", [(x0 + 3, y0 + 3), (x1 + 20, y1 + 20)], radius=5, blur=2.5)
+    back = shade(back, ImageChops.invert(near), 0.4)
+    window = mask(size, "round", corners(WINDOW), radius=6)
+    img = Image.composite(back, img, window)
     return img
 
 
-def cavity(img):
-    """Inside of the oven: walls in perspective, fan, racks, loaf, warm light from the top"""
-    gx0, gy0, gx1, gy1 = GLASS
-    bx0, by0, bx1, by1 = BACK
-    walls = [([(gx0, gy0), (gx1, gy0), (bx1, by0), (bx0, by0)], (118, 58, 20)),
-             ([(gx0, gy1), (gx1, gy1), (bx1, by1), (bx0, by1)], (74, 32, 11)),
-             ([(gx0, gy0), (bx0, by0), (bx0, by1), (gx0, gy1)], (60, 27, 11)),
-             ([(gx1, gy0), (bx1, by0), (bx1, by1), (gx1, gy1)], (60, 27, 11))]
-    for poly, color in walls:
-        img.paste(color, (0, 0), mask("poly", poly))
-    img.paste(gradient(BACK, [(0, (150, 78, 28)), (0.55, (98, 45, 16)), (1, (62, 27, 10))]), (0, 0),
-              mask("round", BACK, 6))
-    # rack guides on both sides
-    for t in (0.2, 0.4, 0.6, 0.8):
-        yb, yg = by0 + (by1 - by0) * t, gy0 + (gy1 - gy0) * t
-        for gx, bx in ((gx0, bx0), (gx1, bx1)):
-            img = lines(img, [[(gx, yg), (bx, yb)]], (190, 110, 52, 120), 4)
-    # fan cover
-    cx, cy, r = 1000, 905, 170
-    img = shade(img, mask("ellipse", (cx - r - 12, cy - r - 6, cx + r + 12, cy + r + 18), blur=8), 0.45)
-    img.paste(gradient((cx - r, cy - r, cx + r, cy + r), [(0, (158, 86, 36)), (1, (84, 39, 15))]), (0, 0),
-              mask("ellipse", (cx - r, cy - r, cx + r, cy + r)))
-    d = ImageDraw.Draw(img)
-    for ring, count in ((40, 8), (75, 14), (110, 20), (143, 26)):
-        for i in range(count):
-            a = 2 * math.pi * i / count + ring
-            x, y = cx + ring * math.cos(a), cy + ring * math.sin(a)
-            d.ellipse(box((x - 8, y - 8, x + 8, y + 8)), fill=(38, 16, 6))
-    # light of the lamp and of the heat
-    img = light(img, mask("ellipse", (560, 420, 1440, 1000), blur=110), (255, 160, 70), 0.55)
-    img = light(img, mask("ellipse", (700, 560, 1300, 760), blur=60), (255, 214, 150), 0.45)
-    # rack
-    y0, y1 = 1165, 1262            # back and front edges
-    xb, xf = 470, 372
-    img = shade(img, mask("poly", [(xb, y0 + 60), (2000 - xb, y0 + 60), (2000 - xf, y1 + 80), (xf, y1 + 80)], blur=22), 0.4)
-    bars = [[(xb + (2000 - 2 * xb) * i / 22, y0), (xf + (2000 - 2 * xf) * i / 22, y1)] for i in range(23)]
-    img = lines(img, bars, (178, 140, 110, 255), 4)
-    img = lines(img, [[(xb, y0), (2000 - xb, y0)]], (196, 158, 126, 255), 5)
-    # loaf
-    lx0, ly0, lx1, ly1 = 690, 985, 1310, 1235
-    img = shade(img, mask("ellipse", (lx0 - 20, ly1 - 62, lx1 + 20, ly1 + 26), blur=12), 0.65)
-    loaf = ImageChops.multiply(mask("ellipse", (lx0, ly0, lx1, ly1 + 70)), mask("round", (lx0, ly0 - 20, lx1, ly1), 60))
-    body = gradient((lx0, ly0, lx1, ly1), [(0, (226, 150, 74)), (0.35, (190, 108, 44)), (0.75, (128, 62, 22)), (1, (66, 29, 10))])
-    body = light(body, mask("ellipse", (800, 985, 1200, 1085), blur=34), (255, 214, 150), 0.55)
-    for i, top in enumerate((1040, 1018, 1018, 1040)):   # scores of the baker's blade, open and pale
-        x = 782 + i * 112
-        cut = [(x, 1128), (x + 14, 1088), (x + 46, top + 22), (x + 88, top), (x + 72, top + 34), (x + 42, 1092), (x + 10, 1126)]
-        body = shade(body, mask("poly", [(px + 5, py + 7) for px, py in cut], blur=5), 0.45, (60, 24, 6))
-        body.paste((240, 194, 128), (0, 0), mask("poly", cut, blur=4))
-    img.paste(body, (0, 0), loaf)
-    img = lines(img, [[(xf, y1), (2000 - xf, y1)]], (224, 186, 150, 255), 8)
-    # edges of the cavity fall into the dark
-    edge = ImageChops.invert(mask("round", (gx0 + 60, gy0 + 50, gx1 - 60, gy1 - 60), 90, blur=55))
-    return shade(img, edge, 0.72, (10, 5, 3))
+def flare(img):
+    """One soft flare on the surface of the glass, over the panel, the touch screen and the door alike: it ties them
+    together and shows that the screen is under the glass"""
+    cx, cy = FLARE
+    for rx, ry, strength in ((1500, 1250, 0.22), (420, 300, 0.20)):
+        halo = ImageChops.invert(Image.radial_gradient("L")).point(lambda v: round(255 * (v / 255) ** 1.7))
+        glow = Image.new("L", img.size, 0)
+        glow.paste(halo.resize((2 * rx, 2 * ry), Image.Resampling.BICUBIC), (cx - rx, cy - ry))
+        glow.paste(0, (0, 232, img.width, 255))         # the air vent is not glass
+        img = light(img, glow, (250, 250, 247), strength)
+    return img
 
 
 def draw():
-    img = Image.new("RGB", (W * K, H * K), PAGE)
-    ox0, oy0, ox1, oy1 = OVEN
-    # steel front
-    steel = brushed(gradient(OVEN, [(0, (196, 197, 199)), (0.1, (158, 160, 163)), (0.19, (132, 134, 137)),
-                                    (0.2, (178, 180, 182)), (0.32, (148, 150, 153)), (1, (92, 94, 97))]))
-    img.paste(steel, (0, 0), mask("round", OVEN, 10))
-    # sides darker than the middle: soft light from the front
-    img = shade(img, ImageChops.multiply(mask("round", OVEN, 10),
-                                         ImageChops.invert(mask("ellipse", (260, -500, 1740, 2000), blur=190))), 0.5)
-    # gap between the panel and the door
-    ImageDraw.Draw(img).rectangle(box((ox0, DOOR_Y - 5, ox1, DOOR_Y + 5)), fill=(16, 16, 17))
-    img = lines(img, [[(ox0, DOOR_Y + 7), (ox1, DOOR_Y + 7)], [(ox0 + 8, oy0 + 1), (ox1 - 8, oy0 + 1)]], (236, 237, 239, 150), 2)
-    # door glass: black border, then the cavity
-    gx0, gy0, gx1, gy1 = GLASS
-    img.paste((9, 9, 10), (0, 0), mask("round", (gx0 - 44, gy0 - 44, gx1 + 44, gy1 + 44), 16))
-    img.paste(cavity(img.copy()), (0, 0), mask("round", GLASS, 14))
-    # one slanted reflection on the glass
-    shine = mask("poly", [(gx0 + 150, gy0 - 44), (gx0 + 470, gy0 - 44), (gx0 + 60, gy1 + 44), (gx0 - 260, gy1 + 44)], blur=10)
-    img = light(img, ImageChops.multiply(shine, mask("round", (gx0 - 44, gy0 - 44, gx1 + 44, gy1 + 44), 16)), (255, 240, 225), 0.07)
-    # handle: shadow, two mounts, bar
-    img = shade(img, mask("round", (292, 432, 1708, 486), 27, blur=12), 0.55)
-    for x in (400, 1560):
-        img.paste(gradient((x, 392, x + 40, 452), [(0, (120, 121, 124)), (1, (52, 53, 55))]), (0, 0), mask("round", (x, 392, x + 40, 452), 5))
-    bar = (282, 400, 1718, 446)
-    img.paste(gradient(bar, [(0, (120, 122, 125)), (0.25, (244, 245, 247)), (0.5, (170, 172, 175)), (1, (58, 59, 62))]),
-              (0, 0), mask("round", bar, 23))
-    # touch screen, flush in the panel
-    sx0, sy0, sx1, sy1 = 826, 72, 1174, 304
-    img = shade(img, mask("round", (sx0 - 22, sy0 - 18, sx1 + 22, sy1 + 22), 22, blur=5), 0.45)
-    img.paste((4, 4, 5), (0, 0), mask("round", (sx0 - 18, sy0 - 18, sx1 + 18, sy1 + 18), 18))
-    shot = Image.open(HERE / "screenshots" / "en_main.png").convert("RGB")
-    img.paste(shot.resize(((sx1 - sx0) * K, (sy1 - sy0) * K), Image.Resampling.LANCZOS), (sx0 * K, sy0 * K))
-    # original knob of the oven, turned to its maximum
-    cx, cy, r = 1500, 188, 82
-    img = shade(img, mask("ellipse", (cx - r - 6, cy - r + 10, cx + r + 10, cy + r + 24), blur=11), 0.6)
-    img.paste(gradient((cx - r, cy - r, cx + r, cy + r), [(0, (238, 239, 241)), (0.5, (150, 152, 155)), (1, (70, 71, 74))]),
-              (0, 0), mask("ellipse", (cx - r, cy - r, cx + r, cy + r)))
-    f = r - 11
-    img.paste(gradient((cx - f, cy - f, cx + f, cy + f), [(0, (150, 152, 155)), (1, (206, 208, 210))]), (0, 0),
-              mask("ellipse", (cx - f, cy - f, cx + f, cy + f)))
-    a = math.radians(40)
-    img = lines(img, [[(cx + 34 * math.cos(a), cy + 34 * math.sin(a)), (cx + 66 * math.cos(a), cy + 66 * math.sin(a))]], (217, 87, 15, 255), 8)
-    # warm light on the floor, below the oven
-    spill = Image.new("L", (W * K, H * K), 0)
-    ImageDraw.Draw(spill).ellipse(box((420, 1575, 1580, 1608)), fill=255)
-    img = light(img, spill.filter(ImageFilter.GaussianBlur(14 * K)), (255, 138, 43), 0.22)
-    return img.resize((W, H), Image.Resampling.LANCZOS)
+    front = harmonize(Image.open(HERE / "front.webp").convert("RGB"))
+    page = Image.new("RGB", (W, H), PAGE)
+    page.paste(flare(panel(door(front))), (LEFT, TOP), mask(front.size, "round", [(4, 3), (front.width - 4, 1522)], radius=4))
+    return page
 
 
 if __name__ == "__main__":
-    draw().save(HERE / "cover.jpg", quality=90, subsampling=0, optimize=True)
+    draw().save(HERE / "cover.jpg", quality=84, subsampling=0, optimize=True)

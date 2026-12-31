@@ -32,9 +32,10 @@ from reportlab.platypus import (BaseDocTemplate, DocIf, Flowable, Frame, HRFlowa
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+from exploded import PARTS, Exploded  # noqa: E402
 from guide_text import I18N_ORDER, LABELS, ORDER, PUBLISHER, SECTIONS, SIGNALS, T  # noqa: E402
 
-TITLE = "Gaggenau Oven – User Guide"
+TITLE = "Gaggenau EB 838 – User Guide"
 AUTHOR = "ENENSYS Technologies"
 SUBJECT = "User guide of the Gaggenau EB 838 oven touch-screen controller, in nine languages"
 KEYWORDS = ("Gaggenau, EB 838, oven, touch screen, ESPHome, user guide, Bluetooth probe, Home Assistant, "
@@ -218,7 +219,7 @@ class Contents(Flowable):
 class ChapterList(Contents):
     """Every chapter of every language on one page, each line opens its chapter."""
 
-    ROW_H, HEAD_H = 3.4 * mm, 8 * mm
+    ROW_H, HEAD_H = 3.25 * mm, 7.6 * mm
 
     def wrap(self, avail_w, _avail_h):
         self.col_w = (avail_w - (self.COLS - 1) * self.GAP) / self.COLS
@@ -326,7 +327,7 @@ class Guide(BaseDocTemplate):
         canv.setFont("Body", 7.5)
         canv.setFillColor(SILVER if first else GREY)
         top = PAGE_H - 14 * mm
-        canv.drawString(MARGIN, top, "GAGGENAU OVEN", charSpace=1.6)
+        canv.drawString(MARGIN, top, "GAGGENAU EB 838", charSpace=1.6)
         if self.header and not first:
             canv.drawRightString(PAGE_W - MARGIN, top, self.header)
         if not first:
@@ -498,6 +499,14 @@ def section_body(key: str, kind: str, text, shots: list, lang: str, labels: dict
                 for name, value in zip(T[lang]["contact"], PUBLISHER.values())]
         rows += [[f"<b>{escape(name)}</b>", fill(value, labels, lang, key)] for name, value in text]
         return [grid(rows, (0.27, 0.73))]
+    if kind == "exploded":   # lead, the two drawings, names of the numbered parts
+        lead, *parts = text
+        if len(parts) != PARTS:
+            sys.exit(f"[{lang}] exploded: {len(parts)} names for {PARTS} parts")
+        items = [Paragraph(fill(p, labels, lang, key), ST["legend"], bulletText=str(n)) for n, p in enumerate(parts, 1)]
+        half = (len(items) + 1) // 2
+        return [Paragraph(fill(lead, labels, lang, key), ST["body"]), Exploded("panel"), Spacer(1, 3 * mm),
+                Exploded("cavity"), Spacer(1, 4 * mm), side_by_side(items[:half], items[half:])]
     if kind == "specs":   # name, value
         return [grid([[f"<b>{escape(name)}</b>", fill(value, labels, lang, key)] for name, value in text], (0.3, 0.7))]
     if kind == "chart":   # lead, table with its column titles, closing note
@@ -561,11 +570,11 @@ def story(shot_dir: Path, version: str, date: str, pages: dict) -> list:
     missing += sorted({p.name for lang in ORDER for p in portal_shots(lang, shot_dir) if not p.exists()})
     if missing:
         sys.exit("missing screenshots: " + ", ".join(missing))
-    s = [Spacer(1, 4 * mm), Paragraph("Gaggenau Oven", ST["cover_t"]),
+    s = [Spacer(1, 4 * mm), Paragraph("Gaggenau EB 838", ST["cover_t"]),
          HRFlowable(width=18 * mm, thickness=1.2, color=COPPER, hAlign="LEFT", spaceBefore=5 * mm, spaceAfter=6 * mm),
          Image(str(HERE / "cover.jpg"), width=PAGE_W, height=PAGE_W * 1640 / 2000),   # edge to edge (gen_cover.py)
          Spacer(1, 6 * mm), Paragraph(" · ".join(escape(T[l]["title"]) for l in ORDER), ST["cover_s"]),
-          Spacer(1, 4 * mm), Paragraph(f"EB 838 · WT32-SC01 Plus · Firmware {version} · {date}<br/>"
+          Spacer(1, 4 * mm), Paragraph(f"WT32-SC01 Plus · Firmware {version} · {date}<br/>"
                                        "Illustration: the actual oven may look different.", ST["cover_v"]),
           PageBreak()]
 

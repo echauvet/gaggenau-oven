@@ -18,6 +18,7 @@ ORDER = ["en", "als", "fr", "de", "es", "pt", "it", "hr", "uk"]        # order o
 #   legal   [(name, value), ...]         under the PUBLISHER lines ("contact": their names)
 #   chart   [lead, (column titles), (row), ..., closing note]
 #   phone   a paragraph, with the captive portal on a phone at its right (tests/portal_shots.py)
+#   exploded [lead, part, ...]       numbers of the drawings (exploded.py)
 SECTIONS = [
     ("welcome", "text", []),
     ("specs", "specs", []),
@@ -40,6 +41,7 @@ SECTIONS = [
     ("care", "bullets", []),
     ("trouble", "table", []),
     ("legal", "legal", []),
+    ("exploded", "exploded", []),
 ]
 
 # Who publishes the guide and answers for the control: the same in every language, printed in the "legal" chapter.
@@ -68,9 +70,10 @@ T["en"] = {
         "Your Gaggenau EB 838 keeps its character, its craftsmanship and its original thermostat. This independent touch control adds the comforts of today: a preheat that announces itself, a timer that stops the oven, up to three Bluetooth probes and, should you wish it, control from a distance. This guide accompanies you from the first use to everyday cooking. Above the pictures, a small screen shows what to touch to open them. We wish you many fine meals."),
     "specs": ("Technical specifications", [
         ("Appliance", "Gaggenau EB 838-120 built-in oven"),
-        ("Power supply", "220 V, single-phase"),
+        ("Power supply", "220 V, 50 Hz, single-phase"),
         ("Total power", "3400 W"),
-        ("Heating elements", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: see the rating plate of the oven"),
+        ("Heating elements", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: not stated on the rating plate"),
+        ("Inside", "Four rack levels, removable side frames, catalytic side panels"),
         ("Fan", "50 W motor, running whenever the oven is on"),
         ("Temperature setting", "30 to 275 °C, in steps of 1 °C"),
         ("Timer", "Up to 4 h 59 min, with automatic switch-off"),
@@ -171,6 +174,8 @@ T["en"] = {
         "Before any cleaning, switch the oven off, disconnect its power supply and wait until it has cooled down completely.",
         "Clean the screen with a soft, slightly damp cloth. Never spray a product directly onto it, and avoid abrasives and solvents.",
         "Clean the inside of the oven and the door with warm water and a little mild detergent, then dry them carefully. Do not use a steam cleaner.",
+        "The side panels are catalytic: hot, they burn off splashes of fat. To renew them, heat the empty oven to 275 °C, then let it cool down. No detergent, abrasive or scraper on these panels.",
+        "To remove them, with the oven cold and its power supply disconnected, take out the racks, unscrew by hand the small knurled nut halfway up each side, then take out the side frame and the panel.",
         "Clean the probe after each use, following the instructions of its manufacturer.",
     ]),
     "trouble": ("Troubleshooting", [
@@ -195,6 +200,20 @@ T["en"] = {
         ("Software", "The source code of the project is distributed under the MIT license, without warranty. It uses third-party components, including ESPHome and LVGL, each under its own license."),
         ("Disposal", "Do not dispose of electrical appliances or batteries with household waste. Take them to a suitable collection point."),
     ]),
+    "exploded": ("Exploded views", [
+        "Simplified drawings, not to scale. The front glass, the screen and all electrical parts may only be removed by a qualified professional, with the power supply disconnected.",
+        "Front glass, 3 mm, with a clear window",
+        "Touch screen, bonded behind the glass",
+        "Relays of the heating elements",
+        "Original knob of the oven",
+        "Knurled nut, one on each side",
+        "Side frame, four levels",
+        "Catalytic side panel",
+        "Filter of the fan",
+        "Rack",
+        "Baking tray",
+        "Bottom heating element",
+    ]),
 }
 
 T["als"] = {
@@ -204,9 +223,10 @@ T["als"] = {
         "Eier Gaggenau EB 838 bhàltet sine Chàràkter, sini Quàlität un sine Originàlthermostat. Die unàbhängig Steierung bringt dr Komfort vun hit dezüe: e Signàl, wenn dr Ofe heiss isch, e Wecker, wo dr Ofe àbstellt, bis zue drei Bluetooth-Sonde un, wenn Ihr's winsche, d'Steierung üs dr Ferne. Die Àleitung begleitet Eich vum erschte Iischàlte bis zum täjliche Koche. Iwer de Bilder zeigt e kleiner Bildschirm, wàs mr àlànge müess fer se ufzemàche. Mir winsche Eich viel Freid un e güete Àppetit."),
     "specs": ("Technischi Dàte", [
         ("Gerät", "Iiböuofe Gaggenau EB 838-120"),
-        ("Stromànschluss", "220 V, einphàsig"),
+        ("Stromànschluss", "220 V, 50 Hz, einphàsig"),
         ("Gsàmtleischtung", "3400 W"),
-        ("Heizwiderständ", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: lüeje uf'm Typeschild vum Ofe"),
+        ("Heizwiderständ", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: steht nit uf'm Typeschild"),
+        ("Inne", "Vier Heeche, Sittegitter zum Üssenemme, kàtàlytischi Sittewänd"),
         ("Ventilàtor", "Motor vun 50 W, lauft immer mit'm Ofe"),
         ("Temperatüriistellung", "30 bis 275 °C, in Schritt vun 1 °C"),
         ("Wecker", "Bis 4 h 59 min, stellt dr Ofe vun ellein àb"),
@@ -307,6 +327,8 @@ T["als"] = {
         "Vor jedere Reinigung stelle Ihr dr Ofe un sin Strom àb, un wàrte Ihr, bis er gànz àbkiehlt isch.",
         "Dr Bildschirm mit eme weiche, liicht fiechte Tüech àbwische. Nie e Mittel diräkt druf sprihe; ken Schüermittel un ken Lösungsmittel.",
         "D'Innesitt vum Ofe un d'Dier mit wàrmem Wàsser un e bissel mildem Spüelmittel reinige, dernoh güet àbtrockle. Ken Dàmpfreiniger bruche.",
+        "D'Sittewänd sin kàtàlytisch: wenn se heiss sin, verbrenne se d'Fettspritzer. Fer se ze erneiere, dr leer Ofe uf 275 °C heize un dernoh àbkiehle lonn. Ken Putzmittel, ken Schüermittel un ken Schàber uf dene Wänd.",
+        "Fer se üsseznemme: dr Ofe muess kàlt sin un ohne Strom. D'Röscht üssenemme, uf jedere Sitt d'klein Rändelmüeter in dr Mitt vun Hànd ufschrüwe, dernoh 's Sittegitter un d'Wànd üssenemme.",
         "D'Sond noh jedem Gebrüch reinige, wie's ihre Hersteller sàjt.",
     ]),
     "trouble": ("Hilf bi Störunge", [
@@ -331,6 +353,20 @@ T["als"] = {
         ("Software", "Dr Quellcode vum Projekt steht unter dr MIT-Lizenz, ohne Gàràntie. Er brücht Teil vun àndere, wie ESPHome un LVGL, jeds unter sinere eijene Lizenz."),
         ("Entsorgung", "Elektrogeräte un Bàtterie ghere nit in dr Hüsmill. Bringe Ihr se zue ere Sàmmelstell."),
     ]),
+    "exploded": ("Explosionszeichnunge", [
+        "Eifàchi Zeichnunge, nit màssstäblich. D'Frontschib, dr Bildschirm un àlli elektrische Teil därf numme e Fàchmànn üssenemme, wenn dr Strom àb isch.",
+        "Frontschib, 3 mm, mit klàrem Fenschter",
+        "Touchbildschirm, hinter d'Schib geklebt",
+        "Relais vun de Heizwiderständ",
+        "Originàlknopf vum Ofe",
+        "Rändelmüeter, eini uf jedere Sitt",
+        "Sittegitter, vier Heeche",
+        "Kàtàlytischi Sittewànd",
+        "Filter vum Ventilàtor",
+        "Roscht",
+        "Bàckblech",
+        "Unterer Heizwiderstànd",
+    ]),
 }
 
 T["fr"] = {
@@ -340,9 +376,10 @@ T["fr"] = {
         "Votre Gaggenau EB 838 conserve son caractère, sa facture et son thermostat d'origine. Cette commande tactile indépendante lui apporte le confort d'aujourd'hui : un préchauffage qui s'annonce, un minuteur qui arrête le four, jusqu'à trois sondes Bluetooth et, si vous le souhaitez, le pilotage à distance. Ce guide vous accompagne de la première mise en service aux cuissons de tous les jours. Au-dessus des images, un petit écran indique ce qu'il faut toucher pour les ouvrir. Nous vous souhaitons de belles tables."),
     "specs": ("Caractéristiques techniques", [
         ("Appareil", "Four encastrable Gaggenau EB 838-120"),
-        ("Alimentation", "220 V, monophasé"),
+        ("Alimentation", "220 V, 50 Hz, monophasé"),
         ("Puissance totale", "3400 W"),
-        ("Résistances", "{MODE_CONVECTION} : 2200 W. {MODE_BOTTOM} : 1200 W. {OVEN_GRILL} : voir la plaque signalétique du four"),
+        ("Résistances", "{MODE_CONVECTION} : 2200 W. {MODE_BOTTOM} : 1200 W. {OVEN_GRILL} : non indiqué sur la plaque signalétique"),
+        ("Intérieur", "Quatre niveaux de cuisson, glissières latérales amovibles, plaques latérales catalytiques"),
         ("Ventilateur", "Moteur de 50 W, en marche dès que le four fonctionne"),
         ("Réglage de la température", "De 30 à 275 °C, par pas de 1 °C"),
         ("Minuteur", "Jusqu'à 4 h 59 min, avec arrêt automatique"),
@@ -443,6 +480,8 @@ T["fr"] = {
         "Avant tout nettoyage, arrêtez le four, coupez son alimentation et attendez qu'il ait entièrement refroidi.",
         "Nettoyez l'écran avec un chiffon doux légèrement humide. Ne pulvérisez jamais de produit directement dessus ; proscrivez les abrasifs et les solvants.",
         "Nettoyez l'intérieur du four et la porte à l'eau tiède additionnée d'un peu de détergent doux, puis séchez-les avec soin. N'utilisez pas de nettoyeur à vapeur.",
+        "Les plaques latérales sont catalytiques : à chaud, elles brûlent les projections de graisse. Pour les régénérer, chauffez le four à vide à 275 °C, puis laissez-le refroidir. N'employez sur ces plaques ni détergent, ni abrasif, ni grattoir.",
+        "Pour les démonter, four froid et alimentation coupée, retirez les grilles, dévissez à la main le petit écrou moleté situé à mi-hauteur de chaque côté, puis sortez la glissière et la plaque.",
         "Nettoyez la sonde après chaque utilisation, selon les indications de son fabricant.",
     ]),
     "trouble": ("En cas de difficulté", [
@@ -467,6 +506,20 @@ T["fr"] = {
         ("Logiciel", "Le code source du projet est distribué sous licence MIT, sans garantie. Il fait appel à des composants tiers, dont ESPHome et LVGL, chacun soumis à sa propre licence."),
         ("Mise au rebut", "Ne jetez ni les appareils électriques ni les batteries avec les ordures ménagères. Déposez-les dans un point de collecte adapté."),
     ]),
+    "exploded": ("Vues éclatées", [
+        "Dessins simplifiés, sans échelle. La vitre de façade, l'écran et les pièces électriques ne peuvent être démontés que par un professionnel qualifié, alimentation coupée.",
+        "Vitre de façade, 3 mm, avec fenêtre transparente",
+        "Écran tactile, collé derrière la vitre",
+        "Relais des résistances",
+        "Bouton d'origine du four",
+        "Écrou moleté, un de chaque côté",
+        "Glissière latérale, quatre niveaux",
+        "Plaque latérale catalytique",
+        "Filtre du ventilateur",
+        "Grille",
+        "Plaque de cuisson",
+        "Résistance de sole",
+    ]),
 }
 
 T["de"] = {
@@ -476,9 +529,10 @@ T["de"] = {
         "Ihr Gaggenau EB 838 bewahrt seinen Charakter, seine Verarbeitung und seinen Originalthermostat. Diese unabhängige Touch-Bedienung ergänzt ihn um den Komfort von heute: ein Vorheizen, das sich meldet, einen Timer, der den Ofen ausschaltet, bis zu drei Bluetooth-Sonden und auf Wunsch die Steuerung aus der Ferne. Diese Anleitung begleitet Sie von der ersten Inbetriebnahme bis zum täglichen Garen. Über den Bildern zeigt ein kleiner Bildschirm, was Sie berühren, um sie zu öffnen. Wir wünschen Ihnen genussvolle Stunden."),
     "specs": ("Technische Daten", [
         ("Gerät", "Einbaubackofen Gaggenau EB 838-120"),
-        ("Stromversorgung", "220 V, einphasig"),
+        ("Stromversorgung", "220 V, 50 Hz, einphasig"),
         ("Gesamtleistung", "3400 W"),
-        ("Heizelemente", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: siehe Typenschild des Ofens"),
+        ("Heizelemente", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: auf dem Typenschild nicht angegeben"),
+        ("Innenraum", "Vier Einschubhöhen, herausnehmbare Seitengitter, katalytische Seitenwände"),
         ("Ventilator", "Motor mit 50 W, läuft stets mit dem Ofen"),
         ("Temperatureinstellung", "30 bis 275 °C, in Schritten von 1 °C"),
         ("Timer", "Bis 4 h 59 min, mit automatischer Abschaltung"),
@@ -579,6 +633,8 @@ T["de"] = {
         "Schalten Sie vor jeder Reinigung den Ofen und seine Stromversorgung aus und warten Sie, bis er vollständig abgekühlt ist.",
         "Reinigen Sie den Bildschirm mit einem weichen, leicht feuchten Tuch. Sprühen Sie niemals ein Mittel direkt darauf; vermeiden Sie Scheuer- und Lösungsmittel.",
         "Reinigen Sie den Innenraum und die Tür mit warmem Wasser und etwas mildem Spülmittel und trocknen Sie sie sorgfältig ab. Verwenden Sie keinen Dampfreiniger.",
+        "Die Seitenwände sind katalytisch: Bei Hitze verbrennen sie Fettspritzer. Zum Regenerieren heizen Sie den leeren Ofen auf 275 °C und lassen ihn danach abkühlen. Verwenden Sie auf diesen Wänden weder Reinigungs- noch Scheuermittel noch Schaber.",
+        "Zum Ausbau bei kaltem Ofen und abgeschalteter Stromversorgung nehmen Sie die Roste heraus, lösen auf jeder Seite die kleine Rändelmutter auf halber Höhe von Hand und nehmen dann das Seitengitter und die Wand heraus.",
         "Reinigen Sie die Sonde nach jedem Gebrauch gemäß den Angaben ihres Herstellers.",
     ]),
     "trouble": ("Hilfe bei Störungen", [
@@ -603,6 +659,20 @@ T["de"] = {
         ("Software", "Der Quellcode des Projekts steht unter der MIT-Lizenz, ohne Gewährleistung. Er nutzt Komponenten Dritter, darunter ESPHome und LVGL, jeweils unter eigener Lizenz."),
         ("Entsorgung", "Entsorgen Sie Elektrogeräte und Batterien nicht über den Hausmüll. Geben Sie sie bei einer geeigneten Sammelstelle ab."),
     ]),
+    "exploded": ("Explosionszeichnungen", [
+        "Vereinfachte, nicht maßstäbliche Zeichnungen. Die Frontscheibe, der Bildschirm und alle elektrischen Teile dürfen nur von einer Fachkraft bei abgeschalteter Stromversorgung ausgebaut werden.",
+        "Frontscheibe, 3 mm, mit klarem Fenster",
+        "Touchscreen, hinter die Scheibe geklebt",
+        "Relais der Heizelemente",
+        "Originalknopf des Ofens",
+        "Rändelmutter, eine auf jeder Seite",
+        "Seitengitter, vier Höhen",
+        "Katalytische Seitenwand",
+        "Filter des Ventilators",
+        "Rost",
+        "Backblech",
+        "Unteres Heizelement",
+    ]),
 }
 
 T["es"] = {
@@ -612,9 +682,10 @@ T["es"] = {
         "Su Gaggenau EB 838 conserva su carácter, su factura y su termostato original. Este mando táctil independiente le aporta el confort de hoy: un precalentamiento que se anuncia, un temporizador que apaga el horno, hasta tres sondas Bluetooth y, si lo desea, el control a distancia. Esta guía le acompaña desde la primera puesta en marcha hasta la cocina de cada día. Encima de las imágenes, una pequeña pantalla indica qué tocar para abrirlas. Le deseamos muy buenas mesas."),
     "specs": ("Características técnicas", [
         ("Aparato", "Horno empotrable Gaggenau EB 838-120"),
-        ("Alimentación", "220 V, monofásica"),
+        ("Alimentación", "220 V, 50 Hz, monofásica"),
         ("Potencia total", "3400 W"),
-        ("Resistencias", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: consulte la placa de características del horno"),
+        ("Resistencias", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: no indicado en la placa de características"),
+        ("Interior", "Cuatro niveles, guías laterales extraíbles, paneles laterales catalíticos"),
         ("Ventilador", "Motor de 50 W, en marcha siempre que funciona el horno"),
         ("Ajuste de la temperatura", "De 30 a 275 °C, en pasos de 1 °C"),
         ("Temporizador", "Hasta 4 h 59 min, con apagado automático"),
@@ -715,6 +786,8 @@ T["es"] = {
         "Antes de cualquier limpieza, apague el horno, corte su alimentación y espere a que se haya enfriado por completo.",
         "Limpie la pantalla con un paño suave ligeramente húmedo. No pulverice nunca un producto directamente sobre ella y evite los abrasivos y los disolventes.",
         "Limpie el interior del horno y la puerta con agua tibia y un poco de detergente suave, y séquelos con cuidado. No utilice limpiadores a vapor.",
+        "Los paneles laterales son catalíticos: en caliente, queman las salpicaduras de grasa. Para regenerarlos, caliente el horno vacío a 275 °C y déjelo enfriar. No utilice en estos paneles detergentes, abrasivos ni rascadores.",
+        "Para desmontarlos, con el horno frío y la alimentación cortada, retire las parrillas, desenrosque a mano la pequeña tuerca moleteada situada a media altura de cada lado y saque la guía y el panel.",
         "Limpie la sonda después de cada uso, según las indicaciones de su fabricante.",
     ]),
     "trouble": ("Solución de problemas", [
@@ -739,6 +812,20 @@ T["es"] = {
         ("Software", "El código fuente del proyecto se distribuye bajo licencia MIT, sin garantía. Utiliza componentes de terceros, entre ellos ESPHome y LVGL, cada uno con su propia licencia."),
         ("Eliminación", "No tire los aparatos eléctricos ni las baterías a la basura doméstica. Llévelos a un punto de recogida adecuado."),
     ]),
+    "exploded": ("Vistas explosionadas", [
+        "Dibujos simplificados, sin escala. El cristal frontal, la pantalla y las piezas eléctricas solo puede desmontarlos un profesional cualificado, con la alimentación cortada.",
+        "Cristal frontal, 3 mm, con ventana transparente",
+        "Pantalla táctil, pegada detrás del cristal",
+        "Relés de las resistencias",
+        "Mando original del horno",
+        "Tuerca moleteada, una en cada lado",
+        "Guía lateral, cuatro niveles",
+        "Panel lateral catalítico",
+        "Filtro del ventilador",
+        "Parrilla",
+        "Bandeja de horno",
+        "Resistencia inferior",
+    ]),
 }
 
 T["pt"] = {
@@ -748,9 +835,10 @@ T["pt"] = {
         "O seu Gaggenau EB 838 conserva o seu caráter, a sua qualidade de fabrico e o seu termóstato original. Este comando tátil independente acrescenta-lhe o conforto de hoje: um pré-aquecimento que se anuncia, um temporizador que desliga o forno, até três sondas Bluetooth e, se o desejar, o comando à distância. Este guia acompanha-o da primeira utilização à cozinha de todos os dias. Por cima das imagens, um pequeno ecrã indica onde tocar para as abrir. Desejamos-lhe excelentes refeições."),
     "specs": ("Características técnicas", [
         ("Aparelho", "Forno de encastrar Gaggenau EB 838-120"),
-        ("Alimentação", "220 V, monofásica"),
+        ("Alimentação", "220 V, 50 Hz, monofásica"),
         ("Potência total", "3400 W"),
-        ("Resistências", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: consulte a placa de características do forno"),
+        ("Resistências", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: não indicado na placa de características"),
+        ("Interior", "Quatro níveis, guias laterais amovíveis, painéis laterais catalíticos"),
         ("Ventoinha", "Motor de 50 W, em funcionamento sempre que o forno está ligado"),
         ("Regulação da temperatura", "De 30 a 275 °C, em passos de 1 °C"),
         ("Temporizador", "Até 4 h 59 min, com paragem automática"),
@@ -851,6 +939,8 @@ T["pt"] = {
         "Antes de qualquer limpeza, desligue o forno, corte a sua alimentação e espere que arrefeça por completo.",
         "Limpe o ecrã com um pano macio ligeiramente húmido. Nunca pulverize um produto diretamente sobre ele e evite abrasivos e solventes.",
         "Limpe o interior do forno e a porta com água morna e um pouco de detergente suave, e seque-os com cuidado. Não utilize aparelhos de limpeza a vapor.",
+        "Os painéis laterais são catalíticos: a quente, queimam os salpicos de gordura. Para os regenerar, aqueça o forno vazio a 275 °C e deixe-o arrefecer. Não utilize nestes painéis detergentes, abrasivos nem raspadores.",
+        "Para os desmontar, com o forno frio e a alimentação cortada, retire as grelhas, desaperte à mão a pequena porca serrilhada situada a meia altura de cada lado e retire a guia e o painel.",
         "Limpe a sonda após cada utilização, segundo as indicações do seu fabricante.",
     ]),
     "trouble": ("Resolução de problemas", [
@@ -875,6 +965,20 @@ T["pt"] = {
         ("Software", "O código-fonte do projeto é distribuído sob a licença MIT, sem garantia. Utiliza componentes de terceiros, entre os quais ESPHome e LVGL, cada um com a sua própria licença."),
         ("Eliminação", "Não deite aparelhos elétricos nem baterias no lixo doméstico. Entregue-os num ponto de recolha adequado."),
     ]),
+    "exploded": ("Vistas explodidas", [
+        "Desenhos simplificados, sem escala. O vidro frontal, o ecrã e as peças elétricas só podem ser desmontados por um profissional qualificado, com a alimentação cortada.",
+        "Vidro frontal, 3 mm, com janela transparente",
+        "Ecrã tátil, colado atrás do vidro",
+        "Relés das resistências",
+        "Botão original do forno",
+        "Porca serrilhada, uma de cada lado",
+        "Guia lateral, quatro níveis",
+        "Painel lateral catalítico",
+        "Filtro do ventilador",
+        "Grelha",
+        "Tabuleiro",
+        "Resistência inferior",
+    ]),
 }
 
 T["it"] = {
@@ -884,9 +988,10 @@ T["it"] = {
         "Il vostro Gaggenau EB 838 conserva il suo carattere, la sua fattura e il suo termostato originale. Questo comando tattile indipendente vi aggiunge il comfort di oggi: un preriscaldamento che si annuncia, un timer che spegne il forno, fino a tre sonde Bluetooth e, se lo desiderate, il comando a distanza. Questa guida vi accompagna dalla prima accensione alla cucina di ogni giorno. Sopra le immagini, un piccolo schermo indica che cosa toccare per aprirle. Vi auguriamo piacevoli momenti a tavola."),
     "specs": ("Caratteristiche tecniche", [
         ("Apparecchio", "Forno da incasso Gaggenau EB 838-120"),
-        ("Alimentazione", "220 V, monofase"),
+        ("Alimentazione", "220 V, 50 Hz, monofase"),
         ("Potenza totale", "3400 W"),
-        ("Resistenze", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: vedere la targhetta del forno"),
+        ("Resistenze", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: non indicato sulla targhetta"),
+        ("Interno", "Quattro livelli, guide laterali estraibili, pannelli laterali catalitici"),
         ("Ventola", "Motore da 50 W, in funzione ogni volta che il forno è acceso"),
         ("Regolazione della temperatura", "Da 30 a 275 °C, a passi di 1 °C"),
         ("Timer", "Fino a 4 h 59 min, con spegnimento automatico"),
@@ -987,6 +1092,8 @@ T["it"] = {
         "Prima di ogni pulizia, spegnete il forno, staccate l'alimentazione e attendete che si sia raffreddato del tutto.",
         "Pulite lo schermo con un panno morbido leggermente umido. Non spruzzate mai un prodotto direttamente sullo schermo ed evitate abrasivi e solventi.",
         "Pulite l'interno del forno e la porta con acqua tiepida e un poco di detersivo delicato, poi asciugateli con cura. Non utilizzate pulitori a vapore.",
+        "I pannelli laterali sono catalitici: a caldo bruciano gli schizzi di grasso. Per rigenerarli, scaldate il forno vuoto a 275 °C, poi lasciatelo raffreddare. Non usate su questi pannelli detersivi, abrasivi o raschietti.",
+        "Per smontarli, a forno freddo e alimentazione staccata, togliete le griglie, svitate a mano il piccolo dado zigrinato a metà altezza di ogni lato, poi estraete la guida e il pannello.",
         "Pulite la sonda dopo ogni utilizzo, secondo le indicazioni del suo produttore.",
     ]),
     "trouble": ("Risoluzione dei problemi", [
@@ -1011,6 +1118,20 @@ T["it"] = {
         ("Software", "Il codice sorgente del progetto è distribuito con licenza MIT, senza garanzia. Utilizza componenti di terzi, tra cui ESPHome e LVGL, ciascuno con la propria licenza."),
         ("Smaltimento", "Non gettate apparecchi elettrici e batterie nei rifiuti domestici. Portateli in un punto di raccolta adeguato."),
     ]),
+    "exploded": ("Viste esplose", [
+        "Disegni semplificati, non in scala. Il vetro frontale, lo schermo e le parti elettriche possono essere smontati solo da un professionista qualificato, con l'alimentazione staccata.",
+        "Vetro frontale, 3 mm, con finestra trasparente",
+        "Schermo tattile, incollato dietro il vetro",
+        "Relè delle resistenze",
+        "Manopola originale del forno",
+        "Dado zigrinato, uno per lato",
+        "Guida laterale, quattro livelli",
+        "Pannello laterale catalitico",
+        "Filtro della ventola",
+        "Griglia",
+        "Teglia",
+        "Resistenza inferiore",
+    ]),
 }
 
 T["hr"] = {
@@ -1020,9 +1141,10 @@ T["hr"] = {
         "Vaša pećnica Gaggenau EB 838 zadržava svoj karakter, kvalitetu izrade i izvorni termostat. Ovo neovisno upravljanje dodirom donosi joj današnju udobnost: predgrijavanje koje se samo oglasi, timer koji isključuje pećnicu, do tri Bluetooth sonde i, ako želite, upravljanje na daljinu. Ove upute prate vas od prvog uključivanja do svakodnevnog pečenja. Iznad slika mali zaslon pokazuje što treba dodirnuti da se otvore. Želimo vam mnogo ugodnih obroka."),
     "specs": ("Tehnički podaci", [
         ("Uređaj", "Ugradbena pećnica Gaggenau EB 838-120"),
-        ("Napajanje", "220 V, jednofazno"),
+        ("Napajanje", "220 V, 50 Hz, jednofazno"),
         ("Ukupna snaga", "3400 W"),
-        ("Grijači", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: vidi natpisnu pločicu pećnice"),
+        ("Grijači", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: nije navedeno na natpisnoj pločici"),
+        ("Unutrašnjost", "Četiri razine, uklonjive bočne vodilice, katalitičke bočne ploče"),
         ("Ventilator", "Motor od 50 W, radi uvijek kad radi i pećnica"),
         ("Namještanje temperature", "Od 30 do 275 °C, u koracima od 1 °C"),
         ("Timer", "Do 4 h 59 min, s automatskim isključivanjem"),
@@ -1123,6 +1245,8 @@ T["hr"] = {
         "Prije svakog čišćenja isključite pećnicu i njezino napajanje te pričekajte da se potpuno ohladi.",
         "Zaslon čistite mekom, blago vlažnom krpom. Nikad ne prskajte sredstvo izravno na njega i izbjegavajte abrazivna sredstva i otapala.",
         "Unutrašnjost pećnice i vrata čistite toplom vodom s malo blagog deterdženta, a zatim ih pažljivo osušite. Ne koristite parni čistač.",
+        "Bočne ploče su katalitičke: na visokoj temperaturi spaljuju prskanje masnoće. Za obnavljanje zagrijte praznu pećnicu na 275 °C, zatim je ostavite da se ohladi. Na tim pločama ne koristite deterdžente, abrazivna sredstva ni strugače.",
+        "Za skidanje, dok je pećnica hladna i napajanje isključeno, izvadite rešetke, rukom odvrnite malu nazubljenu maticu na pola visine sa svake strane, a zatim izvadite vodilicu i ploču.",
         "Sondu očistite nakon svake uporabe, prema uputama njezina proizvođača.",
     ]),
     "trouble": ("Rješavanje poteškoća", [
@@ -1147,6 +1271,20 @@ T["hr"] = {
         ("Softver", "Izvorni kod projekta dostupan je pod licencijom MIT, bez jamstva. Koristi komponente trećih strana, među njima ESPHome i LVGL, svaku pod vlastitom licencijom."),
         ("Zbrinjavanje", "Električne uređaje i baterije ne bacajte u kućni otpad. Odnesite ih na odgovarajuće sabirno mjesto."),
     ]),
+    "exploded": ("Rastavljeni prikazi", [
+        "Pojednostavljeni crteži, nisu u mjerilu. Prednje staklo, zaslon i električne dijelove smije skidati samo kvalificirani stručnjak, uz isključeno napajanje.",
+        "Prednje staklo, 3 mm, s prozirnim prozorom",
+        "Zaslon na dodir, zalijepljen iza stakla",
+        "Releji grijača",
+        "Izvorni gumb pećnice",
+        "Nazubljena matica, po jedna sa svake strane",
+        "Bočna vodilica, četiri razine",
+        "Katalitička bočna ploča",
+        "Filtar ventilatora",
+        "Rešetka",
+        "Lim za pečenje",
+        "Donji grijač",
+    ]),
 }
 
 T["uk"] = {
@@ -1156,9 +1294,10 @@ T["uk"] = {
         "Ваша духовка Gaggenau EB 838 зберігає свій характер, якість виконання та штатний термостат. Це незалежне сенсорне керування додає їй сучасного комфорту: розігрів, про завершення якого повідомляє сигнал, таймер, що вимикає духовку, до трьох Bluetooth-зондів і, за бажання, керування на відстані. Цей посібник супроводжуватиме вас від першого ввімкнення до щоденного готування. Над зображеннями маленький екран показує, чого торкнутися, щоб їх відкрити. Бажаємо вам вишуканих страв."),
     "specs": ("Технічні характеристики", [
         ("Прилад", "Вбудована духовка Gaggenau EB 838-120"),
-        ("Живлення", "220 В, однофазне"),
+        ("Живлення", "220 В, 50 Гц, однофазне"),
         ("Загальна потужність", "3400 Вт"),
-        ("Нагрівачі", "{MODE_CONVECTION}: 2200 Вт. {MODE_BOTTOM}: 1200 Вт. {OVEN_GRILL}: див. заводську табличку духовки"),
+        ("Нагрівачі", "{MODE_CONVECTION}: 2200 Вт. {MODE_BOTTOM}: 1200 Вт. {OVEN_GRILL}: не вказано на заводській табличці"),
+        ("Внутрішня камера", "Чотири рівні, знімні бічні напрямні, каталітичні бічні панелі"),
         ("Вентилятор", "Двигун 50 Вт, працює щоразу, коли ввімкнено духовку"),
         ("Регулювання температури", "Від 30 до 275 °C, із кроком 1 °C"),
         ("Таймер", "До 4 год 59 хв, з автоматичним вимкненням"),
@@ -1259,6 +1398,8 @@ T["uk"] = {
         "Перед будь-яким чищенням вимкніть духовку та її живлення й зачекайте, доки вона повністю охолоне.",
         "Екран протирайте м'якою, злегка вологою тканиною. Ніколи не розпилюйте засіб безпосередньо на нього й уникайте абразивів і розчинників.",
         "Внутрішню частину духовки й дверцята мийте теплою водою з невеликою кількістю м'якого мийного засобу, а потім ретельно висушіть. Не користуйтеся пароочисником.",
+        "Бічні панелі каталітичні: у гарячому стані вони спалюють бризки жиру. Щоб їх відновити, нагрійте порожню духовку до 275 °C, а потім дайте їй охолонути. Не використовуйте на цих панелях мийні засоби, абразиви чи скребки.",
+        "Щоб їх зняти, коли духовка холодна, а живлення вимкнене, вийміть решітки, відкрутіть рукою маленьку рифлену гайку посередині висоти з кожного боку, а потім вийміть напрямну й панель.",
         "Зонд чистьте після кожного використання згідно з указівками його виробника.",
     ]),
     "trouble": ("Усунення несправностей", [
@@ -1282,5 +1423,19 @@ T["uk"] = {
         ("Безпека мережі", "Зв'язок із Home Assistant не зашифрований і не захищений паролем. Під'єднуйте духовку лише до домашньої мережі, якій довіряєте."),
         ("Програмне забезпечення", "Вихідний код проєкту поширюється за ліцензією MIT, без гарантій. У ньому використано сторонні компоненти, зокрема ESPHome і LVGL, кожен за власною ліцензією."),
         ("Утилізація", "Не викидайте електроприлади й батареї разом із побутовими відходами. Здайте їх у відповідний пункт збору."),
+    ]),
+    "exploded": ("Покомпонентні зображення", [
+        "Спрощені рисунки, не в масштабі. Переднє скло, екран та електричні частини може знімати лише кваліфікований фахівець за вимкненого живлення.",
+        "Переднє скло, 3 мм, із прозорим вікном",
+        "Сенсорний екран, приклеєний за склом",
+        "Реле нагрівальних елементів",
+        "Оригінальна ручка духовки",
+        "Рифлена гайка, по одній з кожного боку",
+        "Бічна напрямна, чотири рівні",
+        "Каталітична бічна панель",
+        "Фільтр вентилятора",
+        "Решітка",
+        "Деко",
+        "Нижній нагрівальний елемент",
     ]),
 }
