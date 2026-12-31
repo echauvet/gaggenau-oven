@@ -9,6 +9,8 @@
 #include "lvgl.h"
 
 static const char *const FW_CHANGES[] = {
+    "- Two modes: both elements in preheat, then in turn.",
+    "- Bottom heat and grill: same element, 2500 W.",
     "- Main screen: fan icons turn smoothly (40 pictures/s).",
     "- Thermostat alert: title no longer overlaps the state.",
     "- Main screen: fan icons turn 4 times faster.",
