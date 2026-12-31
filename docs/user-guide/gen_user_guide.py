@@ -33,12 +33,13 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import appendix  # noqa: E402
-from guide_text import I18N_ORDER, LABELS, ORDER, PUBLISHER, SECTIONS, SIGNALS, T  # noqa: E402
+from guide_text import CHART, I18N_ORDER, LABELS, ORDER, PUBLISHER, SECTIONS, SIGNALS, T, UNITS  # noqa: E402
 
 TITLE = "Gaggenau EB 838 – User Guide"
 AUTHOR = "ENENSYS Technologies"
 SUBJECT = "User guide of the Gaggenau EB 838 oven touch-screen controller, in nine languages, with exploded views and parts list"
 KEYWORDS = ("Gaggenau, EB 838, oven, touch screen, ESPHome, user guide, exploded views, parts list, Bluetooth probe, Home Assistant, "
+            "MCP, AI assistant, "
             "English, Elsässisch, Français, Deutsch, Español, Português, Italiano, Hrvatski, Українська")
 ACCENT = colors.HexColor("#D9570F")       # copper of the screen, darker to be read on white
 LINK = 'color="#1C1C1E" underline="1" ucolor="#B9B5AE" uwidth="0.5"'   # links in the text: discreet, a thin grey line
@@ -48,7 +49,7 @@ INK = colors.HexColor("#1C1C1E")
 GREY = colors.HexColor("#77736D")         # warm grey, like brushed steel
 SILVER = colors.HexColor("#B9B5AE")       # secondary text on black
 HAIRLINE = colors.HexColor("#D8D4CD")
-SIGNAL_COLORS = ("#B3261E", "#D9570F", "#8A6D00")   # danger, warning, caution (white text readable on them)
+SIGNAL_COLOR = "#5B6670"   # one calm slate for every signal word (white text readable on it): the word tells the level
 BAND_H = 66 * mm                          # black band at the top of the first page of a language
 NOTICE = "Independent project, not affiliated with or endorsed by Gaggenau."
 PAGE_W, PAGE_H = A4
@@ -219,7 +220,7 @@ class Contents(Flowable):
 class ChapterList(Contents):
     """Every chapter of every language on one page, each line opens its chapter."""
 
-    ROW_H, HEAD_H, APPENDIX_H = 3.12 * mm, 7.6 * mm, 9 * mm
+    ROW_H, HEAD_H, APPENDIX_H = 3.02 * mm, 7.6 * mm, 13 * mm
 
     def wrap(self, avail_w, _avail_h):
         self.col_w = (avail_w - (self.COLS - 1) * self.GAP) / self.COLS
@@ -251,10 +252,12 @@ class ChapterList(Contents):
             c.line(x, y - 2 * mm, x + self.col_w, y - 2 * mm)
             for n, (key, _kind, _shots) in enumerate(SECTIONS):
                 self.line(x, y - self.HEAD_H + 1.2 * mm - n * self.ROW_H, T[lang][key][0], f"{lang}_{key}", "Body", 7.4, SILVER)
-        self.line(0, 1 * mm, "Appendix", "lang_appendix", "Body-Light", 14, colors.white)
-        c.setFillColor(SILVER)
-        c.setFont("Body", 7.4)
-        c.drawString(self.col_w + self.GAP, 1 * mm, f"{appendix.TITLE} (English)")
+        for i, lang in enumerate(appendix.ORDER):    # exploded views and parts
+            t, x = appendix.TEXT[lang], i * (self.col_w + self.GAP)
+            self.line(x, 4 * mm, t["name"], f"lang_appendix_{lang}", "Body-Light", 14, colors.white)
+            c.setFillColor(SILVER)
+            c.setFont("Body", 7.4)
+            c.drawString(x, 0.5 * mm, f"{t['title']} ({t['lang']})")
 
 
 class LanguageTiles(Contents):
@@ -357,7 +360,7 @@ class Guide(BaseDocTemplate):
             self.pages[flowable.key] = self.page
             if flowable.key.startswith("lang_"):
                 self.header = flowable.text
-                self.contents = T.get(flowable.key.removeprefix("lang_"), T["en"])["contents"]   # appendix: in English
+                self.contents = T[flowable.key.split("_")[-1]]["contents"]   # lang_fr, lang_appendix_fr
 
 
 def screenshot(path: Path, width: float, ratio: float = 320 / 480) -> Table:
@@ -461,10 +464,11 @@ def side_by_side(left, right, right_w=SHOT_W + 3) -> Table:
     return pair
 
 
-def grid(rows: list, widths: tuple) -> Table:
-    """Table of markup texts with thin lines between the rows. widths: shares of the page."""
+def grid(rows: list, widths: tuple, repeat: int = 0) -> Table:
+    """Table of markup texts with thin lines between the rows. widths: shares of the page.
+    repeat: title rows printed again on the next page."""
     table = Table([[Paragraph(c, ST["cell"]) for c in row] for row in rows],
-                  colWidths=[(PAGE_W - 2 * MARGIN) * w for w in widths])
+                  colWidths=[(PAGE_W - 2 * MARGIN) * w for w in widths], repeatRows=repeat)
     table.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 4 * mm),
                                ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
                                ("LINEBELOW", (0, 0), (-1, -1), 0.4, HAIRLINE), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
@@ -491,8 +495,8 @@ def section_body(key: str, kind: str, text, shots: list, lang: str, labels: dict
             head = Table([[Paragraph(f'<font name="Body-Bold" size="8.5" color="white">{escape(word)}</font>', ST["cell"]),
                            Paragraph(f"<b>{escape(title)}</b>", ST["cell"])]],
                          colWidths=[word_w, PAGE_W - 2 * MARGIN - word_w], hAlign="LEFT")
-            head.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, 0), colors.HexColor(SIGNAL_COLORS[level])),
-                                      ("LINEBELOW", (0, 0), (-1, -1), 0.8, colors.HexColor(SIGNAL_COLORS[level])),
+            head.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, 0), colors.HexColor(SIGNAL_COLOR)),
+                                      ("LINEBELOW", (0, 0), (-1, -1), 0.8, colors.HexColor(SIGNAL_COLOR)),
                                       ("LEFTPADDING", (0, 0), (-1, -1), 2.5 * mm), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                                       ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5)]))
             out.append(KeepTogether([Spacer(1, 1.5 * mm), head, Spacer(1, 1.5 * mm),
@@ -505,11 +509,24 @@ def section_body(key: str, kind: str, text, shots: list, lang: str, labels: dict
         return [grid(rows, (0.27, 0.73))]
     if kind == "specs":   # name, value
         return [grid([[f"<b>{escape(name)}</b>", fill(value, labels, lang, key)] for name, value in text], (0.3, 0.7))]
-    if kind == "chart":   # lead, table with its column titles, closing note
-        lead, titles, *rows, note = text
-        cells = [[f'<font color="#D9570F">{escape(t)}</font>' for t in titles],
-                 *([f"<b>{escape(row[0])}</b>", *(fill(c, labels, lang, key) for c in row[1:])] for row in rows)]
-        return [Paragraph(fill(lead, labels, lang, key), ST["body"]), grid(cells, (0.32, 0.32, 0.2, 0.16)),
+    if kind == "chart":   # lead, column titles, families of dishes with the values of CHART, closing note
+        lead, titles, *families, note = text
+        minutes, hours = UNITS.get(lang, ("min", "h"))
+        head = lambda t: f'<font color="#D9570F">{escape(t)}</font>'
+        cells = [[head(t) for t in titles]]
+        family_rows = []
+        for (family, *dishes), values in zip(families, CHART, strict=True):
+            family_rows.append(len(cells))
+            cells.append([f"<b>{head(family)}</b>", "", "", "", "", ""])
+            for dish, (mode, level, celsius, time, core) in zip(dishes, values, strict=True):
+                time = time.replace("h", hours) if "h" in time else f"{time} {minutes}"
+                cells.append([f"<b>{escape(dish)}</b>", fill(mode, labels, lang, key), str(level), f"{celsius} °C", time,
+                              f"{core} °C" if core else ""])
+        table = grid(cells, (0.335, 0.21, 0.08, 0.145, 0.13, 0.1), repeat=1)
+        table.setStyle(TableStyle([("TOPPADDING", (0, 0), (-1, -1), 1.2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.6),
+                                   ("RIGHTPADDING", (2, 0), (-1, -1), 1 * mm),
+                                   *(("NOSPLIT", (0, r), (-1, r + 2)) for r in family_rows)]))   # family with its dishes
+        return [Paragraph(fill(lead, labels, lang, key), ST["body"]), table,
                 Spacer(1, 2 * mm), Paragraph(fill(note, labels, lang, key), ST["body"])]
     if kind == "legend":
         if len(text) != len(MARKS):
@@ -592,11 +609,13 @@ def story(shot_dir: Path, version: str, date: str, pages: dict) -> list:
             s.append(KeepTogether([Spacer(1, 3 * mm), Anchor(1, heading, f"{lang}_{key}"),
                                    Paragraph(escape(heading), ST["h2"]),
                                    *section_body(key, kind, text, shots, lang, labels[lang], shot_dir)]))
-    s.append(PageBreak())
-    s += part(f"Appendix — {appendix.TITLE}", "lang_appendix", "Appendix", appendix.TITLE, appendix.INTRO)
-    s += appendix.pages(ST, PAGE_W - 2 * MARGIN,
-                        lambda text, key: [Anchor(1, text, key), Paragraph(text, ST["h2"])],
-                        str(shot_dir / "en_main.png"))
+    for lang in appendix.ORDER:
+        t = appendix.TEXT[lang]
+        s.append(PageBreak())
+        s += part(f"{t['name']} — {t['title']}", f"lang_appendix_{lang}", t["name"], t["title"], t["intro"])
+        s += appendix.pages(lang, ST, PAGE_W - 2 * MARGIN,
+                            lambda text, key: [Anchor(1, text, key), Paragraph(text, ST["h2"])],
+                            str(shot_dir / f"{lang}_main.png"))
     return s
 
 

@@ -260,7 +260,8 @@ tests/                  validate.py (+ perf_baseline.json), screenshots.py (capt
                         `PYTHONPATH=~/hosttools/zig CXX="…/venv/bin/python -m ziglang c++"`)
                         test_mcp_safety.py, test_tip_filter.py (unittest, sans le four), portal_shots.py (captures du
                         portail captif pour le README et le guide, playwright, sans le four)
-mcp/                    serveur MCP (pilotage par IA), .mcp.json à la racine
+mcp/                    serveur MCP (pilotage par IA) ; déclaré à la racine pour Claude (.mcp.json), Gemini (.gemini/), Mistral (.vibe/) :
+                        les trois à changer ensemble ; arguments des outils en types simples, sans null (`_optional`)
 docs/                   images du README ; home-assistant/ (script d'arrêt et phrases vocales) ; user-guide/ = guide PDF 9 langues (textes `guide_text.py`,
                         `gen_user_guide.py` reportlab + pikepdf, captures `screenshots/`, voir son README)
 ```
@@ -273,8 +274,8 @@ docs/                   images du README ; home-assistant/ (script d'arrêt et p
   Guide : après de nouvelles captures dans `docs/user-guide/screenshots`, `gen_user_guide.py` avec
   `C:\esphb\tools\pdfvenv\Scripts\python.exe` (reportlab, pikepdf ; métadonnées
   ENENSYS imposées par l'organisation, réécriture qpdf ; sections typées, étapes / repères / dépannage et renvois cliquables : `SECTIONS`, `MARKS`, `LABEL_LINKS`,
-  `TITLE_LINKS` ; 11 pages par langue ; coordonnées de l'éditeur : `PUBLISHER` de `guide_text.py`, vide = pointillés, dépôt public ;
-  couverture : `gen_cover.py` → `cover.jpg` (photos du four de l'utilisateur redressées, sans logo ni horloge : `front.webp` fermé, `inside.webp` ouvert ; écran `en_main.png` derrière la vitre de 3 mm ; rôti `roast.webp` = photo du domaine public) ; vues éclatées seulement dans l'annexe finale, en anglais : `appendix.py` (`VIEWS` = pages, `MARKS` = étiquettes, chacune liée à sa ligne de la liste des pièces, qui renvoie à la vue ; dessins vectoriels `exploded.py` ; images `exploded_*.jpg`, rendus du modèle 3D de l'utilisateur — artifact claude.ai « EB838 – vue éclatée surisolation » — sans copier les plans Gaggenau ; repères et liste des pièces) ;
+  `TITLE_LINKS` ; environ 14 pages par langue ; ton serein et soutenu : consignes de sécurité obligatoires gardées, aucun autre avertissement (consigne du 2026-12-31) ; tableau de cuisson : valeurs `CHART` communes, noms des plats par langue ; coordonnées de l'éditeur : `PUBLISHER` de `guide_text.py`, vide = pointillés, dépôt public ;
+  couverture : `gen_cover.py` → `cover.jpg` (photos du four de l'utilisateur redressées, sans logo ni horloge : `front.webp` fermé, `inside.webp` ouvert ; écran `en_main.png` derrière la vitre de 3 mm ; rôti `roast.webp` = photo du domaine public) ; vues éclatées seulement dans l'annexe finale, en anglais, français et allemand (`ORDER`), dans l'ordre du démontage : `appendix.py` (`VIEWS` = pages, `TILES` = visserie, `PARTS_LIST` = noms dans les 3 langues, `MARKS` = étiquettes, chacune liée à sa ligne de la liste des pièces, qui renvoie à la vue ; dessins vectoriels `exploded.py` ; images `exploded_*.jpg`, rendus du modèle 3D de l'utilisateur — artifact claude.ai « EB838 – vue éclatée surisolation » — sans copier les plans Gaggenau ; repères et liste des pièces) ;
   petit écran « touché avant » au-dessus des captures : `TOUCHED` / `MENU_TILES`, à revoir si un bouton bouge ; `ui_check.py` ensuite ; un même mot pour une même chose à l'écran et dans le guide ;
   « REFROIDISSEMENT jusqu'à moins de 50 °C » = `hot_c` de `four.yaml`, à changer ensemble dans les 9 langues). Fichiers du dépôt en **LF** : écrire les patchs avec
   `read_bytes`/`write_bytes` (`write_text` sous Windows passe en CRLF).
