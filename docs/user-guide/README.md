@@ -10,6 +10,10 @@ what was touched to open it.
 |---|---|
 | `guide_text.py` | Texts of every language. `{KEY}` = screen label `S_KEY` read from `firmware/core/i18n.h` |
 | `gen_user_guide.py` | Builds the PDF (reportlab, then a full qpdf rewrite with pikepdf) |
+| `gen_cover.py` | Assembles the oven of the cover, `cover.jpg`, from the photos below and `screenshots/en_main.png` |
+| `front.webp`, `inside.webp` | The author's own photos of the oven, closed and open, straightened to a front view, without clock, logo, reflections of the room or metadata |
+| `exploded.py` | Exploded views at the end of each language; the parts are named by the `exploded` texts |
+| `roast.webp` | Roast of the cover, cut out from [Puika za Denqt na blagodarnostta.JPG](https://commons.wikimedia.org/wiki/File:Puika_za_Denqt_na_blagodarnostta.JPG), released into the public domain by its author (Ванка5) |
 | `screenshots/` | Screen captures `<lang>_<page>.png`, from `tests/screenshots.py` |
 
 Rebuild (needs `pip install reportlab pikepdf tzdata`):
