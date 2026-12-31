@@ -18,7 +18,6 @@ ORDER = ["en", "als", "fr", "de", "es", "pt", "it", "hr", "uk"]        # order o
 #   legal   [(name, value), ...]         under the PUBLISHER lines ("contact": their names)
 #   chart   [lead, (column titles), (row), ..., closing note]
 #   phone   a paragraph, with the captive portal on a phone at its right (tests/portal_shots.py)
-#   exploded [lead, part, ...]       numbers of the drawings (exploded.py)
 SECTIONS = [
     ("welcome", "text", []),
     ("specs", "specs", []),
@@ -41,7 +40,6 @@ SECTIONS = [
     ("care", "bullets", []),
     ("trouble", "table", []),
     ("legal", "legal", []),
-    ("exploded", "exploded", []),
 ]
 
 # Who publishes the guide and answers for the control: the same in every language, printed in the "legal" chapter.
@@ -72,7 +70,7 @@ T["en"] = {
         ("Appliance", "Gaggenau EB 838-120 built-in oven"),
         ("Power supply", "220 V, 50 Hz, single-phase"),
         ("Total power", "3400 W"),
-        ("Heating elements", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: not stated on the rating plate"),
+        ("Heating elements", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM} / {OVEN_GRILL}: 2500 W"),
         ("Inside", "Four rack levels, removable side frames, catalytic side panels"),
         ("Fan", "50 W motor, running whenever the oven is on"),
         ("Temperature setting", "30 to 275 °C, in steps of 1 °C"),
@@ -131,7 +129,7 @@ T["en"] = {
     "main": ("The main screen", [
         ("Temperature", "The large figure is the current temperature of the oven, the small one the target. Touch the target to change it."),
         ("Status and probe", "The current phase of cooking and, below it, the Bluetooth probe. Touch the probe for details."),
-        ("Heating modes", "The icon is animated while its element is heating. {MODE_BOTTOM} and {OVEN_GRILL} never operate together, and one mode always remains active. {MODE_FAN} is an indicator, not a button: the fan accompanies the oven."),
+        ("Heating modes", "The icon is animated while its element is heating. {MODE_BOTTOM} and {OVEN_GRILL} use the same removable element, plugged in below or above: select the mode that matches its position. When two modes are selected, their elements heat together during the preheat, then in turn. {MODE_FAN} is an indicator, not a button: the fan accompanies the oven."),
         ("Time", "The time until the oven is ready, then the time remaining. Touch it to set the timer."),
         ("{BTN_START} / {BTN_STOP}", "Switches the oven on or off."),
         ("Settings", "Touch the top bar, or swipe to the left."),
@@ -200,21 +198,6 @@ T["en"] = {
         ("Software", "The source code of the project is distributed under the MIT license, without warranty. It uses third-party components, including ESPHome and LVGL, each under its own license."),
         ("Disposal", "Do not dispose of electrical appliances or batteries with household waste. Take them to a suitable collection point."),
     ]),
-    "exploded": ("Exploded views", [
-        "Simplified drawings, not to scale. The front glass, the screen and all electrical parts may only be removed by a qualified professional, with the power supply disconnected.",
-        "Front glass, 3 mm, with a clear window",
-        "Touch screen, in place of the original timer, bonded behind the glass",
-        "Relays of the heating elements",
-        "Original knob of the oven",
-        "Knurled nut, one on each side",
-        "Side frame, four levels",
-        "Catalytic side panel",
-        "Filter of the fan",
-        "Baking tray",
-        "Rack",
-        "Bottom heating element",
-        "Oven lamp",
-    ]),
 }
 
 T["als"] = {
@@ -226,7 +209,7 @@ T["als"] = {
         ("Gerät", "Iiböuofe Gaggenau EB 838-120"),
         ("Stromànschluss", "220 V, 50 Hz, einphàsig"),
         ("Gsàmtleischtung", "3400 W"),
-        ("Heizwiderständ", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: steht nit uf'm Typeschild"),
+        ("Heizwiderständ", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM} / {OVEN_GRILL}: 2500 W"),
         ("Inne", "Vier Heeche, Sittegitter zum Üssenemme, kàtàlytischi Sittewänd"),
         ("Ventilàtor", "Motor vun 50 W, lauft immer mit'm Ofe"),
         ("Temperatüriistellung", "30 bis 275 °C, in Schritt vun 1 °C"),
@@ -285,7 +268,7 @@ T["als"] = {
     "main": ("Dr Hauptbildschirm", [
         ("Temperatür", "D'gross Zàhl isch d'Temperatür vum Ofe, d'klein isch dr Sollwert. Lànge Ihr dr Sollwert àn fer ne z'ändere."),
         ("Züestànd un Sond", "Wo's Koche grad steht, un drunter d'Bluetooth-Sond. Lànge Ihr se àn fer d'Einzelheite."),
-        ("Heizàrte", "S'Symbol beweijt sich, wenn sin Heizwiderstànd heizt. {MODE_BOTTOM} un {OVEN_GRILL} gehn nie mitnànder, un eini Heizàrt blibt immer àktiv. {MODE_FAN} isch e Ànzeig, ken Knopf: dr Ventilàtor begleitet dr Ofe."),
+        ("Heizàrte", "S'Symbol beweijt sich, wenn sin Heizwiderstànd heizt. {MODE_BOTTOM} un {OVEN_GRILL} bruche dr selwe Heizwiderstànd, wo unte oder owe ingsteckt wurd: Wähle Ihr d'Heizàrt, wo zue sinere Position pàsst. Sin zwei Heizàrte gwählt, heize se bim Vorheize zsàmme, un dernoh eini noch dr àndere. {MODE_FAN} isch e Ànzeig, ken Knopf: dr Ventilàtor begleitet dr Ofe."),
         ("Zitt", "D'Zitt, bis dr Ofe parat isch, dernoh d'Zitt, wo noch blibt. Àlànge fer dr Wecker iizstelle."),
         ("{BTN_START} / {BTN_STOP}", "Schàltet dr Ofe ii oder üs."),
         ("Istellunge", "Lànge Ihr d'Leischt owe àn, oder wische Ihr noch links."),
@@ -354,21 +337,6 @@ T["als"] = {
         ("Software", "Dr Quellcode vum Projekt steht unter dr MIT-Lizenz, ohne Gàràntie. Er brücht Teil vun àndere, wie ESPHome un LVGL, jeds unter sinere eijene Lizenz."),
         ("Entsorgung", "Elektrogeräte un Bàtterie ghere nit in dr Hüsmill. Bringe Ihr se zue ere Sàmmelstell."),
     ]),
-    "exploded": ("Explosionszeichnunge", [
-        "Eifàchi Zeichnunge, nit màssstäblich. D'Frontschib, dr Bildschirm un àlli elektrische Teil därf numme e Fàchmànn üssenemme, wenn dr Strom àb isch.",
-        "Frontschib, 3 mm, mit klàrem Fenschter",
-        "Touchbildschirm, àm Plàtz vum Originàlwecker, hinter d'Schib geklebt",
-        "Relais vun de Heizwiderständ",
-        "Originàlknopf vum Ofe",
-        "Rändelmüeter, eini uf jedere Sitt",
-        "Sittegitter, vier Heeche",
-        "Kàtàlytischi Sittewànd",
-        "Filter vum Ventilàtor",
-        "Bàckblech",
-        "Roscht",
-        "Unterer Heizwiderstànd",
-        "Ofelàmp",
-    ]),
 }
 
 T["fr"] = {
@@ -380,7 +348,7 @@ T["fr"] = {
         ("Appareil", "Four encastrable Gaggenau EB 838-120"),
         ("Alimentation", "220 V, 50 Hz, monophasé"),
         ("Puissance totale", "3400 W"),
-        ("Résistances", "{MODE_CONVECTION} : 2200 W. {MODE_BOTTOM} : 1200 W. {OVEN_GRILL} : non indiqué sur la plaque signalétique"),
+        ("Résistances", "{MODE_CONVECTION} : 2200 W. {MODE_BOTTOM} / {OVEN_GRILL} : 2500 W"),
         ("Intérieur", "Quatre niveaux de cuisson, glissières latérales amovibles, plaques latérales catalytiques"),
         ("Ventilateur", "Moteur de 50 W, en marche dès que le four fonctionne"),
         ("Réglage de la température", "De 30 à 275 °C, par pas de 1 °C"),
@@ -439,7 +407,7 @@ T["fr"] = {
     "main": ("L'écran principal", [
         ("Température", "Le grand chiffre indique la température du four, le petit la consigne. Touchez la consigne pour la modifier."),
         ("État et sonde", "La phase de cuisson en cours et, au-dessous, la sonde Bluetooth. Touchez la sonde pour en voir le détail."),
-        ("Modes de cuisson", "L'icône s'anime lorsque sa résistance chauffe. {MODE_BOTTOM} et {OVEN_GRILL} ne fonctionnent jamais ensemble, et un mode demeure toujours actif. {MODE_FAN} est un témoin, non un bouton : le ventilateur accompagne le four."),
+        ("Modes de cuisson", "L'icône s'anime lorsque sa résistance chauffe. {MODE_BOTTOM} et {OVEN_GRILL} utilisent la même résistance amovible, branchée en bas ou en haut : sélectionnez le mode qui correspond à sa position. Lorsque deux modes sont sélectionnés, leurs résistances chauffent ensemble pendant le préchauffage, puis à tour de rôle. {MODE_FAN} est un témoin, non un bouton : le ventilateur accompagne le four."),
         ("Temps", "Le temps nécessaire pour que le four soit prêt, puis le temps restant. Touchez-le pour régler le minuteur."),
         ("{BTN_START} / {BTN_STOP}", "Met le four en marche ou l'arrête."),
         ("Réglages", "Touchez la barre supérieure, ou balayez vers la gauche."),
@@ -508,21 +476,6 @@ T["fr"] = {
         ("Logiciel", "Le code source du projet est distribué sous licence MIT, sans garantie. Il fait appel à des composants tiers, dont ESPHome et LVGL, chacun soumis à sa propre licence."),
         ("Mise au rebut", "Ne jetez ni les appareils électriques ni les batteries avec les ordures ménagères. Déposez-les dans un point de collecte adapté."),
     ]),
-    "exploded": ("Vues éclatées", [
-        "Dessins simplifiés, sans échelle. La vitre de façade, l'écran et les pièces électriques ne peuvent être démontés que par un professionnel qualifié, alimentation coupée.",
-        "Vitre de façade, 3 mm, avec fenêtre transparente",
-        "Écran tactile, à la place du minuteur d'origine, collé derrière la vitre",
-        "Relais des résistances",
-        "Bouton d'origine du four",
-        "Écrou moleté, un de chaque côté",
-        "Glissière latérale, quatre niveaux",
-        "Plaque latérale catalytique",
-        "Filtre du ventilateur",
-        "Plaque de cuisson",
-        "Grille",
-        "Résistance de sole",
-        "Lampe du four",
-    ]),
 }
 
 T["de"] = {
@@ -534,7 +487,7 @@ T["de"] = {
         ("Gerät", "Einbaubackofen Gaggenau EB 838-120"),
         ("Stromversorgung", "220 V, 50 Hz, einphasig"),
         ("Gesamtleistung", "3400 W"),
-        ("Heizelemente", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: auf dem Typenschild nicht angegeben"),
+        ("Heizelemente", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM} / {OVEN_GRILL}: 2500 W"),
         ("Innenraum", "Vier Einschubhöhen, herausnehmbare Seitengitter, katalytische Seitenwände"),
         ("Ventilator", "Motor mit 50 W, läuft stets mit dem Ofen"),
         ("Temperatureinstellung", "30 bis 275 °C, in Schritten von 1 °C"),
@@ -593,7 +546,7 @@ T["de"] = {
     "main": ("Der Hauptbildschirm", [
         ("Temperatur", "Die große Zahl zeigt die Temperatur des Ofens, die kleine die Solltemperatur. Berühren Sie Letztere, um sie zu ändern."),
         ("Zustand und Sonde", "Die aktuelle Garphase und darunter die Bluetooth-Sonde. Berühren Sie die Sonde für Einzelheiten."),
-        ("Heizarten", "Das Symbol bewegt sich, während sein Element heizt. {MODE_BOTTOM} und {OVEN_GRILL} arbeiten nie zusammen, und eine Heizart bleibt stets aktiv. {MODE_FAN} ist eine Anzeige, keine Taste: Der Ventilator begleitet den Ofen."),
+        ("Heizarten", "Das Symbol bewegt sich, während sein Element heizt. {MODE_BOTTOM} und {OVEN_GRILL} nutzen dasselbe herausnehmbare Heizelement, unten oder oben eingesteckt: Wählen Sie die Heizart, die seiner Position entspricht. Sind zwei Heizarten gewählt, heizen ihre Elemente beim Vorheizen gemeinsam, danach abwechselnd. {MODE_FAN} ist eine Anzeige, keine Taste: Der Ventilator begleitet den Ofen."),
         ("Zeit", "Die Zeit, bis der Ofen bereit ist, danach die Restzeit. Berühren Sie sie, um den Timer einzustellen."),
         ("{BTN_START} / {BTN_STOP}", "Schaltet den Ofen ein oder aus."),
         ("Einstellungen", "Berühren Sie die obere Leiste oder wischen Sie nach links."),
@@ -662,21 +615,6 @@ T["de"] = {
         ("Software", "Der Quellcode des Projekts steht unter der MIT-Lizenz, ohne Gewährleistung. Er nutzt Komponenten Dritter, darunter ESPHome und LVGL, jeweils unter eigener Lizenz."),
         ("Entsorgung", "Entsorgen Sie Elektrogeräte und Batterien nicht über den Hausmüll. Geben Sie sie bei einer geeigneten Sammelstelle ab."),
     ]),
-    "exploded": ("Explosionszeichnungen", [
-        "Vereinfachte, nicht maßstäbliche Zeichnungen. Die Frontscheibe, der Bildschirm und alle elektrischen Teile dürfen nur von einer Fachkraft bei abgeschalteter Stromversorgung ausgebaut werden.",
-        "Frontscheibe, 3 mm, mit klarem Fenster",
-        "Touchscreen, anstelle des Originaltimers, hinter die Scheibe geklebt",
-        "Relais der Heizelemente",
-        "Originalknopf des Ofens",
-        "Rändelmutter, eine auf jeder Seite",
-        "Seitengitter, vier Höhen",
-        "Katalytische Seitenwand",
-        "Filter des Ventilators",
-        "Backblech",
-        "Rost",
-        "Unteres Heizelement",
-        "Ofenlampe",
-    ]),
 }
 
 T["es"] = {
@@ -688,7 +626,7 @@ T["es"] = {
         ("Aparato", "Horno empotrable Gaggenau EB 838-120"),
         ("Alimentación", "220 V, 50 Hz, monofásica"),
         ("Potencia total", "3400 W"),
-        ("Resistencias", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: no indicado en la placa de características"),
+        ("Resistencias", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM} / {OVEN_GRILL}: 2500 W"),
         ("Interior", "Cuatro niveles, guías laterales extraíbles, paneles laterales catalíticos"),
         ("Ventilador", "Motor de 50 W, en marcha siempre que funciona el horno"),
         ("Ajuste de la temperatura", "De 30 a 275 °C, en pasos de 1 °C"),
@@ -747,7 +685,7 @@ T["es"] = {
     "main": ("La pantalla principal", [
         ("Temperatura", "La cifra grande indica la temperatura del horno; la pequeña, la consigna. Toque la consigna para modificarla."),
         ("Estado y sonda", "La fase actual de la cocción y, debajo, la sonda Bluetooth. Toque la sonda para ver los detalles."),
-        ("Modos de calor", "El icono se anima mientras su resistencia calienta. {MODE_BOTTOM} y {OVEN_GRILL} nunca funcionan a la vez, y siempre permanece un modo activo. {MODE_FAN} es un indicador, no un botón: el ventilador acompaña al horno."),
+        ("Modos de calor", "El icono se anima mientras su resistencia calienta. {MODE_BOTTOM} y {OVEN_GRILL} utilizan la misma resistencia extraíble, conectada abajo o arriba: seleccione el modo que corresponda a su posición. Si se seleccionan dos modos, sus resistencias calientan juntas durante el precalentamiento y después por turnos. {MODE_FAN} es un indicador, no un botón: el ventilador acompaña al horno."),
         ("Tiempo", "El tiempo hasta que el horno esté listo y, después, el tiempo restante. Tóquelo para ajustar el temporizador."),
         ("{BTN_START} / {BTN_STOP}", "Enciende o apaga el horno."),
         ("Ajustes", "Toque la barra superior o deslice hacia la izquierda."),
@@ -816,21 +754,6 @@ T["es"] = {
         ("Software", "El código fuente del proyecto se distribuye bajo licencia MIT, sin garantía. Utiliza componentes de terceros, entre ellos ESPHome y LVGL, cada uno con su propia licencia."),
         ("Eliminación", "No tire los aparatos eléctricos ni las baterías a la basura doméstica. Llévelos a un punto de recogida adecuado."),
     ]),
-    "exploded": ("Vistas explosionadas", [
-        "Dibujos simplificados, sin escala. El cristal frontal, la pantalla y las piezas eléctricas solo puede desmontarlos un profesional cualificado, con la alimentación cortada.",
-        "Cristal frontal, 3 mm, con ventana transparente",
-        "Pantalla táctil, en lugar del temporizador original, pegada detrás del cristal",
-        "Relés de las resistencias",
-        "Mando original del horno",
-        "Tuerca moleteada, una en cada lado",
-        "Guía lateral, cuatro niveles",
-        "Panel lateral catalítico",
-        "Filtro del ventilador",
-        "Bandeja de horno",
-        "Parrilla",
-        "Resistencia inferior",
-        "Lámpara del horno",
-    ]),
 }
 
 T["pt"] = {
@@ -842,7 +765,7 @@ T["pt"] = {
         ("Aparelho", "Forno de encastrar Gaggenau EB 838-120"),
         ("Alimentação", "220 V, 50 Hz, monofásica"),
         ("Potência total", "3400 W"),
-        ("Resistências", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: não indicado na placa de características"),
+        ("Resistências", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM} / {OVEN_GRILL}: 2500 W"),
         ("Interior", "Quatro níveis, guias laterais amovíveis, painéis laterais catalíticos"),
         ("Ventoinha", "Motor de 50 W, em funcionamento sempre que o forno está ligado"),
         ("Regulação da temperatura", "De 30 a 275 °C, em passos de 1 °C"),
@@ -901,7 +824,7 @@ T["pt"] = {
     "main": ("O ecrã principal", [
         ("Temperatura", "O número grande indica a temperatura do forno; o pequeno, a temperatura objetivo. Toque nesta última para a alterar."),
         ("Estado e sonda", "A fase atual da cozedura e, por baixo, a sonda Bluetooth. Toque na sonda para ver os detalhes."),
-        ("Modos de aquecimento", "O ícone anima-se enquanto a sua resistência aquece. {MODE_BOTTOM} e {OVEN_GRILL} nunca funcionam ao mesmo tempo, e há sempre um modo ativo. {MODE_FAN} é um indicador, não um botão: a ventoinha acompanha o forno."),
+        ("Modos de aquecimento", "O ícone anima-se enquanto a sua resistência aquece. {MODE_BOTTOM} e {OVEN_GRILL} utilizam a mesma resistência amovível, ligada em baixo ou em cima: selecione o modo que corresponde à sua posição. Com dois modos selecionados, as resistências aquecem em conjunto durante o pré-aquecimento e depois alternadamente. {MODE_FAN} é um indicador, não um botão: a ventoinha acompanha o forno."),
         ("Tempo", "O tempo até o forno estar pronto e, depois, o tempo restante. Toque nele para regular o temporizador."),
         ("{BTN_START} / {BTN_STOP}", "Liga ou desliga o forno."),
         ("Definições", "Toque na barra superior ou deslize para a esquerda."),
@@ -970,21 +893,6 @@ T["pt"] = {
         ("Software", "O código-fonte do projeto é distribuído sob a licença MIT, sem garantia. Utiliza componentes de terceiros, entre os quais ESPHome e LVGL, cada um com a sua própria licença."),
         ("Eliminação", "Não deite aparelhos elétricos nem baterias no lixo doméstico. Entregue-os num ponto de recolha adequado."),
     ]),
-    "exploded": ("Vistas explodidas", [
-        "Desenhos simplificados, sem escala. O vidro frontal, o ecrã e as peças elétricas só podem ser desmontados por um profissional qualificado, com a alimentação cortada.",
-        "Vidro frontal, 3 mm, com janela transparente",
-        "Ecrã tátil, no lugar do temporizador original, colado atrás do vidro",
-        "Relés das resistências",
-        "Botão original do forno",
-        "Porca serrilhada, uma de cada lado",
-        "Guia lateral, quatro níveis",
-        "Painel lateral catalítico",
-        "Filtro do ventilador",
-        "Tabuleiro",
-        "Grelha",
-        "Resistência inferior",
-        "Lâmpada do forno",
-    ]),
 }
 
 T["it"] = {
@@ -996,7 +904,7 @@ T["it"] = {
         ("Apparecchio", "Forno da incasso Gaggenau EB 838-120"),
         ("Alimentazione", "220 V, 50 Hz, monofase"),
         ("Potenza totale", "3400 W"),
-        ("Resistenze", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: non indicato sulla targhetta"),
+        ("Resistenze", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM} / {OVEN_GRILL}: 2500 W"),
         ("Interno", "Quattro livelli, guide laterali estraibili, pannelli laterali catalitici"),
         ("Ventola", "Motore da 50 W, in funzione ogni volta che il forno è acceso"),
         ("Regolazione della temperatura", "Da 30 a 275 °C, a passi di 1 °C"),
@@ -1055,7 +963,7 @@ T["it"] = {
     "main": ("La schermata principale", [
         ("Temperatura", "La cifra grande indica la temperatura del forno, quella piccola la temperatura impostata. Toccate quest'ultima per modificarla."),
         ("Stato e sonda", "La fase di cottura in corso e, sotto, la sonda Bluetooth. Toccate la sonda per i dettagli."),
-        ("Modi di cottura", "L'icona si anima mentre la sua resistenza scalda. {MODE_BOTTOM} e {OVEN_GRILL} non funzionano mai insieme, e un modo resta sempre attivo. {MODE_FAN} è una spia, non un pulsante: la ventola accompagna il forno."),
+        ("Modi di cottura", "L'icona si anima mentre la sua resistenza scalda. {MODE_BOTTOM} e {OVEN_GRILL} utilizzano la stessa resistenza estraibile, collegata in basso o in alto: selezionate il modo che corrisponde alla sua posizione. Se sono selezionati due modi, le resistenze scaldano insieme durante il preriscaldamento, poi a turno. {MODE_FAN} è una spia, non un pulsante: la ventola accompagna il forno."),
         ("Tempo", "Il tempo che manca perché il forno sia pronto, poi il tempo restante. Toccatelo per regolare il timer."),
         ("{BTN_START} / {BTN_STOP}", "Accende o spegne il forno."),
         ("Impostazioni", "Toccate la barra superiore o scorrete verso sinistra."),
@@ -1124,21 +1032,6 @@ T["it"] = {
         ("Software", "Il codice sorgente del progetto è distribuito con licenza MIT, senza garanzia. Utilizza componenti di terzi, tra cui ESPHome e LVGL, ciascuno con la propria licenza."),
         ("Smaltimento", "Non gettate apparecchi elettrici e batterie nei rifiuti domestici. Portateli in un punto di raccolta adeguato."),
     ]),
-    "exploded": ("Viste esplose", [
-        "Disegni semplificati, non in scala. Il vetro frontale, lo schermo e le parti elettriche possono essere smontati solo da un professionista qualificato, con l'alimentazione staccata.",
-        "Vetro frontale, 3 mm, con finestra trasparente",
-        "Schermo tattile, al posto del timer originale, incollato dietro il vetro",
-        "Relè delle resistenze",
-        "Manopola originale del forno",
-        "Dado zigrinato, uno per lato",
-        "Guida laterale, quattro livelli",
-        "Pannello laterale catalitico",
-        "Filtro della ventola",
-        "Teglia",
-        "Griglia",
-        "Resistenza inferiore",
-        "Lampada del forno",
-    ]),
 }
 
 T["hr"] = {
@@ -1150,7 +1043,7 @@ T["hr"] = {
         ("Uređaj", "Ugradbena pećnica Gaggenau EB 838-120"),
         ("Napajanje", "220 V, 50 Hz, jednofazno"),
         ("Ukupna snaga", "3400 W"),
-        ("Grijači", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM}: 1200 W. {OVEN_GRILL}: nije navedeno na natpisnoj pločici"),
+        ("Grijači", "{MODE_CONVECTION}: 2200 W. {MODE_BOTTOM} / {OVEN_GRILL}: 2500 W"),
         ("Unutrašnjost", "Četiri razine, uklonjive bočne vodilice, katalitičke bočne ploče"),
         ("Ventilator", "Motor od 50 W, radi uvijek kad radi i pećnica"),
         ("Namještanje temperature", "Od 30 do 275 °C, u koracima od 1 °C"),
@@ -1209,7 +1102,7 @@ T["hr"] = {
     "main": ("Glavni zaslon", [
         ("Temperatura", "Veliki broj pokazuje temperaturu pećnice, a mali zadanu temperaturu. Dodirnite zadanu da je promijenite."),
         ("Stanje i sonda", "Trenutačna faza pečenja, a ispod nje Bluetooth sonda. Dodirnite sondu za pojedinosti."),
-        ("Načini grijanja", "Ikona se pokreće dok njezin grijač grije. {MODE_BOTTOM} i {OVEN_GRILL} nikad ne rade zajedno, a jedan način uvijek ostaje uključen. {MODE_FAN} je pokazatelj, a ne tipka: ventilator prati rad pećnice."),
+        ("Načini grijanja", "Ikona se pokreće dok njezin grijač grije. {MODE_BOTTOM} i {OVEN_GRILL} koriste isti uklonjivi grijač, priključen dolje ili gore: odaberite način koji odgovara njegovu položaju. Kad su odabrana dva načina, grijači tijekom predgrijavanja rade zajedno, a zatim naizmjence. {MODE_FAN} je pokazatelj, a ne tipka: ventilator prati rad pećnice."),
         ("Vrijeme", "Vrijeme dok pećnica ne bude spremna, a zatim preostalo vrijeme. Dodirnite ga da namjestite timer."),
         ("{BTN_START} / {BTN_STOP}", "Uključuje ili isključuje pećnicu."),
         ("Postavke", "Dodirnite gornju traku ili povucite prstom ulijevo."),
@@ -1278,21 +1171,6 @@ T["hr"] = {
         ("Softver", "Izvorni kod projekta dostupan je pod licencijom MIT, bez jamstva. Koristi komponente trećih strana, među njima ESPHome i LVGL, svaku pod vlastitom licencijom."),
         ("Zbrinjavanje", "Električne uređaje i baterije ne bacajte u kućni otpad. Odnesite ih na odgovarajuće sabirno mjesto."),
     ]),
-    "exploded": ("Rastavljeni prikazi", [
-        "Pojednostavljeni crteži, nisu u mjerilu. Prednje staklo, zaslon i električne dijelove smije skidati samo kvalificirani stručnjak, uz isključeno napajanje.",
-        "Prednje staklo, 3 mm, s prozirnim prozorom",
-        "Zaslon na dodir, umjesto izvornog tajmera, zalijepljen iza stakla",
-        "Releji grijača",
-        "Izvorni gumb pećnice",
-        "Nazubljena matica, po jedna sa svake strane",
-        "Bočna vodilica, četiri razine",
-        "Katalitička bočna ploča",
-        "Filtar ventilatora",
-        "Lim za pečenje",
-        "Rešetka",
-        "Donji grijač",
-        "Lampa pećnice",
-    ]),
 }
 
 T["uk"] = {
@@ -1304,7 +1182,7 @@ T["uk"] = {
         ("Прилад", "Вбудована духовка Gaggenau EB 838-120"),
         ("Живлення", "220 В, 50 Гц, однофазне"),
         ("Загальна потужність", "3400 Вт"),
-        ("Нагрівачі", "{MODE_CONVECTION}: 2200 Вт. {MODE_BOTTOM}: 1200 Вт. {OVEN_GRILL}: не вказано на заводській табличці"),
+        ("Нагрівачі", "{MODE_CONVECTION}: 2200 Вт. {MODE_BOTTOM} / {OVEN_GRILL}: 2500 Вт"),
         ("Внутрішня камера", "Чотири рівні, знімні бічні напрямні, каталітичні бічні панелі"),
         ("Вентилятор", "Двигун 50 Вт, працює щоразу, коли ввімкнено духовку"),
         ("Регулювання температури", "Від 30 до 275 °C, із кроком 1 °C"),
@@ -1363,7 +1241,7 @@ T["uk"] = {
     "main": ("Головний екран", [
         ("Температура", "Велике число показує температуру духовки, мале — задану. Торкніться заданої, щоб змінити її."),
         ("Стан і зонд", "Поточний етап приготування, а нижче — Bluetooth-зонд. Торкніться зонда, щоб побачити подробиці."),
-        ("Способи нагріву", "Значок рухається, поки гріє його нагрівач. {MODE_BOTTOM} і {OVEN_GRILL} ніколи не працюють разом, а один спосіб завжди активний. {MODE_FAN} — індикатор, а не кнопка: вентилятор супроводжує роботу духовки."),
+        ("Способи нагріву", "Значок рухається, поки гріє його нагрівач. {MODE_BOTTOM} і {OVEN_GRILL} використовують той самий знімний нагрівач, під'єднаний знизу або зверху: виберіть спосіб, що відповідає його положенню. Якщо вибрано два способи, під час розігріву нагрівачі працюють разом, а потім по черзі. {MODE_FAN} — індикатор, а не кнопка: вентилятор супроводжує роботу духовки."),
         ("Час", "Час до готовності духовки, а потім — до кінця приготування. Торкніться, щоб налаштувати таймер."),
         ("{BTN_START} / {BTN_STOP}", "Вмикає або вимикає духовку."),
         ("Налаштування", "Торкніться верхньої панелі або проведіть пальцем ліворуч."),
@@ -1431,20 +1309,5 @@ T["uk"] = {
         ("Безпека мережі", "Зв'язок із Home Assistant не зашифрований і не захищений паролем. Під'єднуйте духовку лише до домашньої мережі, якій довіряєте."),
         ("Програмне забезпечення", "Вихідний код проєкту поширюється за ліцензією MIT, без гарантій. У ньому використано сторонні компоненти, зокрема ESPHome і LVGL, кожен за власною ліцензією."),
         ("Утилізація", "Не викидайте електроприлади й батареї разом із побутовими відходами. Здайте їх у відповідний пункт збору."),
-    ]),
-    "exploded": ("Покомпонентні зображення", [
-        "Спрощені рисунки, не в масштабі. Переднє скло, екран та електричні частини може знімати лише кваліфікований фахівець за вимкненого живлення.",
-        "Переднє скло, 3 мм, із прозорим вікном",
-        "Сенсорний екран, на місці оригінального таймера, приклеєний за склом",
-        "Реле нагрівальних елементів",
-        "Оригінальна ручка духовки",
-        "Рифлена гайка, по одній з кожного боку",
-        "Бічна напрямна, чотири рівні",
-        "Каталітична бічна панель",
-        "Фільтр вентилятора",
-        "Деко",
-        "Решітка",
-        "Нижній нагрівальний елемент",
-        "Лампа духовки",
     ]),
 }

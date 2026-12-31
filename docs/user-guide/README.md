@@ -12,8 +12,8 @@ what was touched to open it.
 | `gen_user_guide.py` | Builds the PDF (reportlab, then a full qpdf rewrite with pikepdf) |
 | `gen_cover.py` | Assembles the oven of the cover, `cover.jpg`, from the photos below and `screenshots/en_main.png` |
 | `front.webp`, `inside.webp` | The author's own photos of the oven, closed and open, straightened to a front view, without clock, logo, reflections of the room or metadata |
-| `appendix.py` | Appendix in English at the very end: exploded views of the whole oven (`exploded_front.jpg`, `exploded_rear.jpg`, renderings of the owner's 3D model) and parts list |
-| `exploded.py` | Exploded views at the end of each language; the parts are named by the `exploded` texts |
+| `appendix.py` | Appendix in English at the very end: exploded views of the whole oven and of its heating, door and control panel (`exploded_*.jpg`, renderings of the owner's 3D model) and parts list |
+| `exploded.py` | Two views of the appendix drawn as vectors (touch control, inside of the oven) |
 | `roast.webp` | Roast of the cover, cut out from [Puika za Denqt na blagodarnostta.JPG](https://commons.wikimedia.org/wiki/File:Puika_za_Denqt_na_blagodarnostta.JPG), released into the public domain by its author (Ванка5) |
 | `screenshots/` | Screen captures `<lang>_<page>.png`, from `tests/screenshots.py` |
 

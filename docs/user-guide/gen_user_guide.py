@@ -25,7 +25,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (BaseDocTemplate, DocIf, Flowable, Frame, HRFlowable, Image, KeepTogether,
+from reportlab.platypus import (BaseDocTemplate, Flowable, Frame, HRFlowable, Image, KeepTogether,
                                 NextPageTemplate, PageBreak, PageTemplate, Paragraph, Spacer, Table,
                                 TableStyle)
 
@@ -33,7 +33,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import appendix  # noqa: E402
-from exploded import PARTS, Exploded  # noqa: E402
 from guide_text import I18N_ORDER, LABELS, ORDER, PUBLISHER, SECTIONS, SIGNALS, T  # noqa: E402
 
 TITLE = "Gaggenau EB 838 – User Guide"
@@ -504,15 +503,6 @@ def section_body(key: str, kind: str, text, shots: list, lang: str, labels: dict
                 for name, value in zip(T[lang]["contact"], PUBLISHER.values())]
         rows += [[f"<b>{escape(name)}</b>", fill(value, labels, lang, key)] for name, value in text]
         return [grid(rows, (0.27, 0.73))]
-    if kind == "exploded":   # lead, the two drawings, names of the numbered parts
-        lead, *parts = text
-        if len(parts) != PARTS:
-            sys.exit(f"[{lang}] exploded: {len(parts)} names for {PARTS} parts")
-        items = [Paragraph(fill(p, labels, lang, key), ST["legend"], bulletText=str(n)) for n, p in enumerate(parts, 1)]
-        half = (len(items) + 1) // 2
-        return [Paragraph(fill(lead, labels, lang, key), ST["body"]),
-                Exploded("panel", str(shot_dir / f"{lang}_main.png"), "3 мм" if lang == "uk" else "3 mm"),
-                Spacer(1, 3 * mm), Exploded("cavity"), Spacer(1, 4 * mm), side_by_side(items[:half], items[half:])]
     if kind == "specs":   # name, value
         return [grid([[f"<b>{escape(name)}</b>", fill(value, labels, lang, key)] for name, value in text], (0.3, 0.7))]
     if kind == "chart":   # lead, table with its column titles, closing note
@@ -564,11 +554,6 @@ def shots_row(shots: list, lang: str, shot_dir: Path) -> list:
     return [Spacer(1, 3), row, Spacer(1, 4)]
 
 
-def recto():
-    """Page break, plus a blank page if needed so the next part starts on a right-hand (odd) page."""
-    return [PageBreak(), DocIf("doc.page % 2 == 0", [PageBreak()])]
-
-
 def part(name: str, key: str, title: str, subtitle: str, intro: str) -> list:
     """Start of a language or of the appendix, on the black band"""
     return [Anchor(0, name, key),
@@ -600,17 +585,18 @@ def story(shot_dir: Path, version: str, date: str, pages: dict) -> list:
 
     for lang in ORDER:
         t = T[lang]
-        s += recto()
+        s.append(PageBreak())
         s += part(f"{t['lang']} — {t['title']}", f"lang_{lang}", t["lang"], t["title"], t["intro"])
         for key, kind, shots in SECTIONS:
             heading, text = t[key]
             s.append(KeepTogether([Spacer(1, 3 * mm), Anchor(1, heading, f"{lang}_{key}"),
                                    Paragraph(escape(heading), ST["h2"]),
                                    *section_body(key, kind, text, shots, lang, labels[lang], shot_dir)]))
-    s += recto()
+    s.append(PageBreak())
     s += part(f"Appendix — {appendix.TITLE}", "lang_appendix", "Appendix", appendix.TITLE, appendix.INTRO)
     s += appendix.pages(ST, PAGE_W - 2 * MARGIN,
-                        lambda text, key: [Anchor(1, text, key), Paragraph(text, ST["h2"])])
+                        lambda text, key: [Anchor(1, text, key), Paragraph(text, ST["h2"])],
+                        str(shot_dir / "en_main.png"))
     return s
 
 
