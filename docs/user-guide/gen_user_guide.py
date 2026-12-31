@@ -505,8 +505,9 @@ def section_body(key: str, kind: str, text, shots: list, lang: str, labels: dict
             sys.exit(f"[{lang}] exploded: {len(parts)} names for {PARTS} parts")
         items = [Paragraph(fill(p, labels, lang, key), ST["legend"], bulletText=str(n)) for n, p in enumerate(parts, 1)]
         half = (len(items) + 1) // 2
-        return [Paragraph(fill(lead, labels, lang, key), ST["body"]), Exploded("panel"), Spacer(1, 3 * mm),
-                Exploded("cavity"), Spacer(1, 4 * mm), side_by_side(items[:half], items[half:])]
+        return [Paragraph(fill(lead, labels, lang, key), ST["body"]),
+                Exploded("panel", str(shot_dir / f"{lang}_main.png"), "3 мм" if lang == "uk" else "3 mm"),
+                Spacer(1, 3 * mm), Exploded("cavity"), Spacer(1, 4 * mm), side_by_side(items[:half], items[half:])]
     if kind == "specs":   # name, value
         return [grid([[f"<b>{escape(name)}</b>", fill(value, labels, lang, key)] for name, value in text], (0.3, 0.7))]
     if kind == "chart":   # lead, table with its column titles, closing note

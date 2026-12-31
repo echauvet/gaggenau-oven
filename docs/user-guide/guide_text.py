@@ -203,16 +203,17 @@ T["en"] = {
     "exploded": ("Exploded views", [
         "Simplified drawings, not to scale. The front glass, the screen and all electrical parts may only be removed by a qualified professional, with the power supply disconnected.",
         "Front glass, 3 mm, with a clear window",
-        "Touch screen, bonded behind the glass",
+        "Touch screen, in place of the original timer, bonded behind the glass",
         "Relays of the heating elements",
         "Original knob of the oven",
         "Knurled nut, one on each side",
         "Side frame, four levels",
         "Catalytic side panel",
         "Filter of the fan",
-        "Rack",
         "Baking tray",
+        "Rack",
         "Bottom heating element",
+        "Oven lamp",
     ]),
 }
 
@@ -356,16 +357,17 @@ T["als"] = {
     "exploded": ("Explosionszeichnunge", [
         "Eifàchi Zeichnunge, nit màssstäblich. D'Frontschib, dr Bildschirm un àlli elektrische Teil därf numme e Fàchmànn üssenemme, wenn dr Strom àb isch.",
         "Frontschib, 3 mm, mit klàrem Fenschter",
-        "Touchbildschirm, hinter d'Schib geklebt",
+        "Touchbildschirm, àm Plàtz vum Originàlwecker, hinter d'Schib geklebt",
         "Relais vun de Heizwiderständ",
         "Originàlknopf vum Ofe",
         "Rändelmüeter, eini uf jedere Sitt",
         "Sittegitter, vier Heeche",
         "Kàtàlytischi Sittewànd",
         "Filter vum Ventilàtor",
-        "Roscht",
         "Bàckblech",
+        "Roscht",
         "Unterer Heizwiderstànd",
+        "Ofelàmp",
     ]),
 }
 
@@ -509,16 +511,17 @@ T["fr"] = {
     "exploded": ("Vues éclatées", [
         "Dessins simplifiés, sans échelle. La vitre de façade, l'écran et les pièces électriques ne peuvent être démontés que par un professionnel qualifié, alimentation coupée.",
         "Vitre de façade, 3 mm, avec fenêtre transparente",
-        "Écran tactile, collé derrière la vitre",
+        "Écran tactile, à la place du minuteur d'origine, collé derrière la vitre",
         "Relais des résistances",
         "Bouton d'origine du four",
         "Écrou moleté, un de chaque côté",
         "Glissière latérale, quatre niveaux",
         "Plaque latérale catalytique",
         "Filtre du ventilateur",
-        "Grille",
         "Plaque de cuisson",
+        "Grille",
         "Résistance de sole",
+        "Lampe du four",
     ]),
 }
 
@@ -662,16 +665,17 @@ T["de"] = {
     "exploded": ("Explosionszeichnungen", [
         "Vereinfachte, nicht maßstäbliche Zeichnungen. Die Frontscheibe, der Bildschirm und alle elektrischen Teile dürfen nur von einer Fachkraft bei abgeschalteter Stromversorgung ausgebaut werden.",
         "Frontscheibe, 3 mm, mit klarem Fenster",
-        "Touchscreen, hinter die Scheibe geklebt",
+        "Touchscreen, anstelle des Originaltimers, hinter die Scheibe geklebt",
         "Relais der Heizelemente",
         "Originalknopf des Ofens",
         "Rändelmutter, eine auf jeder Seite",
         "Seitengitter, vier Höhen",
         "Katalytische Seitenwand",
         "Filter des Ventilators",
-        "Rost",
         "Backblech",
+        "Rost",
         "Unteres Heizelement",
+        "Ofenlampe",
     ]),
 }
 
@@ -815,16 +819,17 @@ T["es"] = {
     "exploded": ("Vistas explosionadas", [
         "Dibujos simplificados, sin escala. El cristal frontal, la pantalla y las piezas eléctricas solo puede desmontarlos un profesional cualificado, con la alimentación cortada.",
         "Cristal frontal, 3 mm, con ventana transparente",
-        "Pantalla táctil, pegada detrás del cristal",
+        "Pantalla táctil, en lugar del temporizador original, pegada detrás del cristal",
         "Relés de las resistencias",
         "Mando original del horno",
         "Tuerca moleteada, una en cada lado",
         "Guía lateral, cuatro niveles",
         "Panel lateral catalítico",
         "Filtro del ventilador",
-        "Parrilla",
         "Bandeja de horno",
+        "Parrilla",
         "Resistencia inferior",
+        "Lámpara del horno",
     ]),
 }
 
@@ -968,16 +973,17 @@ T["pt"] = {
     "exploded": ("Vistas explodidas", [
         "Desenhos simplificados, sem escala. O vidro frontal, o ecrã e as peças elétricas só podem ser desmontados por um profissional qualificado, com a alimentação cortada.",
         "Vidro frontal, 3 mm, com janela transparente",
-        "Ecrã tátil, colado atrás do vidro",
+        "Ecrã tátil, no lugar do temporizador original, colado atrás do vidro",
         "Relés das resistências",
         "Botão original do forno",
         "Porca serrilhada, uma de cada lado",
         "Guia lateral, quatro níveis",
         "Painel lateral catalítico",
         "Filtro do ventilador",
-        "Grelha",
         "Tabuleiro",
+        "Grelha",
         "Resistência inferior",
+        "Lâmpada do forno",
     ]),
 }
 
@@ -1121,16 +1127,17 @@ T["it"] = {
     "exploded": ("Viste esplose", [
         "Disegni semplificati, non in scala. Il vetro frontale, lo schermo e le parti elettriche possono essere smontati solo da un professionista qualificato, con l'alimentazione staccata.",
         "Vetro frontale, 3 mm, con finestra trasparente",
-        "Schermo tattile, incollato dietro il vetro",
+        "Schermo tattile, al posto del timer originale, incollato dietro il vetro",
         "Relè delle resistenze",
         "Manopola originale del forno",
         "Dado zigrinato, uno per lato",
         "Guida laterale, quattro livelli",
         "Pannello laterale catalitico",
         "Filtro della ventola",
-        "Griglia",
         "Teglia",
+        "Griglia",
         "Resistenza inferiore",
+        "Lampada del forno",
     ]),
 }
 
@@ -1274,16 +1281,17 @@ T["hr"] = {
     "exploded": ("Rastavljeni prikazi", [
         "Pojednostavljeni crteži, nisu u mjerilu. Prednje staklo, zaslon i električne dijelove smije skidati samo kvalificirani stručnjak, uz isključeno napajanje.",
         "Prednje staklo, 3 mm, s prozirnim prozorom",
-        "Zaslon na dodir, zalijepljen iza stakla",
+        "Zaslon na dodir, umjesto izvornog tajmera, zalijepljen iza stakla",
         "Releji grijača",
         "Izvorni gumb pećnice",
         "Nazubljena matica, po jedna sa svake strane",
         "Bočna vodilica, četiri razine",
         "Katalitička bočna ploča",
         "Filtar ventilatora",
-        "Rešetka",
         "Lim za pečenje",
+        "Rešetka",
         "Donji grijač",
+        "Lampa pećnice",
     ]),
 }
 
@@ -1427,15 +1435,16 @@ T["uk"] = {
     "exploded": ("Покомпонентні зображення", [
         "Спрощені рисунки, не в масштабі. Переднє скло, екран та електричні частини може знімати лише кваліфікований фахівець за вимкненого живлення.",
         "Переднє скло, 3 мм, із прозорим вікном",
-        "Сенсорний екран, приклеєний за склом",
+        "Сенсорний екран, на місці оригінального таймера, приклеєний за склом",
         "Реле нагрівальних елементів",
         "Оригінальна ручка духовки",
         "Рифлена гайка, по одній з кожного боку",
         "Бічна напрямна, чотири рівні",
         "Каталітична бічна панель",
         "Фільтр вентилятора",
-        "Решітка",
         "Деко",
+        "Решітка",
         "Нижній нагрівальний елемент",
+        "Лампа духовки",
     ]),
 }
