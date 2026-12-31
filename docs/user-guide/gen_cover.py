@@ -25,6 +25,7 @@ FLARE = (430, 40)                   # center of the flare on the glass
 SYMBOL = (968, 88, 1052, 122)       # bottom heat
 INSIDE = (190, 420)                 # position of inside.webp
 OPENING = (212, 442, 1378, 1306)    # cavity
+CAVITY_ZOOM = 1.14                  # cavity seen through the door: larger than on the photo, closer to the real oven
 TRAY_Y = 891                        # front edge of the baking tray
 DOOR = (16, 267, 1573, 1509)         # printed glass of the door
 HOT = (255, 112, 34)                # orange of everything that heats: element, symbol
@@ -154,6 +155,12 @@ def holes(size):
     return m
 
 
+def zoom(img):
+    """Around the middle of the cavity"""
+    cx, cy, k = (OPENING[0] + OPENING[2]) / 2, (OPENING[1] + OPENING[3]) / 2, 1 / CAVITY_ZOOM
+    return img.transform(img.size, Image.Transform.AFFINE, (k, 0, cx * (1 - k), 0, k, cy * (1 - k)), Image.Resampling.BICUBIC)
+
+
 def door(front):
     """Door while cooking. The light is the one of the photo: the lit cavity glows softly through the white print,
     brighter than the rest of the door and without a sharp edge; only the metal, the roast and the element stand out"""
@@ -207,6 +214,7 @@ def door(front):
     sheet = light(sheet, mask(size, "ellipse", [(a - 50, b - 25), (c + 50, d + 50)], blur=28), (255, 253, 248), 0.4)
     bulb = front.filter(ImageFilter.GaussianBlur(2.2)).point([min(255, max(0, round(250 + (i - 236) * 1.9))) for i in range(256)] * 3)
     sheet = Image.composite(bulb, sheet, mask(size, "poly", lamp, blur=1))
+    sheet, opening = zoom(sheet), zoom(opening)
     # holes of the print, dark where nothing is lit behind
     dark = Image.composite(ImageChops.multiply(sheet, Image.new("RGB", size, (178, 176, 174))), Image.new("RGB", size, (HOLE, HOLE, HOLE)), opening)
     sheet = Image.composite(Image.blend(sheet, dark, 0.5), sheet, holes(size))

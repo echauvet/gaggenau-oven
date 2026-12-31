@@ -1,0 +1,10 @@
+# Mistral Vibe: MCP server of the oven (see mcp/README.md)
+[[mcp_servers]]
+name = "gaggenau-oven"
+transport = "stdio"
+command = "python"
+args = ["mcp/oven_mcp.py"]
+cwd = "."
+env = { "OVEN_HOST" = "four-g.local" }
+prompt = "Kitchen oven: temperature, setpoint, timer, grill, bottom heat, start, stop, probes, reminders"
+startup_timeout_sec = 30

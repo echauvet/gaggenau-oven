@@ -2,8 +2,8 @@
 
 **[Gaggenau_Oven_User_Guide.pdf](Gaggenau_Oven_User_Guide.pdf)** — printable A4 guide, nine languages
 in one file (clickable contents with a picture per language, PDF bookmarks, each language starting on a right-hand page for double-sided printing). Specifications, safety
-warnings, first use, cooking step by step, cooking chart, every screen, care, troubleshooting and legal information:
-eleven pages per language, and every reference to another chapter is a link. Above a picture, a small screen shows
+warnings, first use, cooking step by step, cooking chart, every screen, Home Assistant and AI assistants (MCP), care, troubleshooting and
+legal information: about fourteen pages per language, and every reference to another chapter is a link. Above a picture, a small screen shows
 what was touched to open it.
 
 | File | Role |
@@ -12,7 +12,8 @@ what was touched to open it.
 | `gen_user_guide.py` | Builds the PDF (reportlab, then a full qpdf rewrite with pikepdf) |
 | `gen_cover.py` | Assembles the oven of the cover, `cover.jpg`, from the photos below and `screenshots/en_main.png` |
 | `front.webp`, `inside.webp` | The author's own photos of the oven, closed and open, straightened to a front view, without clock, logo, reflections of the room or metadata |
-| `exploded.py` | Exploded views at the end of each language; the parts are named by the `exploded` texts |
+| `appendix.py` | Appendix in English, French and German at the very end (`ORDER`): exploded views in dismantling order, fasteners and small parts, parts list. `VIEWS` = pages, `MARKS` = labels, `TILES` = fasteners, `PARTS_LIST` = names in the three languages; `exploded_*.jpg` are renderings of the owner's 3D model |
+| `exploded.py` | Two views of the appendix drawn as vectors (touch control, inside of the oven) |
 | `roast.webp` | Roast of the cover, cut out from [Puika za Denqt na blagodarnostta.JPG](https://commons.wikimedia.org/wiki/File:Puika_za_Denqt_na_blagodarnostta.JPG), released into the public domain by its author (Ванка5) |
 | `screenshots/` | Screen captures `<lang>_<page>.png`, from `tests/screenshots.py` |
 
@@ -21,6 +22,11 @@ Rebuild (needs `pip install reportlab pikepdf tzdata`):
 ```bash
 python docs/user-guide/gen_user_guide.py docs/user-guide/screenshots
 ```
+
+Cooking chart: values in `CHART`, once for all languages; names of the dishes in each language, in the same order
+(a different count stops the build).
+
+Tone: calm and courteous. Keep the mandatory safety instructions, and add no other disclaimer.
 
 Publisher's contact details: `PUBLISHER` in `guide_text.py`, once for all languages; an empty field prints a dotted
 line to fill in by hand. This repository is public: whatever is written there is published.

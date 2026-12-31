@@ -260,7 +260,8 @@ tests/                  validate.py (+ perf_baseline.json), screenshots.py (capt
                         `PYTHONPATH=~/hosttools/zig CXX="…/venv/bin/python -m ziglang c++"`)
                         test_mcp_safety.py, test_tip_filter.py (unittest, sans le four), portal_shots.py (captures du
                         portail captif pour le README et le guide, playwright, sans le four)
-mcp/                    serveur MCP (pilotage par IA), .mcp.json à la racine
+mcp/                    serveur MCP (pilotage par IA) ; déclaré à la racine pour Claude (.mcp.json), Gemini (.gemini/), Mistral (.vibe/) :
+                        les trois à changer ensemble ; arguments des outils en types simples, sans null (`_optional`)
 docs/                   images du README ; home-assistant/ (script d'arrêt et phrases vocales) ; user-guide/ = guide PDF 9 langues (textes `guide_text.py`,
                         `gen_user_guide.py` reportlab + pikepdf, captures `screenshots/`, voir son README)
 ```
@@ -273,8 +274,8 @@ docs/                   images du README ; home-assistant/ (script d'arrêt et p
   Guide : après de nouvelles captures dans `docs/user-guide/screenshots`, `gen_user_guide.py` avec
   `C:\esphb\tools\pdfvenv\Scripts\python.exe` (reportlab, pikepdf ; métadonnées
   ENENSYS imposées par l'organisation, réécriture qpdf ; sections typées, étapes / repères / dépannage et renvois cliquables : `SECTIONS`, `MARKS`, `LABEL_LINKS`,
-  `TITLE_LINKS` ; 12 pages par langue ; coordonnées de l'éditeur : `PUBLISHER` de `guide_text.py`, vide = pointillés, dépôt public ;
-  couverture : `gen_cover.py` → `cover.jpg` (photos du four de l'utilisateur redressées, sans logo ni horloge : `front.webp` fermé, `inside.webp` ouvert ; écran `en_main.png` derrière la vitre de 3 mm ; rôti `roast.webp` = photo du domaine public) ; vues éclatées en fin de langue : `exploded.py` (`PARTS` = nombre de noms de `exploded`) ;
+  `TITLE_LINKS` ; environ 14 pages par langue ; ton serein et soutenu : consignes de sécurité obligatoires gardées, aucun autre avertissement (consigne du 2026-12-31) ; tableau de cuisson : valeurs `CHART` communes, noms des plats par langue ; coordonnées de l'éditeur : `PUBLISHER` de `guide_text.py`, vide = pointillés, dépôt public ;
+  couverture : `gen_cover.py` → `cover.jpg` (photos du four de l'utilisateur redressées, sans logo ni horloge : `front.webp` fermé, `inside.webp` ouvert ; écran `en_main.png` derrière la vitre de 3 mm ; rôti `roast.webp` = photo du domaine public) ; vues éclatées seulement dans l'annexe finale, en anglais, français et allemand (`ORDER`), dans l'ordre du démontage : `appendix.py` (`VIEWS` = pages, `TILES` = visserie, `PARTS_LIST` = noms dans les 3 langues, `MARKS` = étiquettes, chacune liée à sa ligne de la liste des pièces, qui renvoie à la vue ; dessins vectoriels `exploded.py` ; images `exploded_*.jpg`, rendus du modèle 3D de l'utilisateur — artifact claude.ai « EB838 – vue éclatée surisolation » — sans copier les plans Gaggenau ; repères et liste des pièces) ;
   petit écran « touché avant » au-dessus des captures : `TOUCHED` / `MENU_TILES`, à revoir si un bouton bouge ; `ui_check.py` ensuite ; un même mot pour une même chose à l'écran et dans le guide ;
   « REFROIDISSEMENT jusqu'à moins de 50 °C » = `hot_c` de `four.yaml`, à changer ensemble dans les 9 langues). Fichiers du dépôt en **LF** : écrire les patchs avec
   `read_bytes`/`write_bytes` (`write_text` sous Windows passe en CRLF).
@@ -352,9 +353,8 @@ docs/                   images du README ; home-assistant/ (script d'arrêt et p
 
 - Connecteur EXT (brochage de la documentation, choisi par l'utilisateur) :
   `1 +5V | 2 GND | 3 IO10 | 4 IO11 | 5 IO12 | 6 IO13 | 7 IO14 | 8 IO21`.
-- Résistances : chaleur pulsée 2200 W (CH1, sélectionnable depuis 1.2.102 : `convection`) ; sole 1200 W **ou** grill
-  (exclusifs, même relais CH2). Grill à 0 W dans le firmware : piloté pour l'instant par le bouton
-  physique du four. Ventilateur hors relais (pulse et refroidit les parois).
+- Résistances : chaleur pulsée 2200 W (CH1, sélectionnable depuis 1.2.102 : `convection`) ; résistance amovible 2500 W (pos. 139), en sole **ou** en grill ; circulaire + sole ou + grill sélectionnables ensemble et chauffant ensemble, **sans limite de puissance** (4700 W ; décision de l'utilisateur du 2026-12-31)
+  (exclusifs, même relais CH2). Sole et grill : même résistance, même puissance. Ventilateur hors relais (pulse et refroidit les parois).
 - Relais : module 2 voies, IN1 sur **IO11** (CH1) câblé ; **IN2/IO21 pas encore câblé** (8ᵉ fil manquant).
   `relays_installed = true`. Relais réels autorisés même avec sonde émulée (thermostat maître) ;
   seule une sonde *réelle* en défaut coupe la chauffe.
@@ -446,7 +446,7 @@ docs/                   images du README ; home-assistant/ (script d'arrêt et p
   **Image à droite du rappel** (1.2.49) : outil MCP `notify(..., image=)` = emoji (police couleur du PC), URL, data: URI ou fichier local (stdio seulement) → `mcp/oven_image.py` (Pillow) : ≤ 112 px, GIF ≤ 16 images, RGB565A8 ; envoi par l'action `notify_image` (morceaux base64 de 3000 octets) puis `notify_pic`. PSRAM : 192 Ko par image, 384 Ko en tout ; libérée au toucher ou à l'annulation (`alarm_closed_` → `off_screen`). Réponses `{ok, pending}` : l'outil signale un refus (4 rappels max). Sonnerie d'un rappel : à l'affichage puis toutes les `reminder_ring_gap_s` (30 s) ; alarmes de sonde : continue.
   Textes de test envoyés à l'écran : **anglais US seulement** ; pastille de test (`diag_pill.h`) en anglais fixe. Test sans sonnerie : programmer puis annuler.
 - Icône autotune : jaune + pastille = rapport non lu ; coche grise = rapport lu.
-- Valeurs par défaut sans sauvegarde : 20 °C, pulsée 2200 W, sole 1200 W, grill 0 W.
+- Valeurs par défaut sans sauvegarde : 20 °C, pulsée 2200 W, sole et grill 2500 W (même résistance).
 
 ## En cours / à faire
 

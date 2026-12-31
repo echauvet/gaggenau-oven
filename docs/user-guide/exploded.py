@@ -1,6 +1,5 @@
-"""Exploded views at the end of the guide: vector drawings (reportlab), numbers only, so the same in every
-language but for the picture on the touch screen. Drawn after photos of the oven, not to scale. The numbers follow
-the "exploded" legend of guide_text.py."""
+"""Two exploded views of the appendix (appendix.py) as vector drawings (reportlab), made after photos of the oven, not
+to scale. The labels are the positions of the parts list, each one a link to its line."""
 from reportlab.lib import colors
 from reportlab.lib.units import mm
 from reportlab.platypus import Flowable
@@ -12,17 +11,18 @@ PLATE = colors.HexColor("#ECEAE6")
 DARK = colors.HexColor("#3A3A3D")
 BLACK = colors.HexColor("#19191B")          # catalytic plates
 ACCENT = colors.HexColor("#D9570F")
-PARTS = 12                                  # numbers used in the two views
+# Labels of each view, in the order of the calls to number()
+POSITIONS = {"panel": ("30", "A", "B", "15"), "cavity": ("C", "105", "D", "125", "106", "141", "139", "152")}
 
 
 class Exploded(Flowable):
     """view "panel": control panel; view "cavity": inside of the oven. Units of the drawings: mm."""
     SIZES = {"panel": (170, 60), "cavity": (170, 112)}
 
-    def __init__(self, view: str, shot: str = "", thickness: str = "3 mm"):
-        """shot: picture shown on the touch screen; thickness: that of the front glass, written in the language"""
+    def __init__(self, view: str, shot: str, target):
+        """shot: picture shown on the touch screen; target(position): bookmark of the part"""
         super().__init__()
-        self.view, self.shot, self.thickness = view, shot, thickness
+        self.view, self.shot, self.target = view, shot, target
 
     def wrap(self, *_):
         w, h = self.SIZES[self.view]
@@ -54,15 +54,17 @@ class Exploded(Flowable):
         self.line(a, b, stroke=FAINT, width=0.5, dash=([2.5, 2],))
 
     def number(self, n, at, to):
-        """Copper number at the end of a thin line pointing to the part"""
-        c = self.canv
+        """Copper label (n-th position of the view) at the end of a thin line pointing to the part"""
+        c, pos = self.canv, POSITIONS[self.view][n]
         self.line(at, to, stroke=ACCENT, width=0.6)
         c.setFillColor(ACCENT)
         c.circle(to[0] * mm, to[1] * mm, 0.6 * mm, stroke=0, fill=1)
-        c.circle(at[0] * mm, at[1] * mm, 2.7 * mm, stroke=0, fill=1)
+        box = ((at[0] - 4.5) * mm, (at[1] - 2.5) * mm)
+        c.roundRect(*box, 9 * mm, 5 * mm, 2.5 * mm, stroke=0, fill=1)
+        c.linkRect("", self.target(pos), (*box, box[0] + 9 * mm, box[1] + 5 * mm), relative=1, thickness=0)
         c.setFillColor(colors.white)
         c.setFont("Body-Bold", 8.5)
-        c.drawCentredString(at[0] * mm, at[1] * mm - 3, str(n))
+        c.drawCentredString(at[0] * mm, at[1] * mm - 3, pos)
 
     def draw(self):
         getattr(self, self.view)()
@@ -138,11 +140,11 @@ class Exploded(Flowable):
             self.line((x + d * 1.1, a[1] + 0.6), (x, a[1]), (x + d * 1.1, a[1] - 0.6), width=0.6)
         c.setFillColor(INK)
         c.setFont("Body", 8.5)
-        c.drawString((b[0] + 5) * mm, (a[1] - 1) * mm, self.thickness)
-        self.number(1, (18, 17), at(4, 6))
-        self.number(2, (33, 50), at(wx, wy + wh * 0.6, 62))
-        self.number(3, (162, 49), relay)
-        self.number(4, (160, 4), k(1.9, -8.5))
+        c.drawString((b[0] + 5) * mm, (a[1] - 1) * mm, "3 mm")
+        self.number(0, (18, 17), at(4, 6))
+        self.number(1, (33, 50), at(wx, wy + wh * 0.6, 62))
+        self.number(2, (162, 49), relay)
+        self.number(3, (160, 4), k(1.9, -8.5))
 
     def cavity(self):
         W, H, D = 62, 50, 46
@@ -228,11 +230,11 @@ class Exploded(Flowable):
         pts = [el(*p) for p in pts + [corners[-1]]]
         self.line(*pts, width=2.6)
         self.line(*pts, stroke=PLATE, width=1.3)
-        self.number(5, (5, 60), (nut[0] - 1, nut[1] - 2))
-        self.number(6, (18, 108), frame(H - 5, D - 3))
-        self.number(7, (50, 108), plate(H - 6, D * 0.55))
-        self.number(8, (163, 88), f(0.85, 0.6))
-        self.number(9, (163, 42), tray(W - 1, 0, D * 0.7))
-        self.number(10, (163, 25), rack(W - 1, D * 0.7))
-        self.number(11, (163, 11), el(0.62, 0.08))
-        self.number(12, (76, 86), (lamp[0] - 3, lamp[1] - 2.6))
+        self.number(0, (5, 60), (nut[0] - 1, nut[1] - 2))
+        self.number(1, (18, 108), frame(H - 5, D - 3))
+        self.number(2, (50, 108), plate(H - 6, D * 0.55))
+        self.number(3, (163, 88), f(0.85, 0.6))
+        self.number(4, (163, 42), tray(W - 1, 0, D * 0.7))
+        self.number(5, (163, 25), rack(W - 1, D * 0.7))
+        self.number(6, (163, 11), el(0.62, 0.08))
+        self.number(7, (76, 86), (lamp[0] - 3, lamp[1] - 2.6))

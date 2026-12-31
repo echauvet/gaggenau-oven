@@ -179,8 +179,8 @@ substitutions:
   def_grill: "false"   # grill mode on
   def_bottom: "true"   # bottom heat mode on
   def_p_convection: "2200"   # convection element power (W)
-  def_p_grill: "0"   # grill element power (W, 0 = not connected)
-  def_p_bottom: "1200"   # bottom heat element power (W)
+  def_p_grill: "2500"   # grill element power (W, 0 = not connected)
+  def_p_bottom: "2500"   # bottom heat element power (W): the same removable element as the grill
   def_relay_min_s: "10"   # relay minimum on / off time (s, 2-10)
   def_pid_kp: "0.18"   # PID gains (factory, before any autotune)
   def_pid_ki: "0.0005"
@@ -241,7 +241,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.3.6"
+    version: "1.3.10"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -1652,7 +1652,7 @@ globals:
   - id: p_grill
     type: int
     restore_value: true
-    initial_value: "${def_p_grill}"     # default when nothing is stored: grill disconnected
+    initial_value: "${def_p_grill}"     # default when nothing is stored
   # Bottom-heat element power (W), 0 = disconnected
   - id: p_bottom
     type: int
@@ -3993,8 +3993,9 @@ script:
           mode_icons::set(mode_icons::BOTTOM, id(relay_bottom), color(id(p_bottom), id(relay_bottom), id(bottom)));
 
   # Heating mode chosen (main screen, Home Assistant). which: 0 convection,
-  # 1 grill, 2 bottom heat. Grill and bottom heat share the second relay: one
-  # or the other
+  # 1 grill, 2 bottom heat. Grill and bottom heat are the same removable element
+  # (plugged in above or below) on the second relay: one or the other. Convection
+  # goes with either, both elements on together (4700 W, owner's decision: no limit)
   - id: element_set
     mode: queued
     parameters:

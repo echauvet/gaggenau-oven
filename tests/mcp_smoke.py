@@ -42,7 +42,7 @@ async def main() -> int:
     check(all(k in st for k in ("State", "Temperature", "Setpoint", "probes")), "oven_status: main keys")
     check(not has_nan(st), "oven_status: no NaN")
     json.dumps(st, allow_nan=False)   # raises on NaN / inf
-    ents = await oven_mcp.list_entities()
+    ents = (await oven_mcp.list_entities())["entities"]
     check(len(ents) > 50, f"list_entities: {len(ents)} entities")
     check(not has_nan(ents), "list_entities: no NaN")
     lang = next((e for e in ents if e["name"] == "Display language"), None)

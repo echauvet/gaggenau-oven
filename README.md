@@ -9,9 +9,9 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.12.1-blue.svg)](https://esphome.io)
 [![LVGL](https://img.shields.io/badge/LVGL-9.6-orange.svg)](https://lvgl.io)
 [![Languages](https://img.shields.io/badge/languages-9-lightgrey.svg)](#screens)
-[![Version](https://img.shields.io/badge/firmware-1.3.4-purple.svg)](#development)
+[![Version](https://img.shields.io/badge/firmware-1.3.10-purple.svg)](#development)
 
-<img src="docs/images/main.png" width="640" alt="Main screen while cooking: oven at 158.6 degrees out of a 160 degree target on a large orange gauge, hot air and bottom heat on, 34 minutes 31 left, Bluetooth probe tip at 20.7 degrees, and an orange STOP button.">
+<img src="docs/images/main.png" width="640" alt="Main screen while cooking: oven at 271.7 degrees out of a 275 degree target on a large orange gauge, hot air and bottom heat on, 35 minutes 38 left, Bluetooth probe tip at 21.3 degrees, and an orange STOP button.">
 
 </div>
 
@@ -47,14 +47,14 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
 | 📶 **Network** | Wi-Fi kept on the device, captive portal, OTA, Home Assistant |
 | 🧪 **No wiring needed** | a thermal model emulates the oven to try everything first |
 | 🔐 **Safety** | real relays and probes stay separate; confirmations protect remote heating and relay changes |
-| 🤖 **AI** | [MCP server](mcp/README.md): Claude, Gemini, Copilot… read and control the oven with confirmations, and leave reminders on the screen ("turn the chicken over in 20 min") |
+| 🤖 **AI** | [MCP server](mcp/README.md): Claude, Gemini, Mistral, Copilot… read and control the oven with confirmations, and leave reminders on the screen ("turn the chicken over in 20 min") |
 
 ## Screens
 
 <table>
   <tr>
     <td align="center" width="33%"><img src="docs/images/menu.png" alt="Settings menu: eight tiles, Display, Sound, Theme, Date and time, Probe, Wi-Fi, Power, Info."><br><sub>Settings</sub></td>
-    <td align="center" width="33%"><img src="docs/images/probe.png" alt="Bluetooth probe page: tip 20.7 degrees, ambient 22.0 degrees, battery 97 percent."><br><sub>Bluetooth probe</sub></td>
+    <td align="center" width="33%"><img src="docs/images/probe.png" alt="Bluetooth probe page: tip 21.3 degrees, ambient 22.2 degrees, battery 96 percent."><br><sub>Bluetooth probe</sub></td>
     <td align="center" width="33%"><img src="docs/images/alarm.png" alt="Tip alarm: lower and upper bounds with switches, current tip temperature and trend."><br><sub>Tip alarm</sub></td>
   </tr>
   <tr>
@@ -65,12 +65,12 @@ ESPHome · LVGL · ESP32-S3 · Home Assistant · Bluetooth probes · AI control
   <tr>
     <td align="center"><img src="docs/images/lang.png" alt="Language page: 3 by 3 grid of the nine languages."><br><sub>9 languages</sub></td>
     <td align="center"><img src="docs/images/uk_main.png" alt="Main screen in Ukrainian while cooking, with the stop button СТОП."><br><sub>Українська</sub></td>
-    <td align="center"><img src="docs/images/de_time.png" alt="Date and time page in German: Mittwoch, 30. Dezember 2026."><br><sub>Deutsch</sub></td>
+    <td align="center"><img src="docs/images/de_time.png" alt="Date and time page in German: Donnerstag, 31. Dezember 2026."><br><sub>Deutsch</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/images/fr_menu.png" alt="Settings menu in French."><br><sub>Français</sub></td>
     <td align="center"><img src="docs/images/als_main.png" alt="Main screen in Alsatian while cooking, ÀNHALTE stop button."><br><sub>Elsässisch</sub></td>
-    <td align="center"><img src="docs/images/es_sleep.png" alt="Sleep clock in Spanish: Miércoles 30 de diciembre."><br><sub>Español</sub></td>
+    <td align="center"><img src="docs/images/es_sleep.png" alt="Sleep clock in Spanish: Jueves 31 de diciembre."><br><sub>Español</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/user-guide/screenshots/fr_order.png" alt="Remote control window in French over the main screen: timer 60 min, setpoint 160 degrees."><br><sub>Remote order (Français)</sub></td>
@@ -104,8 +104,9 @@ Current hardware status:
 - early firmware initialization drives active-high relay GPIOs low, but only
   hardware pull-downs can guarantee their state during reset and bootloader startup.
 
-The grill element is not independently powered in the current configuration.
-The bottom or grill relay is mutually exclusive and remains a hardware choice.
+Bottom heat and grill are the same removable 2500 W element, plugged in below or above. Selected with the
+2200 W convection element, both heat together: 4700 W, about 20 A at 230 V, above the 3400 W of the rating plate.
+The firmware does not limit it: the supply line, its breaker and the relays must be rated for it.
 
 ## Getting started
 
@@ -154,7 +155,7 @@ The oven is a Home Assistant device, so assistants reach it through Home Assista
 2. Add [the stop script](docs/home-assistant/stop_oven.yaml) and [its voice sentences](docs/home-assistant/voice_stop_oven.yaml) (Settings → Automations & scenes, *Edit in YAML*); Assist set to your language.
 3. Say "arrête le four" (or "stop the oven"): Assist answers "Four arrêté."
 
-The [MCP server](mcp/README.md) connects AI apps on a computer of the home network (Claude Desktop, Claude Code, Cursor…): status, control with confirmations, and reminders shown on the oven (`notify`, also the `esphome.four_g_notify` action in Home Assistant).
+The [MCP server](mcp/README.md) connects AI apps on a computer of the home network (Claude Desktop, Claude Code, Gemini CLI, Mistral Vibe, Cursor…): status, control with confirmations, and reminders shown on the oven (`notify`, also the `esphome.four_g_notify` action in Home Assistant).
 
 ## Development
 

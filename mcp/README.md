@@ -1,6 +1,6 @@
 # Oven MCP server
 
-Lets an AI assistant (Claude, Gemini CLI, GitHub Copilot or any
+Lets an AI assistant (Claude, Gemini, Mistral, GitHub Copilot or any
 [MCP](https://modelcontextprotocol.io) client) read and drive the oven through
 its ESPHome native API, the same API Home Assistant uses.
 
@@ -12,7 +12,7 @@ its ESPHome native API, the same API Home Assistant uses.
 | `list_entities` | Every entity with its type, value, and range or options |
 | `set_setpoint` | Target temperature, kept within the oven's limits |
 | `set_timer` | Cooking timer in minutes (counts once the oven is hot) |
-| `set_elements` | Bottom heat and / or grill (convection is switched on the oven's screen only); changing real relay outputs during active real-mode cooking needs `confirm=true` |
+| `set_elements` | Bottom heat or grill: the same removable element, so one at a time; either one heats together with convection (convection is switched on the oven's screen only); changing real relay outputs during active real-mode cooking needs `confirm=true` |
 | `start_oven` | Starts heating, **only with `confirm=true`**; optional setpoint and timer |
 | `stop_oven` | Stops heating, always allowed |
 | `set_entity` | Any entity by name; heating, restart and reset need `confirm=true`; real relay output changes during active real-mode cooking do too |
@@ -20,6 +20,11 @@ its ESPHome native API, the same API Home Assistant uses.
 | `cancel_notifications` | Drops every pending reminder |
 
 The oven's original thermostat stays in series and in charge whatever the AI asks.
+
+The tools only use plain argument types (text, number, yes / no), each with a
+description, because some assistants handle richer schemas badly. They also say
+whether they only read or can heat, and the server sends its rules when the
+assistant connects: ask before `confirm=true`, never start the oven for a test.
 
 ## Setup
 
@@ -75,6 +80,18 @@ Two ways, whatever the assistant:
   and the assistant connects to `http(s)://<computer>:8765/mcp` with the
   token in an `Authorization: Bearer` header.
 
+Opened from this repository, three assistants need no setup beyond the
+requirements above:
+
+| Assistant | File used |
+|---|---|
+| Claude Code | `.mcp.json` |
+| Gemini CLI | `.gemini/settings.json` |
+| Mistral Vibe | `.vibe/config.toml` |
+
+They ask to trust the folder the first time: the server only starts once it is
+trusted. All three run the `python` command, which must have the requirements.
+
 Below, replace `/path/to/gaggenau-oven` with where the repository is.
 
 ### Claude Code
@@ -100,6 +117,9 @@ In `claude_desktop_config.json` (Windows: `%APPDATA%\Claude\`, macOS:
 ```
 
 ### Gemini CLI
+
+In this repository, `.gemini/settings.json` already declares the server. To use
+it from any folder:
 
 Install Gemini CLI if needed (`npm install -g @google/gemini-cli`). Install
 the server dependencies from the repository root:
@@ -147,6 +167,39 @@ mode and configure a network connection with its bearer token:
 Restart Gemini CLI if it was already running; `/mcp` lists the server and its
 tools. Gemini web cannot connect directly to this local-only server.
 
+### Mistral Vibe
+
+In this repository, `.vibe/config.toml` already declares the server. To use it
+from any folder, add this to `~/.vibe/config.toml` (Windows:
+`%USERPROFILE%\.vibe\config.toml`):
+
+```toml
+[[mcp_servers]]
+name = "gaggenau-oven"
+transport = "stdio"
+command = "python"
+args = ["/path/to/gaggenau-oven/mcp/oven_mcp.py"]
+env = { "OVEN_HOST" = "four-g.local" }
+startup_timeout_sec = 30
+```
+
+Over the network, with the token in the `OVEN_MCP_TOKEN` environment variable:
+
+```toml
+[[mcp_servers]]
+name = "gaggenau-oven"
+transport = "streamable-http"
+url = "http://192.168.1.20:8765/mcp"
+
+[mcp_servers.auth]
+type = "static"
+api_key_env = "OVEN_MCP_TOKEN"
+api_key_header = "Authorization"
+api_key_format = "Bearer {token}"
+```
+
+`/mcp` lists the server and its tools.
+
 ### GitHub Copilot (VS Code)
 
 In `.vscode/mcp.json` of the workspace, then Copilot Chat in **Agent** mode
@@ -190,7 +243,7 @@ Cursor, Windsurf, Continue, LM Studio and most MCP clients take the same
 
 ### Limits
 
-- **Web assistants** (claude.ai, Gemini web, ChatGPT, Microsoft 365 Copilot)
+- **Web assistants** (claude.ai, Gemini web, Mistral's web chat, ChatGPT, Microsoft 365 Copilot)
   only reach servers on the Internet; this server refuses public addresses on
   purpose, so they cannot drive the oven.
 - **Self-signed HTTPS** is refused by many clients: on the home network,
@@ -198,6 +251,8 @@ Cursor, Windsurf, Continue, LM Studio and most MCP clients take the same
   (`OVEN_MCP_CERT`, `OVEN_MCP_KEY`).
 - Whatever the assistant, heating starts only with `confirm=true` and the
   oven's original thermostat stays in charge.
+- Keep the approval prompt of the assistant for this server: the automatic modes
+  (`--yolo`, `--auto-approve`…) skip it.
 
 ## Example
 
