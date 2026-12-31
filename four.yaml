@@ -163,16 +163,6 @@ substitutions:
   # (ESP32-S3 module rated for 85 °C ambient; the chip runs hotter than the air)
   chip_hot_c: "85"
 
-  # Total power on the rating plate (W). Two modes that would exceed it together
-  # (convection + bottom heat or grill) heat in turn while cooking: they swap at
-  # each heating pulse, and every swap_s (s) during a long one.
-  # preheat_together (owner's decision, 2026-12-31): both at the same time during
-  # the preheat, 4700 W = 21 A at 220 V, ABOVE the rating plate: the supply line,
-  # its breaker and the relays must stand it. "false" = in turn there too
-  oven_max_w: "3400"
-  preheat_together: "true"
-  swap_s: "30"
-
   # ---- Screen ---------------------------------------------------------------
   # Sleep screen after this many seconds without a touch (oven off and cool)
   sleep_after_s: "60"
@@ -251,7 +241,7 @@ esphome:
   # The last number is incremented before each compile (bump_version.py).
   project:
     name: "gaggenau.oven-display"
-    version: "1.3.9"
+    version: "1.3.10"
   friendly_name: Gaggenau Oven
   includes:
     - firmware/core/i18n.h   # on-screen text, first: used by the other headers
@@ -1415,19 +1405,7 @@ globals:
   - id: relay_convection
     type: bool
     initial_value: "false"
-  # Two modes sharing the power of the oven (oven_max_w): they heat in turn,
-  # second_turn = the grill / bottom element has the current turn
-  - id: power_shared
-    type: bool
-    initial_value: "false"
-  - id: second_turn
-    type: bool
-    initial_value: "false"
-  # Emulated convection relay (CH1): heat demand, convection selected, its turn
-  - id: relay_air
-    type: bool
-    initial_value: "false"
-  # Emulated grill relay: heat demand if the Grill option is on, and its turn
+  # Emulated grill relay: follows convection if the Grill option is on
   - id: relay_grill
     type: bool
     initial_value: "false"
@@ -1984,7 +1962,7 @@ interval:
       - lambda: |-
           if (!id(heating)) {
             // Oven stop: immediate cutoff (safety), no minimum time
-            id(relay_convection) = id(relay_air) = id(relay_grill) = id(relay_bottom) = false;
+            id(relay_convection) = false;
             id(mod_acc) = 0;
             id(mod_since) = 9999;
           } else {
@@ -1998,21 +1976,9 @@ interval:
               else if (id(relay_convection) && id(mod_acc) < 0) { id(relay_convection) = false; id(mod_since) = 0; }
             }
           }
-          // Two modes above the rating plate together: turn passed at each heating
-          // pulse, and every swap_s while the heat stays on
-          {
-            static int turn_s = 0;
-            static bool was_on = false;
-            bool on = id(relay_convection);
-            if (on && (!was_on || ++turn_s >= ${swap_s})) {
-              id(second_turn) = !id(second_turn);
-              turn_s = 0;
-            }
-            was_on = on;
-          }
           charts_relay(id(relay_convection));   // orange chart background (Info page)
           // Power switched on by the relays, every second (square wave chart)
-          charts_power((id(relay_air) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0) +
+          charts_power((id(relay_convection) && id(convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0) +
                        (id(relay_bottom) ? id(p_bottom) : 0));
           // Resume snapshot (power loss): every snapshot_period_s while cooking,
           // 5x less often while still hot afterwards (virtual probe cooling)
@@ -2032,7 +1998,7 @@ interval:
           }
           // Running cycle energy use (kWh): power of closed relays, 1 s
           if (id(heating)) {
-            id(cycle_kwh_running) += ((id(relay_air) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
+            id(cycle_kwh_running) += ((id(relay_convection) && id(convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
                                       + (id(relay_bottom) ? id(p_bottom) : 0)) / 3600000.0f;
           }
           // ---- Original thermostat cutting out: 3-min energy balance ----
@@ -2051,7 +2017,7 @@ interval:
               bad_windows = 0;
             } else {
               if (n == 0) { t0 = t; expected = 0.0f; on = 0; }
-              float pw = (id(relay_air) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
+              float pw = (id(relay_convection) && id(convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
                        + (id(relay_bottom) ? id(p_bottom) : 0);
               expected += (pw - (float) ${oven_loss_w_per_c} * id(loss_factor) * (t - 20.0f)) / (float) ${oven_heat_j_per_c};
               if (id(relay_convection)) on++;
@@ -2571,7 +2537,7 @@ sensor:
     accuracy_decimals: 0
     update_interval: 1s
     lambda: |-
-      return (float) ((id(relay_air) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
+      return (float) ((id(relay_convection) && id(convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
                     + (id(relay_bottom) ? id(p_bottom) : 0));
   - platform: template
     name: "Last cycle energy"
@@ -2670,7 +2636,7 @@ sensor:
       //    ~300 °C on convection alone)
       static float p_elem = 0.0f;
       float &t = id(temp_sim);
-      float p = (id(relay_air) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
+      float p = (id(relay_convection) && id(convection) ? id(p_convection) : 0) + (id(relay_grill) ? id(p_grill) : 0)
               + (id(relay_bottom) ? id(p_bottom) : 0);
       // Emulated original thermostat (5 °C hysteresis): cuts all heating elements
       static bool thermo_open = false;
@@ -3132,7 +3098,7 @@ binary_sensor:
   - platform: template
     name: "Convection relay"
     icon: mdi:fan
-    lambda: return id(relay_air);
+    lambda: return id(relay_convection) && id(convection);
   - platform: template
     name: "Grill relay"
     icon: mdi:grill
@@ -3838,17 +3804,8 @@ script:
   - id: update_relays
     then:
       - lambda: |-
-          int p_air = id(convection) ? id(p_convection) : 0;
-          int p_second = (id(grill) ? id(p_grill) : 0) + (id(bottom) ? id(p_bottom) : 0);
-          // Preheat at full power, except for an autotune (constant power needed)
-          bool together = ${preheat_together} && id(heating) && (!id(reached) || id(reheating)) &&
-                          !id(at_armed) && !pid_autotune::running(id(regulator));
-          bool shared = p_air > 0 && p_second > 0 && p_air + p_second > ${oven_max_w} && !together;
-          id(power_shared) = shared;
-          bool second = id(relay_convection) && !(shared && !id(second_turn));
-          id(relay_air) = id(relay_convection) && id(convection) && !(shared && id(second_turn));
-          id(relay_grill) = second && id(grill);
-          id(relay_bottom) = second && id(bottom);
+          id(relay_grill) = id(relay_convection) && id(grill);
+          id(relay_bottom) = id(relay_convection) && id(bottom);
           // PID gains and integral bound adjusted while running (every second):
           //  - base gains (factory or autotune) valid for pid_p_ref W,
           //    scaled down accordingly if more power is in use
@@ -3856,8 +3813,7 @@ script:
           //    setpoint (losses x learned factor / power) + margin -> no
           //    runaway at low temperature. The relays' minimum time
           //    is honored by the modulation, which preserves the PID energy.
-          // Heating in turn: average power of the two elements
-          int p_tot = shared ? (p_air + p_second) / 2 : p_air + p_second;
+          int p_tot = (id(convection) ? id(p_convection) : 0) + (id(grill) ? id(p_grill) : 0) + (id(bottom) ? id(p_bottom) : 0);
           id(p_total) = p_tot;
           auto *pid = id(regulator);
           // Autotune finished: ESPHome applied "classic" Ziegler-Nichols
@@ -3961,14 +3917,12 @@ script:
               ESP_LOGE("safety", "Heating stopped: invalid probe (%.1f °C)", t_probe);
             }
             bool allowed = id(real_mode) && probe_ok && id(heating);
-            bool ch1 = allowed && id(relay_air);
+            bool ch1 = allowed && id(relay_convection) && id(convection);
             // CH2 = second element: grill OR bottom heat (wired by the oven's selector)
             bool ch2 = allowed && (id(relay_grill) || id(relay_bottom));
             // GPIO write has no effect if the state is unchanged (once per second)
-            // In turn: the relay that opens goes first
-            if (!ch2) id(out_ch2_grill).set_state(false);
             id(out_ch1_convection).set_state(ch1);
-            if (ch2) id(out_ch2_grill).set_state(true);
+            id(out_ch2_grill).set_state(ch2);
           }
           // Autotune icon: color by state (factory / tuned / running,
           // the latter in the theme color and pulsing)
@@ -4024,7 +3978,7 @@ script:
           // The fan of this oven cannot be switched off: it turns while the oven
           // is on, then as long as it is hot. Only the elements are selected
           float t = id(oven_temp).state;
-          bool conv = id(relay_air);   // never without the fan
+          bool conv = id(relay_convection) && id(convection);   // never without the fan
           bool fan = conv || id(heating) || snow::forced || (!std::isnan(t) && t > (float) ${hot_c});
           mode_icons::slow = !id(heating) || snow::forced;
           mode_icons::snowing = mode_icons::slow && id(snow_on);
@@ -4041,7 +3995,7 @@ script:
   # Heating mode chosen (main screen, Home Assistant). which: 0 convection,
   # 1 grill, 2 bottom heat. Grill and bottom heat are the same removable element
   # (plugged in above or below) on the second relay: one or the other. Convection
-  # goes with either (in turn if needed: oven_max_w)
+  # goes with either, both elements on together (4700 W, owner's decision: no limit)
   - id: element_set
     mode: queued
     parameters:
@@ -6074,7 +6028,7 @@ script:
               n += snprintf(pw + n, sizeof(pw) - n, tr(S_FMT_AT_PW_GRILL), id(p_grill));
             if (id(bottom) && id(p_bottom) > 0 && n < (int) sizeof(pw))
               n += snprintf(pw + n, sizeof(pw) - n, tr(S_FMT_AT_PW_BOTTOM), id(p_bottom));
-            if (n < (int) sizeof(pw)) snprintf(pw + n, sizeof(pw) - n, id(power_shared) ? " (max %d W)" : " = %d W", id(p_total));
+            if (n < (int) sizeof(pw)) snprintf(pw + n, sizeof(pw) - n, " = %d W", id(p_total));
           }
           EXT_RAM_BSS_ATTR static char g[400];   // in PSRAM
           snprintf(g, sizeof(g),

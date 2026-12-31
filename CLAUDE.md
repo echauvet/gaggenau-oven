@@ -352,7 +352,7 @@ docs/                   images du README ; home-assistant/ (script d'arrêt et p
 
 - Connecteur EXT (brochage de la documentation, choisi par l'utilisateur) :
   `1 +5V | 2 GND | 3 IO10 | 4 IO11 | 5 IO12 | 6 IO13 | 7 IO14 | 8 IO21`.
-- Résistances : chaleur pulsée 2200 W (CH1, sélectionnable depuis 1.2.102 : `convection`) ; résistance amovible 2500 W (pos. 139), en sole **ou** en grill ; plaque du four : `oven_max_w` 3400 W ; circulaire + sole ou + grill sélectionnables ensemble, les deux résistances chauffent **ensemble au préchauffage** (`preheat_together`, 4700 W, décision de l'utilisateur du 2026-12-31) puis **à tour de rôle** en cuisson (`power_shared`, `second_turn`, relève toutes les `swap_s` 30 s)
+- Résistances : chaleur pulsée 2200 W (CH1, sélectionnable depuis 1.2.102 : `convection`) ; résistance amovible 2500 W (pos. 139), en sole **ou** en grill ; circulaire + sole ou + grill sélectionnables ensemble et chauffant ensemble, **sans limite de puissance** (4700 W ; décision de l'utilisateur du 2026-12-31)
   (exclusifs, même relais CH2). Sole et grill : même résistance, même puissance. Ventilateur hors relais (pulse et refroidit les parois).
 - Relais : module 2 voies, IN1 sur **IO11** (CH1) câblé ; **IN2/IO21 pas encore câblé** (8ᵉ fil manquant).
   `relays_installed = true`. Relais réels autorisés même avec sonde émulée (thermostat maître) ;

@@ -104,10 +104,9 @@ Current hardware status:
 - early firmware initialization drives active-high relay GPIOs low, but only
   hardware pull-downs can guarantee their state during reset and bootloader startup.
 
-Bottom heat and grill are the same removable 2500 W element, plugged in below or above. With the 2200 W
-convection element it exceeds the 3400 W of the rating plate: when both are selected, they heat in turn while
-cooking, but **together during the preheat (4700 W, 21 A)**. If your supply line, breaker or relays are not rated for
-it, set `preheat_together: "false"` at the top of `four.yaml`.
+Bottom heat and grill are the same removable 2500 W element, plugged in below or above. Selected with the
+2200 W convection element, both heat together: 4700 W, about 20 A at 230 V, above the 3400 W of the rating plate.
+The firmware does not limit it: the supply line, its breaker and the relays must be rated for it.
 
 ## Getting started
 

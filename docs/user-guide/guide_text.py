@@ -129,7 +129,7 @@ T["en"] = {
     "main": ("The main screen", [
         ("Temperature", "The large figure is the current temperature of the oven, the small one the target. Touch the target to change it."),
         ("Status and probe", "The current phase of cooking and, below it, the Bluetooth probe. Touch the probe for details."),
-        ("Heating modes", "The icon is animated while its element is heating. {MODE_BOTTOM} and {OVEN_GRILL} use the same removable element, plugged in below or above: select the mode that matches its position. When two modes are selected, their elements heat together during the preheat, then in turn. {MODE_FAN} is an indicator, not a button: the fan accompanies the oven."),
+        ("Heating modes", "The icon is animated while its element is heating. {MODE_BOTTOM} and {OVEN_GRILL} use the same removable element, plugged in below or above: select the mode that matches its position. When two modes are selected, their elements heat together. {MODE_FAN} is an indicator, not a button: the fan accompanies the oven."),
         ("Time", "The time until the oven is ready, then the time remaining. Touch it to set the timer."),
         ("{BTN_START} / {BTN_STOP}", "Switches the oven on or off."),
         ("Settings", "Touch the top bar, or swipe to the left."),
@@ -268,7 +268,7 @@ T["als"] = {
     "main": ("Dr Hauptbildschirm", [
         ("Temperatür", "D'gross Zàhl isch d'Temperatür vum Ofe, d'klein isch dr Sollwert. Lànge Ihr dr Sollwert àn fer ne z'ändere."),
         ("Züestànd un Sond", "Wo's Koche grad steht, un drunter d'Bluetooth-Sond. Lànge Ihr se àn fer d'Einzelheite."),
-        ("Heizàrte", "S'Symbol beweijt sich, wenn sin Heizwiderstànd heizt. {MODE_BOTTOM} un {OVEN_GRILL} bruche dr selwe Heizwiderstànd, wo unte oder owe ingsteckt wurd: Wähle Ihr d'Heizàrt, wo zue sinere Position pàsst. Sin zwei Heizàrte gwählt, heize se bim Vorheize zsàmme, un dernoh eini noch dr àndere. {MODE_FAN} isch e Ànzeig, ken Knopf: dr Ventilàtor begleitet dr Ofe."),
+        ("Heizàrte", "S'Symbol beweijt sich, wenn sin Heizwiderstànd heizt. {MODE_BOTTOM} un {OVEN_GRILL} bruche dr selwe Heizwiderstànd, wo unte oder owe ingsteckt wurd: Wähle Ihr d'Heizàrt, wo zue sinere Position pàsst. Sin zwei Heizàrte gwählt, heize se zsàmme. {MODE_FAN} isch e Ànzeig, ken Knopf: dr Ventilàtor begleitet dr Ofe."),
         ("Zitt", "D'Zitt, bis dr Ofe parat isch, dernoh d'Zitt, wo noch blibt. Àlànge fer dr Wecker iizstelle."),
         ("{BTN_START} / {BTN_STOP}", "Schàltet dr Ofe ii oder üs."),
         ("Istellunge", "Lànge Ihr d'Leischt owe àn, oder wische Ihr noch links."),
@@ -407,7 +407,7 @@ T["fr"] = {
     "main": ("L'écran principal", [
         ("Température", "Le grand chiffre indique la température du four, le petit la consigne. Touchez la consigne pour la modifier."),
         ("État et sonde", "La phase de cuisson en cours et, au-dessous, la sonde Bluetooth. Touchez la sonde pour en voir le détail."),
-        ("Modes de cuisson", "L'icône s'anime lorsque sa résistance chauffe. {MODE_BOTTOM} et {OVEN_GRILL} utilisent la même résistance amovible, branchée en bas ou en haut : sélectionnez le mode qui correspond à sa position. Lorsque deux modes sont sélectionnés, leurs résistances chauffent ensemble pendant le préchauffage, puis à tour de rôle. {MODE_FAN} est un témoin, non un bouton : le ventilateur accompagne le four."),
+        ("Modes de cuisson", "L'icône s'anime lorsque sa résistance chauffe. {MODE_BOTTOM} et {OVEN_GRILL} utilisent la même résistance amovible, branchée en bas ou en haut : sélectionnez le mode qui correspond à sa position. Lorsque deux modes sont sélectionnés, leurs résistances chauffent ensemble. {MODE_FAN} est un témoin, non un bouton : le ventilateur accompagne le four."),
         ("Temps", "Le temps nécessaire pour que le four soit prêt, puis le temps restant. Touchez-le pour régler le minuteur."),
         ("{BTN_START} / {BTN_STOP}", "Met le four en marche ou l'arrête."),
         ("Réglages", "Touchez la barre supérieure, ou balayez vers la gauche."),
@@ -546,7 +546,7 @@ T["de"] = {
     "main": ("Der Hauptbildschirm", [
         ("Temperatur", "Die große Zahl zeigt die Temperatur des Ofens, die kleine die Solltemperatur. Berühren Sie Letztere, um sie zu ändern."),
         ("Zustand und Sonde", "Die aktuelle Garphase und darunter die Bluetooth-Sonde. Berühren Sie die Sonde für Einzelheiten."),
-        ("Heizarten", "Das Symbol bewegt sich, während sein Element heizt. {MODE_BOTTOM} und {OVEN_GRILL} nutzen dasselbe herausnehmbare Heizelement, unten oder oben eingesteckt: Wählen Sie die Heizart, die seiner Position entspricht. Sind zwei Heizarten gewählt, heizen ihre Elemente beim Vorheizen gemeinsam, danach abwechselnd. {MODE_FAN} ist eine Anzeige, keine Taste: Der Ventilator begleitet den Ofen."),
+        ("Heizarten", "Das Symbol bewegt sich, während sein Element heizt. {MODE_BOTTOM} und {OVEN_GRILL} nutzen dasselbe herausnehmbare Heizelement, unten oder oben eingesteckt: Wählen Sie die Heizart, die seiner Position entspricht. Sind zwei Heizarten gewählt, heizen ihre Elemente gemeinsam. {MODE_FAN} ist eine Anzeige, keine Taste: Der Ventilator begleitet den Ofen."),
         ("Zeit", "Die Zeit, bis der Ofen bereit ist, danach die Restzeit. Berühren Sie sie, um den Timer einzustellen."),
         ("{BTN_START} / {BTN_STOP}", "Schaltet den Ofen ein oder aus."),
         ("Einstellungen", "Berühren Sie die obere Leiste oder wischen Sie nach links."),
@@ -685,7 +685,7 @@ T["es"] = {
     "main": ("La pantalla principal", [
         ("Temperatura", "La cifra grande indica la temperatura del horno; la pequeña, la consigna. Toque la consigna para modificarla."),
         ("Estado y sonda", "La fase actual de la cocción y, debajo, la sonda Bluetooth. Toque la sonda para ver los detalles."),
-        ("Modos de calor", "El icono se anima mientras su resistencia calienta. {MODE_BOTTOM} y {OVEN_GRILL} utilizan la misma resistencia extraíble, conectada abajo o arriba: seleccione el modo que corresponda a su posición. Si se seleccionan dos modos, sus resistencias calientan juntas durante el precalentamiento y después por turnos. {MODE_FAN} es un indicador, no un botón: el ventilador acompaña al horno."),
+        ("Modos de calor", "El icono se anima mientras su resistencia calienta. {MODE_BOTTOM} y {OVEN_GRILL} utilizan la misma resistencia extraíble, conectada abajo o arriba: seleccione el modo que corresponda a su posición. Si se seleccionan dos modos, sus resistencias calientan juntas. {MODE_FAN} es un indicador, no un botón: el ventilador acompaña al horno."),
         ("Tiempo", "El tiempo hasta que el horno esté listo y, después, el tiempo restante. Tóquelo para ajustar el temporizador."),
         ("{BTN_START} / {BTN_STOP}", "Enciende o apaga el horno."),
         ("Ajustes", "Toque la barra superior o deslice hacia la izquierda."),
@@ -824,7 +824,7 @@ T["pt"] = {
     "main": ("O ecrã principal", [
         ("Temperatura", "O número grande indica a temperatura do forno; o pequeno, a temperatura objetivo. Toque nesta última para a alterar."),
         ("Estado e sonda", "A fase atual da cozedura e, por baixo, a sonda Bluetooth. Toque na sonda para ver os detalhes."),
-        ("Modos de aquecimento", "O ícone anima-se enquanto a sua resistência aquece. {MODE_BOTTOM} e {OVEN_GRILL} utilizam a mesma resistência amovível, ligada em baixo ou em cima: selecione o modo que corresponde à sua posição. Com dois modos selecionados, as resistências aquecem em conjunto durante o pré-aquecimento e depois alternadamente. {MODE_FAN} é um indicador, não um botão: a ventoinha acompanha o forno."),
+        ("Modos de aquecimento", "O ícone anima-se enquanto a sua resistência aquece. {MODE_BOTTOM} e {OVEN_GRILL} utilizam a mesma resistência amovível, ligada em baixo ou em cima: selecione o modo que corresponde à sua posição. Com dois modos selecionados, as resistências aquecem em conjunto. {MODE_FAN} é um indicador, não um botão: a ventoinha acompanha o forno."),
         ("Tempo", "O tempo até o forno estar pronto e, depois, o tempo restante. Toque nele para regular o temporizador."),
         ("{BTN_START} / {BTN_STOP}", "Liga ou desliga o forno."),
         ("Definições", "Toque na barra superior ou deslize para a esquerda."),
@@ -963,7 +963,7 @@ T["it"] = {
     "main": ("La schermata principale", [
         ("Temperatura", "La cifra grande indica la temperatura del forno, quella piccola la temperatura impostata. Toccate quest'ultima per modificarla."),
         ("Stato e sonda", "La fase di cottura in corso e, sotto, la sonda Bluetooth. Toccate la sonda per i dettagli."),
-        ("Modi di cottura", "L'icona si anima mentre la sua resistenza scalda. {MODE_BOTTOM} e {OVEN_GRILL} utilizzano la stessa resistenza estraibile, collegata in basso o in alto: selezionate il modo che corrisponde alla sua posizione. Se sono selezionati due modi, le resistenze scaldano insieme durante il preriscaldamento, poi a turno. {MODE_FAN} è una spia, non un pulsante: la ventola accompagna il forno."),
+        ("Modi di cottura", "L'icona si anima mentre la sua resistenza scalda. {MODE_BOTTOM} e {OVEN_GRILL} utilizzano la stessa resistenza estraibile, collegata in basso o in alto: selezionate il modo che corrisponde alla sua posizione. Se sono selezionati due modi, le resistenze scaldano insieme. {MODE_FAN} è una spia, non un pulsante: la ventola accompagna il forno."),
         ("Tempo", "Il tempo che manca perché il forno sia pronto, poi il tempo restante. Toccatelo per regolare il timer."),
         ("{BTN_START} / {BTN_STOP}", "Accende o spegne il forno."),
         ("Impostazioni", "Toccate la barra superiore o scorrete verso sinistra."),
@@ -1102,7 +1102,7 @@ T["hr"] = {
     "main": ("Glavni zaslon", [
         ("Temperatura", "Veliki broj pokazuje temperaturu pećnice, a mali zadanu temperaturu. Dodirnite zadanu da je promijenite."),
         ("Stanje i sonda", "Trenutačna faza pečenja, a ispod nje Bluetooth sonda. Dodirnite sondu za pojedinosti."),
-        ("Načini grijanja", "Ikona se pokreće dok njezin grijač grije. {MODE_BOTTOM} i {OVEN_GRILL} koriste isti uklonjivi grijač, priključen dolje ili gore: odaberite način koji odgovara njegovu položaju. Kad su odabrana dva načina, grijači tijekom predgrijavanja rade zajedno, a zatim naizmjence. {MODE_FAN} je pokazatelj, a ne tipka: ventilator prati rad pećnice."),
+        ("Načini grijanja", "Ikona se pokreće dok njezin grijač grije. {MODE_BOTTOM} i {OVEN_GRILL} koriste isti uklonjivi grijač, priključen dolje ili gore: odaberite način koji odgovara njegovu položaju. Kad su odabrana dva načina, grijači rade zajedno. {MODE_FAN} je pokazatelj, a ne tipka: ventilator prati rad pećnice."),
         ("Vrijeme", "Vrijeme dok pećnica ne bude spremna, a zatim preostalo vrijeme. Dodirnite ga da namjestite timer."),
         ("{BTN_START} / {BTN_STOP}", "Uključuje ili isključuje pećnicu."),
         ("Postavke", "Dodirnite gornju traku ili povucite prstom ulijevo."),
@@ -1241,7 +1241,7 @@ T["uk"] = {
     "main": ("Головний екран", [
         ("Температура", "Велике число показує температуру духовки, мале — задану. Торкніться заданої, щоб змінити її."),
         ("Стан і зонд", "Поточний етап приготування, а нижче — Bluetooth-зонд. Торкніться зонда, щоб побачити подробиці."),
-        ("Способи нагріву", "Значок рухається, поки гріє його нагрівач. {MODE_BOTTOM} і {OVEN_GRILL} використовують той самий знімний нагрівач, під'єднаний знизу або зверху: виберіть спосіб, що відповідає його положенню. Якщо вибрано два способи, під час розігріву нагрівачі працюють разом, а потім по черзі. {MODE_FAN} — індикатор, а не кнопка: вентилятор супроводжує роботу духовки."),
+        ("Способи нагріву", "Значок рухається, поки гріє його нагрівач. {MODE_BOTTOM} і {OVEN_GRILL} використовують той самий знімний нагрівач, під'єднаний знизу або зверху: виберіть спосіб, що відповідає його положенню. Якщо вибрано два способи, нагрівачі працюють разом. {MODE_FAN} — індикатор, а не кнопка: вентилятор супроводжує роботу духовки."),
         ("Час", "Час до готовності духовки, а потім — до кінця приготування. Торкніться, щоб налаштувати таймер."),
         ("{BTN_START} / {BTN_STOP}", "Вмикає або вимикає духовку."),
         ("Налаштування", "Торкніться верхньої панелі або проведіть пальцем ліворуч."),
